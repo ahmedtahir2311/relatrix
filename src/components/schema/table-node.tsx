@@ -2,16 +2,19 @@
 
 import { memo, useState } from "react";
 import { Handle, Position, type NodeProps } from "reactflow";
-import { KeyRound, Link2 } from "lucide-react";
+import { KeyRound, Link2, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { Table } from "@/types/schema.types";
+import type { DataType, Table } from "@/types/schema.types";
 import { useSchemaEditorStore } from "@/stores/schema.store";
+
+const QUICK_TYPES: DataType[] = ["VARCHAR", "INTEGER", "BOOLEAN", "UUID", "TIMESTAMP", "TEXT", "BIGINT", "DECIMAL"];
 
 export interface TableNodeData {
   table: Table;
   selected?: boolean;
   rowCount: number;
   onRowCountChange: (n: number) => void;
+  onAddColumn: (payload: { name: string; dataType: DataType; isPrimaryKey: boolean }) => void;
 }
 
 function TableNodeImpl({ data, selected }: NodeProps<TableNodeData>): React.ReactElement {
@@ -20,21 +23,43 @@ function TableNodeImpl({ data, selected }: NodeProps<TableNodeData>): React.Reac
   const selectTable = useSchemaEditorStore((s) => s.selectTable);
   const isSelected = selected || data.selected;
 
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState("");
+  const [editingRowCount, setEditingRowCount] = useState(false);
+  const [rowDraft, setRowDraft] = useState("");
 
-  const startEdit = (e: React.MouseEvent): void => {
+  const [addingCol, setAddingCol] = useState(false);
+  const [colName, setColName] = useState("");
+  const [colType, setColType] = useState<DataType>("VARCHAR");
+  const [colIsPk, setColIsPk] = useState(false);
+
+  const startEditRowCount = (e: React.MouseEvent): void => {
     e.stopPropagation();
-    setDraft(String(data.rowCount));
-    setEditing(true);
+    setRowDraft(String(data.rowCount));
+    setEditingRowCount(true);
   };
 
-  const commit = (): void => {
-    const n = parseInt(draft, 10);
-    if (!isNaN(n) && n >= 1) {
-      data.onRowCountChange(Math.min(n, 1_000_000));
-    }
-    setEditing(false);
+  const commitRowCount = (): void => {
+    const n = parseInt(rowDraft, 10);
+    if (!isNaN(n) && n >= 1) data.onRowCountChange(Math.min(n, 1_000_000));
+    setEditingRowCount(false);
+  };
+
+  const openAddCol = (e: React.MouseEvent): void => {
+    e.stopPropagation();
+    setColName("");
+    setColType("VARCHAR");
+    setColIsPk(false);
+    setAddingCol(true);
+  };
+
+  const commitAddCol = (e?: React.FormEvent): void => {
+    e?.preventDefault();
+    const name = colName.trim();
+    if (name) data.onAddColumn({ name, dataType: colType, isPrimaryKey: colIsPk });
+    setAddingCol(false);
+  };
+
+  const cancelAddCol = (): void => {
+    setAddingCol(false);
   };
 
   return (
@@ -45,6 +70,7 @@ function TableNodeImpl({ data, selected }: NodeProps<TableNodeData>): React.Reac
         isSelected ? "border-primary shadow-primary/20" : "border-border",
       )}
     >
+      {/* Header */}
       <div
         className="flex items-center justify-between border-b border-border px-3 py-2"
         style={{ backgroundColor: `${table.color}22` }}
@@ -55,17 +81,17 @@ function TableNodeImpl({ data, selected }: NodeProps<TableNodeData>): React.Reac
         </div>
         <div className="flex items-center gap-2">
           <span className="text-[10px] text-muted-foreground">{table.columns.length} cols</span>
-          {editing ? (
+          {editingRowCount ? (
             <input
               type="number"
               min={1}
               max={1000000}
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onBlur={commit}
+              value={rowDraft}
+              onChange={(e) => setRowDraft(e.target.value)}
+              onBlur={commitRowCount}
               onKeyDown={(e) => {
-                if (e.key === "Enter") commit();
-                if (e.key === "Escape") setEditing(false);
+                if (e.key === "Enter") commitRowCount();
+                if (e.key === "Escape") setEditingRowCount(false);
                 e.stopPropagation();
               }}
               onClick={(e) => e.stopPropagation()}
@@ -75,7 +101,7 @@ function TableNodeImpl({ data, selected }: NodeProps<TableNodeData>): React.Reac
           ) : (
             <button
               type="button"
-              onClick={startEdit}
+              onClick={startEditRowCount}
               title="Click to set row count for generation"
               className="rounded px-1 text-[10px] text-muted-foreground hover:bg-panel-2 hover:text-foreground"
             >
@@ -84,6 +110,8 @@ function TableNodeImpl({ data, selected }: NodeProps<TableNodeData>): React.Reac
           )}
         </div>
       </div>
+
+      {/* Columns */}
       <div className="divide-y divide-border/60">
         {table.columns.map((c) => (
           <div
@@ -107,6 +135,73 @@ function TableNodeImpl({ data, selected }: NodeProps<TableNodeData>): React.Reac
             <Handle type="source" position={Position.Right} id={`${c.id}-s`} className="!h-2 !w-2" />
           </div>
         ))}
+      </div>
+
+      {/* Quick add column footer */}
+      <div className="border-t border-border/60">
+        {addingCol ? (
+          <form
+            onSubmit={commitAddCol}
+            onClick={(e) => e.stopPropagation()}
+            className="flex items-center gap-1 p-2"
+          >
+            <input
+              autoFocus
+              value={colName}
+              onChange={(e) => setColName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") cancelAddCol();
+                e.stopPropagation();
+              }}
+              placeholder="column_name"
+              className="min-w-0 flex-1 rounded border border-border bg-panel-2 px-1.5 py-1 font-mono text-[10px] focus:border-primary focus:outline-none"
+            />
+            <select
+              value={colType}
+              onChange={(e) => setColType(e.target.value as DataType)}
+              onClick={(e) => e.stopPropagation()}
+              className="rounded border border-border bg-panel-2 px-1 py-1 text-[10px] focus:outline-none"
+            >
+              {QUICK_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              title="Primary key"
+              onClick={(e) => {
+                e.stopPropagation();
+                setColIsPk((v) => !v);
+              }}
+              className={cn(
+                "rounded border px-1 py-1 text-[9px] font-semibold transition",
+                colIsPk
+                  ? "border-warn/60 bg-warn/15 text-warn"
+                  : "border-border bg-panel-2 text-muted-foreground hover:text-foreground",
+              )}
+            >
+              PK
+            </button>
+            <button
+              type="submit"
+              title="Add column"
+              className="rounded border border-border bg-panel-2 px-1.5 py-1 text-[10px] text-muted-foreground hover:text-foreground"
+            >
+              ✓
+            </button>
+          </form>
+        ) : (
+          <button
+            type="button"
+            onClick={openAddCol}
+            className="flex w-full items-center justify-center gap-1 py-1.5 text-[10px] text-muted-foreground hover:bg-panel-2 hover:text-foreground"
+          >
+            <Plus className="h-3 w-3" />
+            Add column
+          </button>
+        )}
       </div>
     </div>
   );

@@ -1,15 +1,13 @@
 "use client";
 
-import Link from "next/link";
 import { use, useState } from "react";
-import { Play, Redo2, ShieldCheck, Sparkles, Undo2 } from "lucide-react";
+import { Play, Redo2, ShieldCheck, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ColumnForm } from "@/components/schema/column-form";
-import { GenerationPanel } from "@/components/generation/generation-panel";
+import { GenerationDrawer } from "@/components/generation/generation-drawer";
 import { PropertyPanel } from "@/components/schema/property-panel";
 import { SchemaCanvas } from "@/components/schema/schema-canvas";
 import { TablePanel } from "@/components/schema/table-panel";
@@ -37,7 +35,7 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
   const schema = useSchema(id);
   const validate = useValidateSchema(id);
   const toggleSidebar = useUiStore((s) => s.toggleSidebar);
-  const [tab, setTab] = useState<"canvas" | "generate">("canvas");
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   const selTableId = useSchemaEditorStore((s) => s.selectedTableId);
   const selColumnId = useSchemaEditorStore((s) => s.selectedColumnId);
@@ -54,7 +52,7 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
     { combo: "mod+.", handler: () => toggleSidebar() },
     {
       combo: "mod+enter",
-      handler: () => setTab("generate"),
+      handler: () => setDrawerOpen((o) => !o),
     },
     {
       combo: "mod+s",
@@ -180,40 +178,27 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
               <ShieldCheck className="mr-2 h-3.5 w-3.5" />
               Validate
             </Button>
-            <Link href={`/schemas/${id}/generate`}>
-              <Button size="sm">
-                <Play className="mr-2 h-3.5 w-3.5" />
-                Generate
-              </Button>
-            </Link>
+            <Button
+              size="sm"
+              onClick={() => setDrawerOpen((o) => !o)}
+              variant={drawerOpen ? "secondary" : "default"}
+            >
+              <Play className="mr-2 h-3.5 w-3.5" />
+              Generate
+            </Button>
           </div>
         </div>
 
         <div className="flex flex-1 overflow-hidden">
           <TablePanel schema={schema.data} onUndo={history.undo} />
 
-          <div className="flex flex-1 flex-col overflow-hidden">
-            <Tabs
-              value={tab}
-              onValueChange={(v) => setTab(v as "canvas" | "generate")}
-              className="flex flex-1 flex-col overflow-hidden"
-            >
-              <TabsList className="mx-3 mt-2 self-start">
-                <TabsTrigger value="canvas" className="text-xs">
-                  <Sparkles className="mr-1.5 h-3 w-3" />
-                  Canvas
-                </TabsTrigger>
-                <TabsTrigger value="generate" className="text-xs">
-                  Generate
-                </TabsTrigger>
-              </TabsList>
-              <TabsContent value="canvas" className="flex flex-1 flex-col overflow-hidden">
-                <SchemaCanvas schema={schema.data} />
-              </TabsContent>
-              <TabsContent value="generate" className="flex-1 overflow-y-auto p-6">
-                <GenerationPanel schema={schema.data} />
-              </TabsContent>
-            </Tabs>
+          <div className="relative flex flex-1 flex-col overflow-hidden">
+            <SchemaCanvas schema={schema.data} />
+            <GenerationDrawer
+              schema={schema.data}
+              open={drawerOpen}
+              onClose={() => setDrawerOpen(false)}
+            />
             <ValidationBar schema={schema.data} />
           </div>
 

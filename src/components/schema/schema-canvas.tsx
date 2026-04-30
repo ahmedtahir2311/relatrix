@@ -13,7 +13,7 @@ import ReactFlow, {
   type NodeChange,
 } from "reactflow";
 import { Database } from "lucide-react";
-import { useUpdateTable } from "@/hooks/queries/use-schemas";
+import { useCreateColumn, useUpdateTable } from "@/hooks/queries/use-schemas";
 import { useSchemaEditorStore } from "@/stores/schema.store";
 import { useGenerationStore } from "@/stores/generation.store";
 import type { Schema } from "@/types/schema.types";
@@ -41,6 +41,7 @@ export function SchemaCanvas({ schema }: Props): React.ReactElement {
 
   const rowCounts = useGenerationStore((s) => s.tableRowCounts);
   const setRowCount = useGenerationStore((s) => s.setTableRowCount);
+  const createColumn = useCreateColumn(schema.id);
 
   const [draft, setDraft] = useState<RelationshipDraft | null>(null);
 
@@ -57,10 +58,12 @@ export function SchemaCanvas({ schema }: Props): React.ReactElement {
             selected: t.id === selectedTableId,
             rowCount: rowCounts[t.id] ?? 100,
             onRowCountChange: (n: number) => setRowCount(t.id, n),
+            onAddColumn: (payload) =>
+              createColumn.mutate({ tableId: t.id, isNullable: true, ...payload }),
           },
         };
       }),
-    [schema.tables, selectedTableId, pendingPositions, rowCounts, setRowCount],
+    [schema.tables, selectedTableId, pendingPositions, rowCounts, setRowCount, createColumn.mutate],
   );
 
   const edges: Edge<RelationshipEdgeData>[] = useMemo(
