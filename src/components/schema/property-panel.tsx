@@ -2,6 +2,7 @@
 
 import { Edit3 } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
@@ -62,18 +63,22 @@ export function PropertyPanel({ schema }: Props): React.ReactElement {
               <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">Color</Label>
               <div className="mt-1 flex flex-wrap gap-1.5">
                 {TABLE_COLORS.map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => updateTable.mutate({ id: table.id, color: c })}
-                    className="h-6 w-6 rounded-md border border-border"
-                    style={{
-                      backgroundColor: c,
-                      outline: table.color === c ? "2px solid white" : undefined,
-                      outlineOffset: 1,
-                    }}
-                    aria-label={`Color ${c}`}
-                  />
+                  <Tooltip key={c}>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        onClick={() => updateTable.mutate({ id: table.id, color: c })}
+                        className="h-6 w-6 rounded-md border border-border"
+                        style={{
+                          backgroundColor: c,
+                          outline: table.color === c ? "2px solid white" : undefined,
+                          outlineOffset: 1,
+                        }}
+                        aria-label={`Color ${c}`}
+                      />
+                    </TooltipTrigger>
+                    <TooltipContent>{c}</TooltipContent>
+                  </Tooltip>
                 ))}
               </div>
             </div>

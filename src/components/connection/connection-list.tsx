@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useConnectionsList, useDeleteConnection, useTestConnection } from "@/hooks/queries/use-connections";
 import { ConnectionForm } from "./connection-form";
+import { TooltipIconButton } from "@/components/ui/tooltip-icon-button";
 import type { DbConnection } from "@/types/connection.types";
 import { toast } from "sonner";
 
@@ -87,22 +88,16 @@ export function ConnectionList(): React.ReactElement {
             <Button size="sm" variant="secondary" onClick={() => onTest(c.id)} disabled={test.isPending}>
               Test
             </Button>
-            <Button
-              size="icon"
-              variant="ghost"
+            <TooltipIconButton
+              icon={<Pencil className="h-3.5 w-3.5" />}
+              label="Edit connection"
               onClick={() => setEditing(c)}
-              aria-label="Edit connection"
-            >
-              <Pencil className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              size="icon"
-              variant="ghost"
+            />
+            <TooltipIconButton
+              icon={<Trash2 className="h-3.5 w-3.5 text-muted-foreground hover:text-danger" />}
+              label="Delete connection"
               onClick={() => remove.mutate(c.id)}
-              aria-label="Delete connection"
-            >
-              <Trash2 className="h-3.5 w-3.5 text-muted-foreground hover:text-danger" />
-            </Button>
+            />
           </div>
         </div>
       ))}

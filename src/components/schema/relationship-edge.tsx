@@ -61,6 +61,7 @@ function RelationshipEdgeImpl(props: EdgeProps<RelationshipEdgeData>): React.Rea
                 onClick={() => remove.mutate(rel.id)}
                 className="text-muted-foreground hover:text-danger"
                 aria-label="Delete relationship"
+                title="Delete relationship"
               >
                 ×
               </button>

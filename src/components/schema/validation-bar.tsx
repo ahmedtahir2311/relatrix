@@ -5,6 +5,7 @@ import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, X } from "lucide-r
 import { useSchemaValidation } from "@/hooks/use-schema-validation";
 import { useSchemaEditorStore } from "@/stores/schema.store";
 import { cn } from "@/lib/utils";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Schema, ValidationIssue } from "@/types/schema.types";
 
 interface Props {
@@ -38,14 +39,19 @@ export function ValidationBar({ schema }: Props): React.ReactElement {
             <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
               Issues ({issues.length})
             </span>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="text-muted-foreground hover:text-foreground"
-              aria-label="Close issues"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  className="text-muted-foreground hover:text-foreground"
+                  aria-label="Close issues"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="left">Close</TooltipContent>
+            </Tooltip>
           </div>
           <ul className="divide-y divide-border/60">
             {issues.map((issue, i) => (

@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { CreateSchemaDialog } from "@/components/schema/create-schema-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ExportHistory } from "@/components/export/export-history";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useDeleteSchema, useSchemasList } from "@/hooks/queries/use-schemas";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 
@@ -97,18 +98,23 @@ export default function DashboardPage(): React.ReactElement {
                       </div>
                     </Card>
                   </Link>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      void onDelete(s.id, s.name);
-                    }}
-                    className="absolute right-3 top-3 hidden rounded-md border border-border bg-panel/80 p-1.5 text-muted-foreground hover:text-danger group-hover:block"
-                    aria-label={`Delete ${s.name}`}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          void onDelete(s.id, s.name);
+                        }}
+                        className="absolute right-3 top-3 hidden rounded-md border border-border bg-panel/80 p-1.5 text-muted-foreground hover:text-danger group-hover:block"
+                        aria-label={`Delete ${s.name}`}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent side="left">Delete schema</TooltipContent>
+                  </Tooltip>
                 </div>
               ))}
         </div>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { use, useState } from "react";
-import { Play, ShieldCheck, Sparkles } from "lucide-react";
+import { Play, Redo2, ShieldCheck, Sparkles, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
@@ -23,8 +23,10 @@ import {
   useValidateSchema,
 } from "@/hooks/queries/use-schemas";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
+import { useSchemaHistory } from "@/hooks/use-schema-history";
 import { useSchemaEditorStore } from "@/stores/schema.store";
 import { useUiStore } from "@/stores/ui.store";
+import { TooltipIconButton } from "@/components/ui/tooltip-icon-button";
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -46,6 +48,7 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
   const deleteColumn = useDeleteColumn(id);
   const deleteRelationship = useDeleteRelationship(id);
   const createTable = useCreateTable(id);
+  const history = useSchemaHistory(schema.data);
 
   useKeyboardShortcuts([
     { combo: "mod+.", handler: () => toggleSidebar() },
@@ -76,6 +79,14 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
     {
       combo: "escape",
       handler: () => clearSelection(),
+    },
+    {
+      combo: "mod+z",
+      handler: () => history.undo(),
+    },
+    {
+      combo: "mod+shift+z",
+      handler: () => history.redo(),
     },
     {
       combo: "mod+d",
@@ -122,6 +133,19 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
             )}
           </div>
           <div className="flex items-center gap-2">
+            <TooltipIconButton
+              icon={<Undo2 className="h-3.5 w-3.5" />}
+              label="Undo (⌘Z)"
+              onClick={history.undo}
+              disabled={!history.canUndo || history.pending}
+            />
+            <TooltipIconButton
+              icon={<Redo2 className="h-3.5 w-3.5" />}
+              label="Redo (⇧⌘Z)"
+              onClick={history.redo}
+              disabled={!history.canRedo || history.pending}
+            />
+            <span className="mx-1 h-4 w-px bg-border" />
             <Button size="sm" variant="ghost" onClick={onValidate} disabled={validate.isPending}>
               <ShieldCheck className="mr-2 h-3.5 w-3.5" />
               Validate

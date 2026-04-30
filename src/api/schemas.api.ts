@@ -37,6 +37,11 @@ export async function updateSchema(id: string, data: UpdateSchemaRequest): Promi
   return res.data;
 }
 
+export async function replaceSchema(id: string, data: Schema): Promise<ApiResponse<Schema>> {
+  const res = await apiClient.put(`/schemas/${id}`, data);
+  return res.data;
+}
+
 export async function deleteSchema(id: string): Promise<ApiResponse<{ id: string }>> {
   const res = await apiClient.delete(`/schemas/${id}`);
   return res.data;

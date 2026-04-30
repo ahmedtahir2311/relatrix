@@ -13,6 +13,7 @@ import {
   deleteTable,
   getSchema,
   listSchemas,
+  replaceSchema,
   updateColumn,
   updateRelationship,
   updateSchema,
@@ -59,6 +60,17 @@ export function useUpdateSchema(id: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (data: UpdateSchemaRequest) => updateSchema(id, data).then((r) => r.data),
+    onSuccess: (data) => {
+      qc.setQueryData(queryKeys.schema(id), data);
+      qc.invalidateQueries({ queryKey: queryKeys.schemas() });
+    },
+  });
+}
+
+export function useReplaceSchema(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: Schema) => replaceSchema(id, data).then((r) => r.data),
     onSuccess: (data) => {
       qc.setQueryData(queryKeys.schema(id), data);
       qc.invalidateQueries({ queryKey: queryKeys.schemas() });

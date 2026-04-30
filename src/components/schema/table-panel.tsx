@@ -4,6 +4,8 @@ import { Database, KeyRound, Link2, Plus, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { TooltipIconButton } from "@/components/ui/tooltip-icon-button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   useCreateColumn,
   useCreateTable,
@@ -41,9 +43,9 @@ export function TablePanel({ schema }: Props): React.ReactElement {
             Tables ({schema.tables.length})
           </span>
         </div>
-        <Button
-          size="icon"
-          variant="ghost"
+        <TooltipIconButton
+          icon={<Plus className="h-3.5 w-3.5" />}
+          label="Add table"
           className="h-6 w-6"
           onClick={() =>
             createTable.mutate({
@@ -51,9 +53,7 @@ export function TablePanel({ schema }: Props): React.ReactElement {
               color: TABLE_COLORS[schema.tables.length % TABLE_COLORS.length],
             })
           }
-        >
-          <Plus className="h-3.5 w-3.5" />
-        </Button>
+        />
       </div>
 
       <div className="flex-1 overflow-y-auto px-2 py-2">
@@ -83,14 +83,22 @@ export function TablePanel({ schema }: Props): React.ReactElement {
                   </div>
                 </div>
               </div>
-              <Trash2
-                role="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  deleteTable.mutate(t.id);
-                }}
-                className="h-3.5 w-3.5 cursor-pointer text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-danger"
-              />
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span
+                    role="button"
+                    aria-label={`Delete table ${t.name}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      deleteTable.mutate(t.id);
+                    }}
+                    className="cursor-pointer opacity-0 group-hover:opacity-100"
+                  >
+                    <Trash2 className="h-3.5 w-3.5 text-muted-foreground hover:text-danger" />
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent side="left">Delete table</TooltipContent>
+              </Tooltip>
             </button>
           );
         })}
@@ -150,11 +158,19 @@ export function TablePanel({ schema }: Props): React.ReactElement {
                   <span className="truncate font-mono text-xs">{c.name}</span>
                   <span className="ml-auto text-[10px] text-muted-foreground">{c.dataType}</span>
                 </button>
-                <Trash2
-                  role="button"
-                  onClick={() => deleteColumn.mutate(c.id)}
-                  className="ml-2 h-3 w-3 cursor-pointer text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-danger"
-                />
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span
+                      role="button"
+                      aria-label={`Delete column ${c.name}`}
+                      onClick={() => deleteColumn.mutate(c.id)}
+                      className="ml-2 cursor-pointer opacity-0 group-hover:opacity-100"
+                    >
+                      <Trash2 className="h-3 w-3 text-muted-foreground hover:text-danger" />
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent side="left">Delete column</TooltipContent>
+                </Tooltip>
               </div>
             ))}
           </div>

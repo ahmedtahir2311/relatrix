@@ -137,6 +137,20 @@ export const handlers = [
     }
   }),
 
+  http.put("/api/schemas/:id", async ({ params, request }) => {
+    const replacement = (await request.json()) as Schema;
+    const db = getMockDb();
+    const idx = db.schemas.findIndex((s) => s.id === params.id);
+    if (idx === -1) return fail("NOT_FOUND", "Schema not found", 404);
+    db.schemas[idx] = {
+      ...replacement,
+      id: params.id as string,
+      updatedAt: new Date().toISOString(),
+      version: (db.schemas[idx].version ?? 1) + 1,
+    };
+    return ok(db.schemas[idx]);
+  }),
+
   http.delete("/api/schemas/:id", ({ params }) => {
     const db = getMockDb();
     const id = params.id as string;
