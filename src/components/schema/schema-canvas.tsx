@@ -12,8 +12,10 @@ import ReactFlow, {
   type Node,
   type NodeChange,
 } from "reactflow";
+import { Database } from "lucide-react";
 import { useUpdateTable } from "@/hooks/queries/use-schemas";
 import { useSchemaEditorStore } from "@/stores/schema.store";
+import { useGenerationStore } from "@/stores/generation.store";
 import type { Schema } from "@/types/schema.types";
 import { TableNode, type TableNodeData } from "./table-node";
 import { RelationshipEdge, type RelationshipEdgeData } from "./relationship-edge";
@@ -37,6 +39,9 @@ export function SchemaCanvas({ schema }: Props): React.ReactElement {
   const selectRelationship = useSchemaEditorStore((s) => s.selectRelationship);
   const clearSelection = useSchemaEditorStore((s) => s.clearSelection);
 
+  const rowCounts = useGenerationStore((s) => s.tableRowCounts);
+  const setRowCount = useGenerationStore((s) => s.setTableRowCount);
+
   const [draft, setDraft] = useState<RelationshipDraft | null>(null);
 
   const nodes: Node<TableNodeData>[] = useMemo(
@@ -47,10 +52,15 @@ export function SchemaCanvas({ schema }: Props): React.ReactElement {
           id: t.id,
           type: "table",
           position: pending ?? { x: t.positionX, y: t.positionY },
-          data: { table: t, selected: t.id === selectedTableId },
+          data: {
+            table: t,
+            selected: t.id === selectedTableId,
+            rowCount: rowCounts[t.id] ?? 100,
+            onRowCountChange: (n: number) => setRowCount(t.id, n),
+          },
         };
       }),
-    [schema.tables, selectedTableId, pendingPositions],
+    [schema.tables, selectedTableId, pendingPositions, rowCounts, setRowCount],
   );
 
   const edges: Edge<RelationshipEdgeData>[] = useMemo(
@@ -129,6 +139,36 @@ export function SchemaCanvas({ schema }: Props): React.ReactElement {
           zoomable
         />
       </ReactFlow>
+
+      {schema.tables.length === 0 && (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <div className="flex flex-col items-center gap-4 rounded-xl border border-border bg-panel/90 p-8 text-center backdrop-blur-sm">
+            <Database className="h-10 w-10 text-primary/40" />
+            <div>
+              <p className="text-sm font-semibold">No tables yet</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Press{" "}
+                <kbd className="rounded border border-border bg-panel-2 px-1.5 py-0.5 font-mono text-[10px]">
+                  T
+                </kbd>{" "}
+                or click <strong className="text-foreground">+</strong> in the sidebar to add your
+                first table.
+              </p>
+            </div>
+            <div className="flex gap-3 opacity-25">
+              {["users", "orders", "products"].map((name) => (
+                <div key={name} className="w-20 rounded border border-border bg-panel-2 p-2">
+                  <div className="mb-1.5 h-1.5 w-10 rounded-full bg-primary/60" />
+                  {[0, 1, 2].map((i) => (
+                    <div key={i} className="mb-1 h-1 w-full rounded-full bg-muted-foreground/40" />
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="pointer-events-none absolute left-4 top-4 rounded-md border border-border bg-panel/80 px-3 py-1.5 text-[10px] text-muted-foreground backdrop-blur">
         Drag column edges to create foreign keys · Double-click a column to edit
       </div>

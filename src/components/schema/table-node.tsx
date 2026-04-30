@@ -1,6 +1,6 @@
 "use client";
 
-import { memo } from "react";
+import { memo, useState } from "react";
 import { Handle, Position, type NodeProps } from "reactflow";
 import { KeyRound, Link2 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -10,6 +10,8 @@ import { useSchemaEditorStore } from "@/stores/schema.store";
 export interface TableNodeData {
   table: Table;
   selected?: boolean;
+  rowCount: number;
+  onRowCountChange: (n: number) => void;
 }
 
 function TableNodeImpl({ data, selected }: NodeProps<TableNodeData>): React.ReactElement {
@@ -17,6 +19,23 @@ function TableNodeImpl({ data, selected }: NodeProps<TableNodeData>): React.Reac
   const selectColumn = useSchemaEditorStore((s) => s.selectColumn);
   const selectTable = useSchemaEditorStore((s) => s.selectTable);
   const isSelected = selected || data.selected;
+
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+
+  const startEdit = (e: React.MouseEvent): void => {
+    e.stopPropagation();
+    setDraft(String(data.rowCount));
+    setEditing(true);
+  };
+
+  const commit = (): void => {
+    const n = parseInt(draft, 10);
+    if (!isNaN(n) && n >= 1) {
+      data.onRowCountChange(Math.min(n, 1_000_000));
+    }
+    setEditing(false);
+  };
 
   return (
     <div
@@ -34,7 +53,36 @@ function TableNodeImpl({ data, selected }: NodeProps<TableNodeData>): React.Reac
           <div className="h-2 w-2 rounded-full" style={{ backgroundColor: table.color }} />
           <span className="font-mono text-xs font-semibold">{table.name}</span>
         </div>
-        <span className="text-[10px] text-muted-foreground">{table.columns.length} cols</span>
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] text-muted-foreground">{table.columns.length} cols</span>
+          {editing ? (
+            <input
+              type="number"
+              min={1}
+              max={1000000}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onBlur={commit}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") commit();
+                if (e.key === "Escape") setEditing(false);
+                e.stopPropagation();
+              }}
+              onClick={(e) => e.stopPropagation()}
+              autoFocus
+              className="w-16 rounded border border-primary bg-panel px-1 text-[10px] text-foreground focus:outline-none"
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={startEdit}
+              title="Click to set row count for generation"
+              className="rounded px-1 text-[10px] text-muted-foreground hover:bg-panel-2 hover:text-foreground"
+            >
+              ×{data.rowCount.toLocaleString()} rows
+            </button>
+          )}
+        </div>
       </div>
       <div className="divide-y divide-border/60">
         {table.columns.map((c) => (
@@ -68,6 +116,7 @@ export const TableNode = memo(TableNodeImpl, (prev, next) => {
   return (
     prev.data.table === next.data.table &&
     prev.data.selected === next.data.selected &&
-    prev.selected === next.selected
+    prev.selected === next.selected &&
+    prev.data.rowCount === next.data.rowCount
   );
 });

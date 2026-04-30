@@ -1,6 +1,7 @@
 "use client";
 
 import { Database, KeyRound, Link2, Plus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,9 +20,10 @@ import type { Schema } from "@/types/schema.types";
 
 interface Props {
   schema: Schema;
+  onUndo: () => void;
 }
 
-export function TablePanel({ schema }: Props): React.ReactElement {
+export function TablePanel({ schema, onUndo }: Props): React.ReactElement {
   const selectedId = useSchemaEditorStore((s) => s.selectedTableId);
   const selectTable = useSchemaEditorStore((s) => s.selectTable);
   const selectColumn = useSchemaEditorStore((s) => s.selectColumn);
@@ -91,6 +93,9 @@ export function TablePanel({ schema }: Props): React.ReactElement {
                     onClick={(e) => {
                       e.stopPropagation();
                       deleteTable.mutate(t.id);
+                      toast.success(`Table "${t.name}" deleted`, {
+                        action: { label: "Undo", onClick: onUndo },
+                      });
                     }}
                     className="cursor-pointer opacity-0 group-hover:opacity-100"
                   >
@@ -163,7 +168,12 @@ export function TablePanel({ schema }: Props): React.ReactElement {
                     <span
                       role="button"
                       aria-label={`Delete column ${c.name}`}
-                      onClick={() => deleteColumn.mutate(c.id)}
+                      onClick={() => {
+                      deleteColumn.mutate(c.id);
+                      toast.success(`Column "${c.name}" deleted`, {
+                        action: { label: "Undo", onClick: onUndo },
+                      });
+                    }}
                       className="ml-2 cursor-pointer opacity-0 group-hover:opacity-100"
                     >
                       <Trash2 className="h-3 w-3 text-muted-foreground hover:text-danger" />

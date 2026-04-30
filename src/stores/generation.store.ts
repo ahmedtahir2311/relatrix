@@ -24,6 +24,10 @@ interface GenerationState {
   status: GenerationStatus;
   connectionMode: "websocket" | "polling";
 
+  tableRowCounts: Record<string, number>;
+  setTableRowCount: (tableId: string, count: number) => void;
+  getTableRowCount: (tableId: string) => number;
+
   currentTable: string | null;
   tableProgress: { rows: number; total: number; percent: number } | null;
   overall: {
@@ -60,6 +64,11 @@ export const useGenerationStore = create<GenerationState>((set, get) => ({
   jobId: null,
   status: "idle",
   connectionMode: "websocket",
+
+  tableRowCounts: {},
+  setTableRowCount: (tableId, count) =>
+    set((s) => ({ tableRowCounts: { ...s.tableRowCounts, [tableId]: count } })),
+  getTableRowCount: (tableId) => get().tableRowCounts[tableId] ?? 100,
 
   currentTable: null,
   tableProgress: null,

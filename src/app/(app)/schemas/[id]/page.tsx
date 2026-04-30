@@ -63,17 +63,47 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
     {
       combo: "delete",
       handler: () => {
-        if (selColumnId && selTableId) deleteColumn.mutate(selColumnId);
-        else if (selRelId) deleteRelationship.mutate(selRelId);
-        else if (selTableId) deleteTable.mutate(selTableId);
+        if (selColumnId && selTableId) {
+          const col = schema.data?.tables.flatMap((t) => t.columns).find((c) => c.id === selColumnId);
+          deleteColumn.mutate(selColumnId);
+          toast.success(`Column "${col?.name ?? selColumnId}" deleted`, {
+            action: { label: "Undo", onClick: () => history.undo() },
+          });
+        } else if (selRelId) {
+          deleteRelationship.mutate(selRelId);
+          toast.success("Relationship deleted", {
+            action: { label: "Undo", onClick: () => history.undo() },
+          });
+        } else if (selTableId) {
+          const tbl = schema.data?.tables.find((t) => t.id === selTableId);
+          deleteTable.mutate(selTableId);
+          toast.success(`Table "${tbl?.name ?? selTableId}" deleted`, {
+            action: { label: "Undo", onClick: () => history.undo() },
+          });
+        }
       },
     },
     {
       combo: "backspace",
       handler: () => {
-        if (selColumnId && selTableId) deleteColumn.mutate(selColumnId);
-        else if (selRelId) deleteRelationship.mutate(selRelId);
-        else if (selTableId) deleteTable.mutate(selTableId);
+        if (selColumnId && selTableId) {
+          const col = schema.data?.tables.flatMap((t) => t.columns).find((c) => c.id === selColumnId);
+          deleteColumn.mutate(selColumnId);
+          toast.success(`Column "${col?.name ?? selColumnId}" deleted`, {
+            action: { label: "Undo", onClick: () => history.undo() },
+          });
+        } else if (selRelId) {
+          deleteRelationship.mutate(selRelId);
+          toast.success("Relationship deleted", {
+            action: { label: "Undo", onClick: () => history.undo() },
+          });
+        } else if (selTableId) {
+          const tbl = schema.data?.tables.find((t) => t.id === selTableId);
+          deleteTable.mutate(selTableId);
+          toast.success(`Table "${tbl?.name ?? selTableId}" deleted`, {
+            action: { label: "Undo", onClick: () => history.undo() },
+          });
+        }
       },
     },
     {
@@ -160,7 +190,7 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
         </div>
 
         <div className="flex flex-1 overflow-hidden">
-          <TablePanel schema={schema.data} />
+          <TablePanel schema={schema.data} onUndo={history.undo} />
 
           <div className="flex flex-1 flex-col overflow-hidden">
             <Tabs
