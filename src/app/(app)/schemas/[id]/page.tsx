@@ -1,0 +1,114 @@
+"use client";
+
+import Link from "next/link";
+import { use } from "react";
+import { Play, ShieldCheck, Sparkles } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ColumnForm } from "@/components/schema/column-form";
+import { GenerationPanel } from "@/components/generation/generation-panel";
+import { PropertyPanel } from "@/components/schema/property-panel";
+import { SchemaCanvas } from "@/components/schema/schema-canvas";
+import { TablePanel } from "@/components/schema/table-panel";
+import { ValidationBar } from "@/components/schema/validation-bar";
+import { useSchema, useValidateSchema } from "@/hooks/queries/use-schemas";
+import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
+import { useUiStore } from "@/stores/ui.store";
+
+interface Props {
+  params: Promise<{ id: string }>;
+}
+
+export default function SchemaEditorPage({ params }: Props): React.ReactElement {
+  const { id } = use(params);
+  const schema = useSchema(id);
+  const validate = useValidateSchema(id);
+  const toggleSidebar = useUiStore((s) => s.toggleSidebar);
+
+  useKeyboardShortcuts([
+    { combo: "mod+.", handler: () => toggleSidebar() },
+    {
+      combo: "mod+enter",
+      handler: () => {
+        const el = document.getElementById("trigger-generate");
+        if (el) (el as HTMLButtonElement).click();
+      },
+    },
+  ]);
+
+  if (schema.isLoading || !schema.data) {
+    return (
+      <div className="flex flex-1 items-center justify-center">
+        <div className="h-6 w-6 animate-spin rounded-full border-2 border-border border-t-primary" />
+      </div>
+    );
+  }
+
+  const onValidate = async (): Promise<void> => {
+    try {
+      const r = await validate.mutateAsync();
+      if (r.valid) toast.success("Schema valid", { description: "All constraints check out" });
+      else
+        toast.error(`${r.issues.filter((i) => i.level === "error").length} errors`, {
+          description: r.issues[0]?.message,
+        });
+    } catch (err) {
+      toast.error("Validation failed", { description: String((err as Error).message ?? err) });
+    }
+  };
+
+  return (
+    <div className="flex flex-1 flex-col overflow-hidden">
+      <div className="flex h-12 items-center justify-between border-b border-border bg-panel/60 px-4">
+        <div className="flex items-center gap-3">
+          <span className="font-mono text-sm font-semibold">{schema.data.name}</span>
+          {schema.data.description && (
+            <span className="text-xs text-muted-foreground">· {schema.data.description}</span>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <Button size="sm" variant="ghost" onClick={onValidate} disabled={validate.isPending}>
+            <ShieldCheck className="mr-2 h-3.5 w-3.5" />
+            Validate
+          </Button>
+          <Link href={`/schemas/${id}/generate`}>
+            <Button size="sm" id="trigger-generate">
+              <Play className="mr-2 h-3.5 w-3.5" />
+              Generate
+            </Button>
+          </Link>
+        </div>
+      </div>
+
+      <div className="flex flex-1 overflow-hidden">
+        <TablePanel schema={schema.data} />
+
+        <div className="flex flex-1 flex-col overflow-hidden">
+          <Tabs defaultValue="canvas" className="flex flex-1 flex-col overflow-hidden">
+            <TabsList className="mx-3 mt-2 self-start">
+              <TabsTrigger value="canvas" className="text-xs">
+                <Sparkles className="mr-1.5 h-3 w-3" />
+                Canvas
+              </TabsTrigger>
+              <TabsTrigger value="generate" className="text-xs">
+                Generate
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent value="canvas" className="flex flex-1 flex-col overflow-hidden">
+              <SchemaCanvas schema={schema.data} />
+            </TabsContent>
+            <TabsContent value="generate" className="flex-1 overflow-y-auto p-6">
+              <GenerationPanel schema={schema.data} />
+            </TabsContent>
+          </Tabs>
+          <ValidationBar schema={schema.data} />
+        </div>
+
+        <PropertyPanel schema={schema.data} />
+      </div>
+
+      <ColumnForm schema={schema.data} />
+    </div>
+  );
+}

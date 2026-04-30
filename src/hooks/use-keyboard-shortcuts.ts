@@ -1,0 +1,44 @@
+"use client";
+
+import { useEffect } from "react";
+
+export interface ShortcutBinding {
+  combo: string;
+  handler: (event: KeyboardEvent) => void;
+  preventDefault?: boolean;
+}
+
+function matches(event: KeyboardEvent, combo: string): boolean {
+  const parts = combo.toLowerCase().split("+").map((p) => p.trim());
+  const want = {
+    mod: parts.includes("mod") || parts.includes("ctrl") || parts.includes("cmd"),
+    shift: parts.includes("shift"),
+    alt: parts.includes("alt"),
+    key: parts[parts.length - 1],
+  };
+  const isMod = event.metaKey || event.ctrlKey;
+  if (want.mod !== isMod) return false;
+  if (want.shift !== event.shiftKey) return false;
+  if (want.alt !== event.altKey) return false;
+  return event.key.toLowerCase() === want.key;
+}
+
+export function useKeyboardShortcuts(bindings: ShortcutBinding[]): void {
+  useEffect(() => {
+    const handler = (event: KeyboardEvent): void => {
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) {
+        return;
+      }
+      for (const b of bindings) {
+        if (matches(event, b.combo)) {
+          if (b.preventDefault !== false) event.preventDefault();
+          b.handler(event);
+          return;
+        }
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [bindings]);
+}

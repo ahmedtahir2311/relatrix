@@ -1,0 +1,37 @@
+import { apiClient } from "./client";
+import type { ApiResponse, PaginatedResponse } from "@/types/api.types";
+import type {
+  CreateConnectionRequest,
+  DbConnection,
+  TestConnectionResult,
+  UpdateConnectionRequest,
+} from "@/types/connection.types";
+
+export async function listConnections(): Promise<PaginatedResponse<DbConnection>> {
+  const res = await apiClient.get("/connections");
+  return res.data;
+}
+
+export async function createConnection(
+  data: CreateConnectionRequest,
+): Promise<ApiResponse<DbConnection>> {
+  const res = await apiClient.post("/connections", data);
+  return res.data;
+}
+
+export async function updateConnection(
+  data: UpdateConnectionRequest,
+): Promise<ApiResponse<DbConnection>> {
+  const res = await apiClient.patch(`/connections/${data.id}`, data);
+  return res.data;
+}
+
+export async function deleteConnection(id: string): Promise<ApiResponse<{ id: string }>> {
+  const res = await apiClient.delete(`/connections/${id}`);
+  return res.data;
+}
+
+export async function testConnection(id: string): Promise<ApiResponse<TestConnectionResult>> {
+  const res = await apiClient.post(`/connections/${id}/test`);
+  return res.data;
+}

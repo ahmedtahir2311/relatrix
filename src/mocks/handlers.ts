@@ -1,0 +1,417 @@
+"use client";
+
+import { http, HttpResponse } from "msw";
+import { uid } from "@/lib/utils";
+import { getMockDb } from "./db";
+import type {
+  CreateColumnRequest,
+  CreateRelationshipRequest,
+  CreateSchemaRequest,
+  CreateTableRequest,
+  Schema,
+  ValidationResult,
+} from "@/types/schema.types";
+import type {
+  CreateConnectionRequest,
+  TestConnectionResult,
+} from "@/types/connection.types";
+import type {
+  GenerationConfig,
+  GenerationEstimate,
+  GenerationJob,
+} from "@/types/generation.types";
+
+const ok = <T,>(data: T, message = "OK"): Response =>
+  HttpResponse.json({ success: true, message, data });
+
+const okPaginated = <T,>(data: T[], total = data.length): Response =>
+  HttpResponse.json({
+    success: true,
+    message: "OK",
+    data,
+    meta: { total, offset: 0, limit: data.length },
+  });
+
+const fail = (code: string, message: string, status = 400): Response =>
+  HttpResponse.json(
+    { success: false, error: { code, message, details: { status } } },
+    { status },
+  );
+
+function findSchema(id: string): Schema | undefined {
+  return getMockDb().schemas.find((s) => s.id === id);
+}
+
+function persistSchemaPatch(schemaId: string, patch: Partial<Schema>): Schema {
+  const db = getMockDb();
+  const idx = db.schemas.findIndex((s) => s.id === schemaId);
+  if (idx === -1) throw new Error("not found");
+  db.schemas[idx] = { ...db.schemas[idx], ...patch, updatedAt: new Date().toISOString() };
+  return db.schemas[idx];
+}
+
+function validateSchemaInternal(schema: Schema): ValidationResult {
+  const issues: ValidationResult["issues"] = [];
+  schema.tables.forEach((t) => {
+    if (!t.columns.some((c) => c.isPrimaryKey)) {
+      issues.push({
+        level: "error",
+        code: "MISSING_PK",
+        message: `Table "${t.name}" has no primary key`,
+        tableId: t.id,
+      });
+    }
+  });
+  schema.relationships.forEach((r) => {
+    const src = schema.tables.find((t) => t.id === r.sourceTableId);
+    const tgt = schema.tables.find((t) => t.id === r.targetTableId);
+    if (!src || !tgt) {
+      issues.push({
+        level: "error",
+        code: "ORPHAN_RELATIONSHIP",
+        message: "Relationship references a missing table",
+        relationshipId: r.id,
+      });
+      return;
+    }
+    if (r.minCardinality > r.maxCardinality) {
+      issues.push({
+        level: "error",
+        code: "INVALID_CARDINALITY",
+        message: `min (${r.minCardinality}) > max (${r.maxCardinality})`,
+        relationshipId: r.id,
+      });
+    }
+  });
+  return { valid: issues.filter((i) => i.level === "error").length === 0, issues };
+}
+
+export const handlers = [
+  // ── Schemas ────────────────────────────────────────────────
+  http.get("/api/schemas", ({ request }) => {
+    const url = new URL(request.url);
+    const search = url.searchParams.get("search")?.toLowerCase() ?? "";
+    const list = getMockDb().schemas
+      .filter((s) => !search || s.name.toLowerCase().includes(search))
+      .map((s) => ({
+        id: s.id,
+        name: s.name,
+        description: s.description,
+        createdAt: s.createdAt,
+        updatedAt: s.updatedAt,
+        tableCount: s.tables.length,
+        relationshipCount: s.relationships.length,
+      }));
+    return okPaginated(list);
+  }),
+
+  http.get("/api/schemas/:id", ({ params }) => {
+    const schema = findSchema(params.id as string);
+    if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
+    return ok(schema);
+  }),
+
+  http.post("/api/schemas", async ({ request }) => {
+    const body = (await request.json()) as CreateSchemaRequest;
+    const now = new Date().toISOString();
+    const schema: Schema = {
+      id: uid("sch"),
+      name: body.name,
+      description: body.description,
+      version: 1,
+      createdAt: now,
+      updatedAt: now,
+      tables: [],
+      relationships: [],
+    };
+    getMockDb().schemas.push(schema);
+    return ok(schema, "Schema created");
+  }),
+
+  http.patch("/api/schemas/:id", async ({ params, request }) => {
+    const patch = (await request.json()) as Partial<Schema>;
+    try {
+      return ok(persistSchemaPatch(params.id as string, patch));
+    } catch {
+      return fail("NOT_FOUND", "Schema not found", 404);
+    }
+  }),
+
+  http.delete("/api/schemas/:id", ({ params }) => {
+    const db = getMockDb();
+    const id = params.id as string;
+    db.schemas = db.schemas.filter((s) => s.id !== id);
+    return ok({ id });
+  }),
+
+  http.post("/api/schemas/:id/validate", ({ params }) => {
+    const schema = findSchema(params.id as string);
+    if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
+    return ok(validateSchemaInternal(schema));
+  }),
+
+  // ── Tables ─────────────────────────────────────────────────
+  http.post("/api/schemas/:id/tables", async ({ params, request }) => {
+    const schema = findSchema(params.id as string);
+    if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
+    const body = (await request.json()) as CreateTableRequest;
+    const tableId = uid("t");
+    schema.tables.push({
+      id: tableId,
+      schemaId: schema.id,
+      name: body.name,
+      displayName: body.displayName ?? body.name,
+      color: body.color ?? "#6366f1",
+      positionX: body.positionX ?? 200 + Math.random() * 100,
+      positionY: body.positionY ?? 200 + Math.random() * 100,
+      columns: [
+        {
+          id: uid("c"),
+          tableId,
+          name: "id",
+          dataType: "UUID",
+          isPrimaryKey: true,
+          isNullable: false,
+          isUnique: true,
+          isForeignKey: false,
+          position: 0,
+        },
+      ],
+    });
+    schema.updatedAt = new Date().toISOString();
+    return ok(schema);
+  }),
+
+  http.patch("/api/schemas/:id/tables/:tableId", async ({ params, request }) => {
+    const schema = findSchema(params.id as string);
+    if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
+    const patch = (await request.json()) as { id: string; [k: string]: unknown };
+    schema.tables = schema.tables.map((t) =>
+      t.id === params.tableId ? { ...t, ...patch } : t,
+    );
+    schema.updatedAt = new Date().toISOString();
+    return ok(schema);
+  }),
+
+  http.delete("/api/schemas/:id/tables/:tableId", ({ params }) => {
+    const schema = findSchema(params.id as string);
+    if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
+    schema.tables = schema.tables.filter((t) => t.id !== params.tableId);
+    schema.relationships = schema.relationships.filter(
+      (r) => r.sourceTableId !== params.tableId && r.targetTableId !== params.tableId,
+    );
+    schema.updatedAt = new Date().toISOString();
+    return ok(schema);
+  }),
+
+  // ── Columns ────────────────────────────────────────────────
+  http.post("/api/schemas/:id/columns", async ({ params, request }) => {
+    const schema = findSchema(params.id as string);
+    if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
+    const body = (await request.json()) as CreateColumnRequest;
+    const table = schema.tables.find((t) => t.id === body.tableId);
+    if (!table) return fail("NOT_FOUND", "Table not found", 404);
+    table.columns.push({
+      id: uid("c"),
+      tableId: table.id,
+      name: body.name,
+      dataType: body.dataType,
+      isPrimaryKey: body.isPrimaryKey ?? false,
+      isNullable: body.isNullable ?? true,
+      isUnique: body.isUnique ?? false,
+      isForeignKey: false,
+      defaultValue: body.defaultValue,
+      fakerProvider: body.fakerProvider,
+      position: table.columns.length,
+    });
+    schema.updatedAt = new Date().toISOString();
+    return ok(schema);
+  }),
+
+  http.patch("/api/schemas/:id/columns/:columnId", async ({ params, request }) => {
+    const schema = findSchema(params.id as string);
+    if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
+    const patch = (await request.json()) as Record<string, unknown>;
+    schema.tables.forEach((t) => {
+      t.columns = t.columns.map((c) =>
+        c.id === params.columnId ? { ...c, ...patch } : c,
+      );
+    });
+    schema.updatedAt = new Date().toISOString();
+    return ok(schema);
+  }),
+
+  http.delete("/api/schemas/:id/columns/:columnId", ({ params }) => {
+    const schema = findSchema(params.id as string);
+    if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
+    schema.tables.forEach((t) => {
+      t.columns = t.columns.filter((c) => c.id !== params.columnId);
+    });
+    schema.relationships = schema.relationships.filter(
+      (r) => r.sourceColumnId !== params.columnId && r.targetColumnId !== params.columnId,
+    );
+    schema.updatedAt = new Date().toISOString();
+    return ok(schema);
+  }),
+
+  // ── Relationships ─────────────────────────────────────────
+  http.post("/api/schemas/:id/relationships", async ({ params, request }) => {
+    const schema = findSchema(params.id as string);
+    if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
+    const body = (await request.json()) as CreateRelationshipRequest;
+    schema.relationships.push({
+      id: uid("r"),
+      schemaId: schema.id,
+      ...body,
+      onDelete: body.onDelete ?? "CASCADE",
+    });
+    const targetTable = schema.tables.find((t) => t.id === body.targetTableId);
+    targetTable?.columns.forEach((c) => {
+      if (c.id === body.targetColumnId) c.isForeignKey = true;
+    });
+    schema.updatedAt = new Date().toISOString();
+    return ok(schema);
+  }),
+
+  http.patch("/api/schemas/:id/relationships/:rid", async ({ params, request }) => {
+    const schema = findSchema(params.id as string);
+    if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
+    const patch = (await request.json()) as Record<string, unknown>;
+    schema.relationships = schema.relationships.map((r) =>
+      r.id === params.rid ? { ...r, ...patch } : r,
+    );
+    schema.updatedAt = new Date().toISOString();
+    return ok(schema);
+  }),
+
+  http.delete("/api/schemas/:id/relationships/:rid", ({ params }) => {
+    const schema = findSchema(params.id as string);
+    if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
+    schema.relationships = schema.relationships.filter((r) => r.id !== params.rid);
+    schema.updatedAt = new Date().toISOString();
+    return ok(schema);
+  }),
+
+  // ── Generations ───────────────────────────────────────────
+  http.get("/api/generations", ({ request }) => {
+    const url = new URL(request.url);
+    const schemaId = url.searchParams.get("schemaId");
+    const list = getMockDb().jobs.filter(
+      (j) => !schemaId || j.schemaId === schemaId,
+    );
+    return okPaginated(list);
+  }),
+
+  http.get("/api/generations/:id", ({ params }) => {
+    const job = getMockDb().jobs.find((j) => j.id === params.id);
+    if (!job) return fail("NOT_FOUND", "Job not found", 404);
+    return ok(job);
+  }),
+
+  http.post("/api/generations/estimate", async ({ request }) => {
+    const cfg = (await request.json()) as GenerationConfig;
+    const schema = findSchema(cfg.schemaId);
+    if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
+
+    const parentIds = new Set(schema.tables.map((t) => t.id));
+    schema.relationships.forEach((r) => parentIds.delete(r.targetTableId));
+
+    const perTable: Record<string, number> = {};
+    let total = 0;
+    schema.tables.forEach((t) => {
+      let count: number;
+      if (parentIds.has(t.id)) count = cfg.primaryRowCount;
+      else {
+        const incoming = schema.relationships.find((r) => r.targetTableId === t.id);
+        const avg = incoming ? (incoming.minCardinality + incoming.maxCardinality) / 2 : 1;
+        count = Math.round(avg * cfg.primaryRowCount);
+      }
+      perTable[t.id] = count;
+      total += count;
+    });
+
+    const insertOrder = schema.tables.map((t) => t.id);
+    const estimate: GenerationEstimate = {
+      totalRows: total,
+      perTable,
+      estimatedDurationMs: Math.round((total / 5000) * 1000),
+      estimatedSizeBytes: total * 240,
+      insertOrder,
+    };
+    return ok(estimate);
+  }),
+
+  http.post("/api/generations", async ({ request }) => {
+    const cfg = (await request.json()) as GenerationConfig;
+    const schema = findSchema(cfg.schemaId);
+    if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
+    const job: GenerationJob = {
+      id: uid("job"),
+      schemaId: cfg.schemaId,
+      schemaName: schema.name,
+      status: "pending",
+      config: cfg,
+      createdAt: new Date().toISOString(),
+      rowsGenerated: 0,
+      rowsEstimated: 0,
+    };
+    getMockDb().jobs.unshift(job);
+    return ok(job, "Job queued");
+  }),
+
+  http.post("/api/generations/:id/cancel", ({ params }) => {
+    const job = getMockDb().jobs.find((j) => j.id === params.id);
+    if (!job) return fail("NOT_FOUND", "Job not found", 404);
+    job.status = "cancelled";
+    return ok(job);
+  }),
+
+  // ── Connections ───────────────────────────────────────────
+  http.get("/api/connections", () => okPaginated(getMockDb().connections)),
+
+  http.post("/api/connections", async ({ request }) => {
+    const body = (await request.json()) as CreateConnectionRequest;
+    const conn = {
+      id: uid("conn"),
+      name: body.name,
+      dialect: body.dialect,
+      host: body.host,
+      port: body.port,
+      database: body.database,
+      username: body.username,
+      ssl: body.ssl ?? false,
+      status: "untested" as const,
+      createdAt: new Date().toISOString(),
+    };
+    getMockDb().connections.push(conn);
+    return ok(conn);
+  }),
+
+  http.patch("/api/connections/:id", async ({ params, request }) => {
+    const patch = (await request.json()) as Record<string, unknown>;
+    const db = getMockDb();
+    const idx = db.connections.findIndex((c) => c.id === params.id);
+    if (idx === -1) return fail("NOT_FOUND", "Connection not found", 404);
+    db.connections[idx] = { ...db.connections[idx], ...patch };
+    return ok(db.connections[idx]);
+  }),
+
+  http.delete("/api/connections/:id", ({ params }) => {
+    const db = getMockDb();
+    db.connections = db.connections.filter((c) => c.id !== params.id);
+    return ok({ id: params.id as string });
+  }),
+
+  http.post("/api/connections/:id/test", ({ params }) => {
+    const conn = getMockDb().connections.find((c) => c.id === params.id);
+    if (!conn) return fail("NOT_FOUND", "Connection not found", 404);
+    const failure = conn.host.includes("staging") || conn.host.includes("prod");
+    const result: TestConnectionResult = failure
+      ? { ok: false, error: "connection timeout after 30s" }
+      : { ok: true, latencyMs: 12 + Math.round(Math.random() * 30), serverVersion: "PostgreSQL 16.3" };
+    conn.status = result.ok ? "ok" : "failed";
+    conn.lastTestedAt = new Date().toISOString();
+    conn.lastError = result.error;
+    return ok(result);
+  }),
+];
