@@ -1,16 +1,20 @@
 "use client";
 
-import { Database, Plug, ShieldCheck, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { Database, Pencil, Plug, ShieldCheck, Trash2 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useConnectionsList, useDeleteConnection, useTestConnection } from "@/hooks/queries/use-connections";
+import { ConnectionForm } from "./connection-form";
+import type { DbConnection } from "@/types/connection.types";
 import { toast } from "sonner";
 
 export function ConnectionList(): React.ReactElement {
   const list = useConnectionsList();
   const test = useTestConnection();
   const remove = useDeleteConnection();
+  const [editing, setEditing] = useState<DbConnection | null>(null);
 
   const onTest = async (id: string): Promise<void> => {
     try {
@@ -86,6 +90,14 @@ export function ConnectionList(): React.ReactElement {
             <Button
               size="icon"
               variant="ghost"
+              onClick={() => setEditing(c)}
+              aria-label="Edit connection"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+            </Button>
+            <Button
+              size="icon"
+              variant="ghost"
               onClick={() => remove.mutate(c.id)}
               aria-label="Delete connection"
             >
@@ -94,6 +106,14 @@ export function ConnectionList(): React.ReactElement {
           </div>
         </div>
       ))}
+      {editing && (
+        <ConnectionForm
+          edit={editing}
+          open={true}
+          onOpenChange={(o) => !o && setEditing(null)}
+          trigger={<></>}
+        />
+      )}
     </div>
   );
 }

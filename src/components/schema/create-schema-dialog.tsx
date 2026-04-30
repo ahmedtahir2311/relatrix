@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -54,6 +55,9 @@ export function CreateSchemaDialog(): React.ReactElement {
       <DialogContent className="sm:max-w-[440px]">
         <DialogHeader>
           <DialogTitle>New Schema</DialogTitle>
+          <DialogDescription className="sr-only">
+            Create a new database schema with a name and optional description.
+          </DialogDescription>
         </DialogHeader>
         <div className="space-y-3 py-2">
           <div>

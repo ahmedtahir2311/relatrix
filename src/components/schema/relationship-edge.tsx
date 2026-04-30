@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import { EdgeLabelRenderer, getBezierPath, type EdgeProps } from "reactflow";
 import { useDeleteRelationship, useUpdateRelationship } from "@/hooks/queries/use-schemas";
 import { RELATIONSHIP_LABELS } from "@/lib/constants";
@@ -10,7 +11,7 @@ export interface RelationshipEdgeData {
   schemaId: string;
 }
 
-export function RelationshipEdge(props: EdgeProps<RelationshipEdgeData>): React.ReactElement {
+function RelationshipEdgeImpl(props: EdgeProps<RelationshipEdgeData>): React.ReactElement {
   const { id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data } = props;
   const [path, labelX, labelY] = getBezierPath({
     sourceX,
@@ -70,3 +71,5 @@ export function RelationshipEdge(props: EdgeProps<RelationshipEdgeData>): React.
     </>
   );
 }
+
+export const RelationshipEdge = memo(RelationshipEdgeImpl);

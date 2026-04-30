@@ -1,6 +1,7 @@
 import axios, { AxiosError } from "axios";
 import { QueryClient } from "@tanstack/react-query";
 import type { ApiError } from "@/types/api.types";
+import { useErrorStore } from "@/stores/error.store";
 
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "/api";
@@ -28,6 +29,9 @@ apiClient.interceptors.response.use(
       message: error.message,
       details: { status: error.response?.status },
     };
+    if (typeof window !== "undefined") {
+      useErrorStore.getState().push({ source: "api", error: apiError });
+    }
     return Promise.reject(apiError);
   },
 );

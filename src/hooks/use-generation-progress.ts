@@ -16,10 +16,13 @@ export function useGenerationProgress(jobId: string | null): void {
 
   useEffect(() => {
     if (!jobId) return;
-    if (currentJobId !== jobId) startJob(jobId);
-    const transport = getGenerationTransport();
-    const unsubscribe = transport.subscribe(jobId, applyEvent);
-    return () => unsubscribe();
+    if (currentJobId !== jobId) {
+      startJob(jobId);
+      const transport = getGenerationTransport();
+      const unsubscribe = transport.subscribe(jobId, applyEvent);
+      return () => unsubscribe();
+    }
+    return undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jobId]);
 

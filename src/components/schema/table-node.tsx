@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import { Handle, Position, type NodeProps } from "reactflow";
 import { KeyRound, Link2 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -11,7 +12,7 @@ export interface TableNodeData {
   selected?: boolean;
 }
 
-export function TableNode({ data, selected }: NodeProps<TableNodeData>): React.ReactElement {
+function TableNodeImpl({ data, selected }: NodeProps<TableNodeData>): React.ReactElement {
   const { table } = data;
   const selectColumn = useSchemaEditorStore((s) => s.selectColumn);
   const selectTable = useSchemaEditorStore((s) => s.selectTable);
@@ -62,3 +63,11 @@ export function TableNode({ data, selected }: NodeProps<TableNodeData>): React.R
     </div>
   );
 }
+
+export const TableNode = memo(TableNodeImpl, (prev, next) => {
+  return (
+    prev.data.table === next.data.table &&
+    prev.data.selected === next.data.selected &&
+    prev.selected === next.selected
+  );
+});

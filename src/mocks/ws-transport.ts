@@ -21,6 +21,10 @@ export const mockGenerationTransport: GenerationTransport = {
       timer = setTimeout(fn, delay);
     };
 
+    const checkCancelled = (): boolean => {
+      const j = getMockDb().jobs.find((x) => x.id === jobId);
+      return j?.status === "cancelled";
+    };
     const job = getMockDb().jobs.find((j) => j.id === jobId);
     if (!job) {
       schedule(() => {
@@ -95,6 +99,10 @@ export const mockGenerationTransport: GenerationTransport = {
 
     function runTable(idx: number, rowsOverall: number): void {
       if (cancelled) return;
+      if (checkCancelled()) {
+        send({ type: "job.cancelled", jobId, at: Date.now() });
+        return;
+      }
       const tid = insertOrder[idx];
       if (!tid) {
         schedule(() => {
@@ -135,6 +143,10 @@ export const mockGenerationTransport: GenerationTransport = {
       let rows = 0;
       const tick = (): void => {
         if (cancelled) return;
+        if (checkCancelled()) {
+          send({ type: "job.cancelled", jobId, at: Date.now() });
+          return;
+        }
         const step = Math.max(1, Math.round(total * 0.16));
         rows = Math.min(total, rows + step);
         const overall = rowsOverall + rows;

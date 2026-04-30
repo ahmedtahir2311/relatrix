@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
-import { Plus } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -21,32 +22,65 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useCreateConnection } from "@/hooks/queries/use-connections";
+import {
+  useCreateConnection,
+  useTestConnection,
+  useUpdateConnection,
+} from "@/hooks/queries/use-connections";
 import { createConnectionSchema } from "@/lib/validators";
-import type { DbDialect } from "@/types/connection.types";
+import type { DbConnection, DbDialect } from "@/types/connection.types";
 
-export function ConnectionForm(): React.ReactElement {
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState("");
-  const [dialect, setDialect] = useState<DbDialect>("postgresql");
-  const [host, setHost] = useState("localhost");
-  const [port, setPort] = useState(5432);
-  const [database, setDatabase] = useState("");
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-  const [ssl, setSsl] = useState(false);
-  const create = useCreateConnection();
+interface Props {
+  edit?: DbConnection;
+  trigger?: React.ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}
 
-  const reset = (): void => {
-    setName("");
-    setDialect("postgresql");
-    setHost("localhost");
-    setPort(5432);
-    setDatabase("");
-    setUsername("");
-    setPassword("");
-    setSsl(false);
+export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChange }: Props): React.ReactElement {
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = (v: boolean): void => {
+    onOpenChange?.(v);
+    setInternalOpen(v);
   };
+
+  const [name, setName] = useState(edit?.name ?? "");
+  const [dialect, setDialect] = useState<DbDialect>(edit?.dialect ?? "postgresql");
+  const [host, setHost] = useState(edit?.host ?? "localhost");
+  const [port, setPort] = useState(edit?.port ?? 5432);
+  const [database, setDatabase] = useState(edit?.database ?? "");
+  const [username, setUsername] = useState(edit?.username ?? "");
+  const [password, setPassword] = useState("");
+  const [ssl, setSsl] = useState(edit?.ssl ?? false);
+  const [autoTest, setAutoTest] = useState(true);
+
+  const create = useCreateConnection();
+  const update = useUpdateConnection();
+  const test = useTestConnection();
+
+  useEffect(() => {
+    if (open && edit) {
+      setName(edit.name);
+      setDialect(edit.dialect);
+      setHost(edit.host);
+      setPort(edit.port);
+      setDatabase(edit.database);
+      setUsername(edit.username);
+      setPassword("");
+      setSsl(edit.ssl);
+    }
+    if (open && !edit) {
+      setName("");
+      setDialect("postgresql");
+      setHost("localhost");
+      setPort(5432);
+      setDatabase("");
+      setUsername("");
+      setPassword("");
+      setSsl(false);
+    }
+  }, [open, edit]);
 
   const onSubmit = async (): Promise<void> => {
     const parsed = createConnectionSchema.safeParse({
@@ -64,9 +98,25 @@ export function ConnectionForm(): React.ReactElement {
       return;
     }
     try {
-      await create.mutateAsync(parsed.data);
-      toast.success("Connection saved");
-      reset();
+      let id: string;
+      if (edit) {
+        const updated = await update.mutateAsync({ id: edit.id, ...parsed.data });
+        id = updated.id;
+        toast.success("Connection updated");
+      } else {
+        const created = await create.mutateAsync(parsed.data);
+        id = created.id;
+        toast.success("Connection saved");
+      }
+      if (autoTest) {
+        try {
+          const r = await test.mutateAsync(id);
+          if (r.ok) toast.success("Connection ok", { description: `${r.serverVersion} · ${r.latencyMs}ms` });
+          else toast.error("Connection failed", { description: r.error });
+        } catch {
+          /* test errors are surfaced separately */
+        }
+      }
       setOpen(false);
     } catch (err) {
       toast.error("Could not save", { description: String((err as Error).message ?? err) });
@@ -75,15 +125,20 @@ export function ConnectionForm(): React.ReactElement {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button size="sm">
-          <Plus className="mr-2 h-3.5 w-3.5" />
-          New Connection
-        </Button>
-      </DialogTrigger>
+      {trigger ?? (
+        <DialogTrigger asChild>
+          <Button size="sm">
+            {edit ? <Pencil className="mr-2 h-3.5 w-3.5" /> : <Plus className="mr-2 h-3.5 w-3.5" />}
+            {edit ? "Edit" : "New Connection"}
+          </Button>
+        </DialogTrigger>
+      )}
       <DialogContent className="sm:max-w-[460px]">
         <DialogHeader>
-          <DialogTitle>New Database Connection</DialogTitle>
+          <DialogTitle>{edit ? "Edit Connection" : "New Database Connection"}</DialogTitle>
+          <DialogDescription className="sr-only">
+            {edit ? "Update database connection details." : "Add a database connection for direct seeding."}
+          </DialogDescription>
         </DialogHeader>
         <div className="space-y-3 py-2">
           <Field label="Name">
@@ -120,7 +175,7 @@ export function ConnectionForm(): React.ReactElement {
             <Field label="Username">
               <Input value={username} onChange={(e) => setUsername(e.target.value)} className="font-mono" />
             </Field>
-            <Field label="Password">
+            <Field label={edit ? "Password (leave blank to keep)" : "Password"}>
               <Input
                 type="password"
                 value={password}
@@ -137,13 +192,22 @@ export function ConnectionForm(): React.ReactElement {
             />
             Require SSL
           </label>
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={autoTest}
+              onChange={(e) => setAutoTest(e.target.checked)}
+              className="h-3.5 w-3.5 rounded border-border"
+            />
+            Test connection after save
+          </label>
         </div>
         <DialogFooter>
           <Button variant="ghost" onClick={() => setOpen(false)}>
             Cancel
           </Button>
-          <Button onClick={onSubmit} disabled={create.isPending}>
-            {create.isPending ? "Saving…" : "Save"}
+          <Button onClick={onSubmit} disabled={create.isPending || update.isPending || test.isPending}>
+            {create.isPending || update.isPending ? "Saving…" : test.isPending ? "Testing…" : "Save"}
           </Button>
         </DialogFooter>
       </DialogContent>

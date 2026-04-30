@@ -24,6 +24,7 @@ import { formatBytes, formatDuration, formatNumber } from "@/lib/utils";
 import type { ExportFormat, GenerationConfig, GenerationEstimate } from "@/types/generation.types";
 import type { Schema } from "@/types/schema.types";
 import { cn } from "@/lib/utils";
+import { EstimateDialog } from "./estimate-dialog";
 
 interface Props {
   schema: Schema;
@@ -45,6 +46,7 @@ export function GenerationPanel({ schema }: Props): React.ReactElement {
   const [format, setFormat] = useState<ExportFormat>("SQL");
   const [connectionId, setConnectionId] = useState<string | undefined>();
   const [estimate, setEstimate] = useState<GenerationEstimate | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const connections = useConnectionsList();
   const estimateMut = useEstimateGeneration();
@@ -69,13 +71,28 @@ export function GenerationPanel({ schema }: Props): React.ReactElement {
     }
   };
 
-  const onStart = async (): Promise<void> => {
+  const onConfirmStart = async (): Promise<void> => {
+    if (format === "DIRECT_SEED" && !connectionId) {
+      toast.error("Pick a connection for Direct Seed");
+      return;
+    }
     try {
       const job = await startMut.mutateAsync(config);
       toast.success("Generation queued", { description: `Job ${job.id}` });
+      setConfirmOpen(false);
       router.push(`/schemas/${schema.id}/generate?jobId=${job.id}`);
     } catch (err) {
       toast.error("Could not start generation", { description: String((err as Error).message ?? err) });
+    }
+  };
+
+  const onClickGenerate = async (): Promise<void> => {
+    try {
+      const data = await estimateMut.mutateAsync(config);
+      setEstimate(data);
+      setConfirmOpen(true);
+    } catch (err) {
+      toast.error("Estimate failed", { description: String((err as Error).message ?? err) });
     }
   };
 
@@ -197,14 +214,26 @@ export function GenerationPanel({ schema }: Props): React.ReactElement {
           {estimateMut.isPending ? "Estimating…" : "Estimate"}
         </Button>
         <Button
+          id="trigger-generate"
           className="flex-1"
-          onClick={onStart}
-          disabled={startMut.isPending || (format === "DIRECT_SEED" && !connectionId)}
+          onClick={onClickGenerate}
+          disabled={
+            estimateMut.isPending || startMut.isPending || (format === "DIRECT_SEED" && !connectionId)
+          }
         >
           <Play className="mr-2 h-3.5 w-3.5" />
-          {startMut.isPending ? "Starting…" : "Generate"}
+          Generate
         </Button>
       </div>
+
+      <EstimateDialog
+        open={confirmOpen}
+        schema={schema}
+        estimate={estimate}
+        onConfirm={onConfirmStart}
+        onCancel={() => setConfirmOpen(false)}
+        pending={startMut.isPending}
+      />
     </div>
   );
 }

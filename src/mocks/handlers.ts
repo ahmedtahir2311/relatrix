@@ -259,6 +259,80 @@ export const handlers = [
     const schema = findSchema(params.id as string);
     if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
     const body = (await request.json()) as CreateRelationshipRequest;
+
+    if (body.relationshipType === "MANY_TO_MANY") {
+      const sourceTable = schema.tables.find((t) => t.id === body.sourceTableId);
+      const targetTable = schema.tables.find((t) => t.id === body.targetTableId);
+      if (!sourceTable || !targetTable) {
+        return fail("NOT_FOUND", "Source or target table missing", 404);
+      }
+      const joinTableId = uid("t");
+      const sourceFkId = uid("c");
+      const targetFkId = uid("c");
+      const sourcePk = sourceTable.columns.find((c) => c.isPrimaryKey);
+      const targetPk = targetTable.columns.find((c) => c.isPrimaryKey);
+      const joinTable = {
+        id: joinTableId,
+        schemaId: schema.id,
+        name: `${sourceTable.name}_${targetTable.name}`,
+        displayName: `${sourceTable.displayName} ↔ ${targetTable.displayName}`,
+        color: "#8b5cf6",
+        positionX: (sourceTable.positionX + targetTable.positionX) / 2,
+        positionY: (sourceTable.positionY + targetTable.positionY) / 2 + 200,
+        columns: [
+          {
+            id: sourceFkId,
+            tableId: joinTableId,
+            name: `${sourceTable.name}_id`,
+            dataType: sourcePk?.dataType ?? "UUID",
+            isPrimaryKey: true,
+            isNullable: false,
+            isUnique: false,
+            isForeignKey: true,
+            position: 0,
+          },
+          {
+            id: targetFkId,
+            tableId: joinTableId,
+            name: `${targetTable.name}_id`,
+            dataType: targetPk?.dataType ?? "UUID",
+            isPrimaryKey: true,
+            isNullable: false,
+            isUnique: false,
+            isForeignKey: true,
+            position: 1,
+          },
+        ],
+      };
+      schema.tables.push(joinTable);
+      schema.relationships.push({
+        id: uid("r"),
+        schemaId: schema.id,
+        sourceTableId: sourceTable.id,
+        sourceColumnId: sourcePk?.id ?? body.sourceColumnId,
+        targetTableId: joinTableId,
+        targetColumnId: sourceFkId,
+        relationshipType: "ONE_TO_MANY",
+        minCardinality: body.minCardinality,
+        maxCardinality: body.maxCardinality,
+        onDelete: body.onDelete ?? "CASCADE",
+      });
+      schema.relationships.push({
+        id: uid("r"),
+        schemaId: schema.id,
+        sourceTableId: targetTable.id,
+        sourceColumnId: targetPk?.id ?? body.targetColumnId,
+        targetTableId: joinTableId,
+        targetColumnId: targetFkId,
+        relationshipType: "ONE_TO_MANY",
+        minCardinality: body.minCardinality,
+        maxCardinality: body.maxCardinality,
+        onDelete: body.onDelete ?? "CASCADE",
+      });
+      schema.updatedAt = new Date().toISOString();
+      return ok(schema);
+    }
+
     schema.relationships.push({
       id: uid("r"),
       schemaId: schema.id,
@@ -287,7 +361,20 @@ export const handlers = [
   http.delete("/api/schemas/:id/relationships/:rid", ({ params }) => {
     const schema = findSchema(params.id as string);
     if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
+    const removed = schema.relationships.find((r) => r.id === params.rid);
     schema.relationships = schema.relationships.filter((r) => r.id !== params.rid);
+    if (removed) {
+      const stillUsed = schema.relationships.some(
+        (r) => r.targetColumnId === removed.targetColumnId,
+      );
+      if (!stillUsed) {
+        schema.tables.forEach((t) =>
+          t.columns.forEach((c) => {
+            if (c.id === removed.targetColumnId) c.isForeignKey = false;
+          }),
+        );
+      }
+    }
     schema.updatedAt = new Date().toISOString();
     return ok(schema);
   }),
@@ -364,6 +451,73 @@ export const handlers = [
     if (!job) return fail("NOT_FOUND", "Job not found", 404);
     job.status = "cancelled";
     return ok(job);
+  }),
+
+  http.get("/api/generations/:id/download", ({ params }) => {
+    const job = getMockDb().jobs.find((j) => j.id === params.id);
+    if (!job) return fail("NOT_FOUND", "Job not found", 404);
+    const schema = findSchema(job.schemaId);
+    if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
+    const fmt = job.config.exportFormat;
+    let body = "";
+    let mime = "text/plain";
+    if (fmt === "SQL") {
+      body = schema.tables
+        .map((t) => {
+          const cols = t.columns.map((c) => `  ${c.name} ${c.dataType}${c.isPrimaryKey ? " PRIMARY KEY" : ""}`).join(",\n");
+          return `-- Table: ${t.name}\nCREATE TABLE ${t.name} (\n${cols}\n);\n\nINSERT INTO ${t.name} VALUES (...);  -- ${job.rowsGenerated.toLocaleString()} rows\n`;
+        })
+        .join("\n");
+      mime = "application/sql";
+    } else if (fmt === "JSON") {
+      body = JSON.stringify({ schema: schema.name, seed: job.config.seed, tables: schema.tables.map((t) => t.name) }, null, 2);
+      mime = "application/json";
+    } else if (fmt === "CSV") {
+      const t = schema.tables[0];
+      body = `${t?.columns.map((c) => c.name).join(",") ?? ""}\n# ${job.rowsGenerated} rows`;
+      mime = "text/csv";
+    } else {
+      body = `Direct seed completed for ${schema.name}`;
+    }
+    return new HttpResponse(body, { status: 200, headers: { "Content-Type": mime } });
+  }),
+
+  http.get("/api/schemas/:id/tables/:tableId/preview", ({ params, request }) => {
+    const schema = findSchema(params.id as string);
+    if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
+    const table = schema.tables.find((t) => t.id === params.tableId);
+    if (!table) return fail("NOT_FOUND", "Table not found", 404);
+    const url = new URL(request.url);
+    const limit = Number(url.searchParams.get("limit") ?? 10);
+    const rows = Array.from({ length: Math.min(limit, 10) }).map((_, i) => {
+      const row: Record<string, string | number | boolean> = {};
+      table.columns.forEach((c) => {
+        switch (c.dataType) {
+          case "UUID":
+            row[c.name] = `${i.toString(16).padStart(8, "0")}-1234-5678-9abc-def012345678`;
+            break;
+          case "SERIAL":
+          case "INTEGER":
+          case "BIGINT":
+            row[c.name] = i + 1;
+            break;
+          case "DECIMAL":
+            row[c.name] = (i + 1) * 19.99;
+            break;
+          case "BOOLEAN":
+            row[c.name] = i % 2 === 0;
+            break;
+          case "TIMESTAMP":
+          case "DATE":
+            row[c.name] = new Date(Date.now() - i * 86400000).toISOString();
+            break;
+          default:
+            row[c.name] = `sample_${c.name}_${i + 1}`;
+        }
+      });
+      return row;
+    });
+    return ok(rows);
   }),
 
   // ── Connections ───────────────────────────────────────────

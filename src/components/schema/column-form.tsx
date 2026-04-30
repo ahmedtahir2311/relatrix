@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -68,6 +68,9 @@ export function ColumnForm({ schema }: Props): React.ReactElement | null {
             </span>
             <div className="mt-0.5 font-mono text-sm">{draft.name}</div>
           </DialogTitle>
+          <DialogDescription className="sr-only">
+            Edit column name, type, constraints, and faker provider.
+          </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-2">

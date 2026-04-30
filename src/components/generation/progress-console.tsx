@@ -5,6 +5,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useGenerationStore } from "@/stores/generation.store";
 import { useCancelGeneration } from "@/hooks/queries/use-generations";
+import { downloadExport } from "@/api/exports.api";
+import { toast } from "sonner";
 import { formatBytes, formatDuration, formatNumber, cn } from "@/lib/utils";
 import { ProgressBar } from "./progress-bar";
 import { TableProgressList } from "./table-progress-list";
@@ -37,7 +39,12 @@ export function ProgressConsole(): React.ReactElement {
   })();
 
   return (
-    <div className="grid h-full grid-cols-1 gap-4 overflow-hidden p-6 lg:grid-cols-3">
+    <div
+      role="region"
+      aria-live="polite"
+      aria-label="Generation progress"
+      className="grid h-full grid-cols-1 gap-4 overflow-hidden p-6 lg:grid-cols-3"
+    >
       <div className="space-y-4 lg:col-span-2 lg:overflow-y-auto">
         <div className="rounded-lg border border-border bg-panel p-5">
           <div className="mb-3 flex items-center justify-between">
@@ -99,7 +106,20 @@ export function ProgressConsole(): React.ReactElement {
                 </div>
               </div>
             </div>
-            <Button className="mt-3" size="sm">
+            <Button className="mt-3" size="sm" onClick={async () => {
+              if (!jobId) return;
+              try {
+                const blob = await downloadExport(jobId);
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = exportInfo.fileName ?? `export-${jobId}.${(exportInfo.format ?? "txt").toLowerCase()}`;
+                a.click();
+                URL.revokeObjectURL(url);
+              } catch (err) {
+                toast.error("Download failed", { description: String((err as Error).message ?? err) });
+              }
+            }}>
               <Download className="mr-2 h-3.5 w-3.5" />
               Download
             </Button>
