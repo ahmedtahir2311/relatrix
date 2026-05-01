@@ -1,50 +1,178 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import ReactFlow, {
   Background,
   BackgroundVariant,
   Controls,
   MiniMap,
   applyNodeChanges,
+  useReactFlow,
   type Connection,
   type Edge,
   type Node,
   type NodeChange,
 } from "reactflow";
-import { Database } from "lucide-react";
-import { useCreateColumn, useUpdateTable } from "@/hooks/queries/use-schemas";
+import { Database, LayoutGrid } from "lucide-react";
+import { useCreateColumn, useCreateTable, useReplaceSchema, useUpdateTable } from "@/hooks/queries/use-schemas";
 import { useSchemaEditorStore } from "@/stores/schema.store";
 import { useGenerationStore } from "@/stores/generation.store";
-import type { Schema } from "@/types/schema.types";
+import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
+import { TooltipIconButton } from "@/components/ui/tooltip-icon-button";
+import { cn } from "@/lib/utils";
+import type { Relationship, Schema, Table } from "@/types/schema.types";
 import { TableNode, type TableNodeData } from "./table-node";
 import { RelationshipEdge, type RelationshipEdgeData } from "./relationship-edge";
-import {
-  RelationshipDialog,
-  type RelationshipDraft,
-} from "./relationship-dialog";
+import { RelationshipDialog, type RelationshipDraft } from "./relationship-dialog";
 
 const nodeTypes = { table: TableNode };
 const edgeTypes = { relationship: RelationshipEdge };
 
-interface Props {
+// ---------------------------------------------------------------------------
+// Hierarchical layout — no external dependency
+// ---------------------------------------------------------------------------
+function computeLayout(
+  tables: Table[],
+  relationships: Relationship[],
+): Record<string, { x: number; y: number }> {
+  if (tables.length === 0) return {};
+
+  const NODE_WIDTH = 260;
+  const COL_GAP_X = 80;
+  const ROW_GAP_Y = 60;
+  const HEADER_H = 72; // header + footer row
+  const COL_H = 28;
+  const nodeH = (t: Table) => HEADER_H + t.columns.length * COL_H;
+
+  // Build directed adjacency (FK source → target)
+  const children = new Map<string, Set<string>>();
+  tables.forEach((t) => children.set(t.id, new Set()));
+  relationships.forEach((r) => {
+    if (tables.some((t) => t.id === r.sourceTableId) && tables.some((t) => t.id === r.targetTableId)) {
+      children.get(r.sourceTableId)?.add(r.targetTableId);
+    }
+  });
+
+  // Longest-path ranking (DFS, ignores back-edges to handle cycles)
+  const rank = new Map<string, number>();
+  const visiting = new Set<string>();
+  const dfs = (id: string, depth: number): void => {
+    if (visiting.has(id)) return;
+    visiting.add(id);
+    rank.set(id, Math.max(rank.get(id) ?? 0, depth));
+    for (const child of children.get(id) ?? []) dfs(child, depth + 1);
+    visiting.delete(id);
+  };
+
+  const hasParent = new Set(relationships.map((r) => r.targetTableId));
+  const roots = tables.filter((t) => !hasParent.has(t.id));
+  (roots.length > 0 ? roots : [tables[0]]).forEach((t) => dfs(t.id, 0));
+  tables.forEach((t) => { if (!rank.has(t.id)) rank.set(t.id, 0); });
+
+  // Group by rank
+  const maxRank = Math.max(...Array.from(rank.values()), 0);
+  const byRank: string[][] = Array.from({ length: maxRank + 1 }, () => []);
+  tables.forEach((t) => byRank[rank.get(t.id) ?? 0].push(t.id));
+  byRank.forEach((col) => col.sort());
+
+  // Assign positions
+  const positions: Record<string, { x: number; y: number }> = {};
+  let x = 0;
+  for (const ids of byRank) {
+    if (ids.length === 0) continue;
+    let y = 0;
+    for (const id of ids) {
+      positions[id] = { x, y };
+      const t = tables.find((tbl) => tbl.id === id)!;
+      y += nodeH(t) + ROW_GAP_Y;
+    }
+    x += NODE_WIDTH + COL_GAP_X;
+  }
+  return positions;
+}
+
+// ---------------------------------------------------------------------------
+// Component
+// ---------------------------------------------------------------------------
+interface CanvasProps {
   schema: Schema;
 }
 
-export function SchemaCanvas({ schema }: Props): React.ReactElement {
+export function SchemaCanvas({ schema }: CanvasProps): React.ReactElement {
+  const { fitView, project } = useReactFlow();
+
   const selectedTableId = useSchemaEditorStore((s) => s.selectedTableId);
   const stagePosition = useSchemaEditorStore((s) => s.stagePosition);
   const pendingPositions = useSchemaEditorStore((s) => s.pendingTablePositions);
-  const updateTable = useUpdateTable(schema.id);
   const selectRelationship = useSchemaEditorStore((s) => s.selectRelationship);
   const clearSelection = useSchemaEditorStore((s) => s.clearSelection);
 
+  const updateTable = useUpdateTable(schema.id);
+  const createColumn = useCreateColumn(schema.id);
+  const createTable = useCreateTable(schema.id);
+  const replaceSchema = useReplaceSchema(schema.id);
+
   const rowCounts = useGenerationStore((s) => s.tableRowCounts);
   const setRowCount = useGenerationStore((s) => s.setTableRowCount);
-  const createColumn = useCreateColumn(schema.id);
 
+  // Relationship dialog draft
   const [draft, setDraft] = useState<RelationshipDraft | null>(null);
 
+  // ── "T" inline table creation prompt ──────────────────────────────────────
+  const containerRef = useRef<HTMLDivElement>(null);
+  const cursorScreenRef = useRef({ x: 200, y: 200 });
+
+  const [prompt, setPrompt] = useState<{
+    screenX: number;
+    screenY: number;
+    flowX: number;
+    flowY: number;
+  } | null>(null);
+  const [promptName, setPromptName] = useState("");
+
+  const onContainerMouseMove = (e: React.MouseEvent<HTMLDivElement>): void => {
+    if (!containerRef.current) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    cursorScreenRef.current = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  };
+
+  const openPrompt = useCallback((): void => {
+    if (prompt) return;
+    const { x: sx, y: sy } = cursorScreenRef.current;
+    const flow = project({ x: sx, y: sy });
+    setPromptName("");
+    setPrompt({ screenX: sx, screenY: sy, flowX: flow.x, flowY: flow.y });
+  }, [prompt, project]);
+
+  const confirmCreate = useCallback((): void => {
+    if (!prompt) return;
+    const name = promptName.trim() || `table_${schema.tables.length + 1}`;
+    createTable.mutate({ name, positionX: prompt.flowX, positionY: prompt.flowY });
+    setPrompt(null);
+  }, [prompt, promptName, schema.tables.length, createTable]);
+
+  useKeyboardShortcuts([
+    {
+      combo: "t",
+      handler: openPrompt,
+    },
+  ]);
+
+  // ── Auto-layout ────────────────────────────────────────────────────────────
+  const onAutoLayout = useCallback((): void => {
+    const positions = computeLayout(schema.tables, schema.relationships);
+    const updatedTables = schema.tables.map((t) => ({
+      ...t,
+      positionX: positions[t.id]?.x ?? t.positionX,
+      positionY: positions[t.id]?.y ?? t.positionY,
+    }));
+    replaceSchema.mutate(
+      { ...schema, tables: updatedTables },
+      { onSuccess: () => setTimeout(() => fitView({ padding: 0.15 }), 60) },
+    );
+  }, [schema, replaceSchema, fitView]);
+
+  // ── ReactFlow nodes / edges ────────────────────────────────────────────────
   const nodes: Node<TableNodeData>[] = useMemo(
     () =>
       schema.tables.map((t) => {
@@ -96,30 +224,32 @@ export function SchemaCanvas({ schema }: Props): React.ReactElement {
   );
 
   const onEdgeClick = useCallback(
-    (_e: React.MouseEvent, edge: Edge) => {
-      selectRelationship(edge.id);
-    },
+    (_e: React.MouseEvent, edge: Edge) => selectRelationship(edge.id),
     [selectRelationship],
   );
 
   const onPaneClick = useCallback(() => {
     clearSelection();
+    setPrompt(null);
   }, [clearSelection]);
 
   const onConnect = useCallback((conn: Connection) => {
     if (!conn.source || !conn.target || !conn.sourceHandle || !conn.targetHandle) return;
-    const sourceColumnId = conn.sourceHandle.replace(/-s$/, "");
-    const targetColumnId = conn.targetHandle.replace(/-t$/, "");
     setDraft({
       sourceTableId: conn.source,
-      sourceColumnId,
+      sourceColumnId: conn.sourceHandle.replace(/-s$/, ""),
       targetTableId: conn.target,
-      targetColumnId,
+      targetColumnId: conn.targetHandle.replace(/-t$/, ""),
     });
   }, []);
 
+  // ── Render ─────────────────────────────────────────────────────────────────
   return (
-    <div className="relative flex-1 bg-background">
+    <div
+      ref={containerRef}
+      className="relative flex-1 bg-background"
+      onMouseMove={onContainerMouseMove}
+    >
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -143,7 +273,8 @@ export function SchemaCanvas({ schema }: Props): React.ReactElement {
         />
       </ReactFlow>
 
-      {schema.tables.length === 0 && (
+      {/* Empty state */}
+      {schema.tables.length === 0 && !prompt && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
           <div className="flex flex-col items-center gap-4 rounded-xl border border-border bg-panel/90 p-8 text-center backdrop-blur-sm">
             <Database className="h-10 w-10 text-primary/40" />
@@ -172,9 +303,64 @@ export function SchemaCanvas({ schema }: Props): React.ReactElement {
         </div>
       )}
 
-      <div className="pointer-events-none absolute left-4 top-4 rounded-md border border-border bg-panel/80 px-3 py-1.5 text-[10px] text-muted-foreground backdrop-blur">
-        Drag column edges to create foreign keys · Double-click a column to edit
+      {/* Auto-arrange button */}
+      <div className="absolute right-4 top-4 z-10">
+        <TooltipIconButton
+          icon={<LayoutGrid className="h-3.5 w-3.5" />}
+          label="Auto-arrange tables"
+          onClick={onAutoLayout}
+          disabled={replaceSchema.isPending || schema.tables.length < 2}
+          variant="outline"
+          className="h-8 w-8 border-border bg-panel/80 shadow-sm backdrop-blur hover:bg-panel-2"
+        />
       </div>
+
+      {/* Hint bar */}
+      <div className="pointer-events-none absolute left-4 top-4 rounded-md border border-border bg-panel/80 px-3 py-1.5 text-[10px] text-muted-foreground backdrop-blur">
+        Press <kbd className="font-mono">T</kbd> to add a table · Drag column handles for FK links · Double-click a column to edit
+      </div>
+
+      {/* Inline table-creation prompt */}
+      {prompt && (
+        <div
+          className="absolute z-50 overflow-hidden rounded-lg border border-primary bg-panel shadow-xl shadow-primary/20"
+          style={{ left: prompt.screenX + 12, top: prompt.screenY + 12 }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="border-b border-border px-3 py-1.5">
+            <span className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">
+              New Table
+            </span>
+          </div>
+          <div className="p-2">
+            <input
+              autoFocus
+              value={promptName}
+              onChange={(e) => setPromptName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  confirmCreate();
+                }
+                if (e.key === "Escape") {
+                  e.stopPropagation();
+                  setPrompt(null);
+                }
+                e.stopPropagation();
+              }}
+              placeholder="table_name"
+              className={cn(
+                "w-44 rounded bg-panel-2 px-2 py-1.5 font-mono text-xs focus:outline-none",
+                "ring-1 ring-primary/40 focus:ring-primary",
+              )}
+            />
+          </div>
+          <div className="border-t border-border px-3 py-1 text-[9px] text-muted-foreground">
+            Enter to confirm · Esc to cancel
+          </div>
+        </div>
+      )}
+
       <RelationshipDialog schema={schema} draft={draft} onClose={() => setDraft(null)} />
     </div>
   );

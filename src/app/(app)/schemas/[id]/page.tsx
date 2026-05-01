@@ -10,6 +10,7 @@ import { ColumnForm } from "@/components/schema/column-form";
 import { GenerationDrawer } from "@/components/generation/generation-drawer";
 import { PropertyPanel } from "@/components/schema/property-panel";
 import { SchemaCanvas } from "@/components/schema/schema-canvas";
+import { ReactFlowProvider } from "reactflow";
 import { TablePanel } from "@/components/schema/table-panel";
 import { ValidationBar } from "@/components/schema/validation-bar";
 import {
@@ -193,7 +194,9 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
           <TablePanel schema={schema.data} onUndo={history.undo} />
 
           <div className="relative flex flex-1 flex-col overflow-hidden">
-            <SchemaCanvas schema={schema.data} />
+            <ReactFlowProvider>
+              <SchemaCanvas schema={schema.data} />
+            </ReactFlowProvider>
             <GenerationDrawer
               schema={schema.data}
               open={drawerOpen}
