@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Database, FileCode2, FileJson, FileSpreadsheet, Play, Sparkles } from "lucide-react";
+import { ChevronDown, ChevronRight, Database, FileCode2, FileJson, FileSpreadsheet, Play, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,7 +19,8 @@ import {
   useEstimateGeneration,
   useStartGeneration,
 } from "@/hooks/queries/use-generations";
-import { DEFAULT_BATCH_SIZE, DEFAULT_LOCALES, DEFAULT_SEED, MAX_PRIMARY_ROW_COUNT } from "@/lib/constants";
+import { useGenerationStore } from "@/stores/generation.store";
+import { DEFAULT_BATCH_SIZE, DEFAULT_LOCALES, DEFAULT_SEED } from "@/lib/constants";
 import { formatBytes, formatDuration, formatNumber } from "@/lib/utils";
 import type { ExportFormat, GenerationConfig, GenerationEstimate } from "@/types/generation.types";
 import type { Schema } from "@/types/schema.types";
@@ -39,7 +40,10 @@ const FORMATS: Array<{ id: ExportFormat; label: string; desc: string; icon: Reac
 
 export function GenerationPanel({ schema }: Props): React.ReactElement {
   const router = useRouter();
-  const [primaryRowCount, setPrimaryRowCount] = useState(100_000);
+
+  const rowCounts = useGenerationStore((s) => s.tableRowCounts);
+  const setRowCount = useGenerationStore((s) => s.setTableRowCount);
+
   const [seed, setSeed] = useState(DEFAULT_SEED);
   const [batchSize, setBatchSize] = useState(DEFAULT_BATCH_SIZE);
   const [locale, setLocale] = useState("en_US");
@@ -47,14 +51,19 @@ export function GenerationPanel({ schema }: Props): React.ReactElement {
   const [connectionId, setConnectionId] = useState<string | undefined>();
   const [estimate, setEstimate] = useState<GenerationEstimate | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
 
   const connections = useConnectionsList();
   const estimateMut = useEstimateGeneration();
   const startMut = useStartGeneration();
 
+  const tableRowCounts: Record<string, number> = Object.fromEntries(
+    schema.tables.map((t) => [t.id, rowCounts[t.id] ?? 100]),
+  );
+
   const config: GenerationConfig = {
     schemaId: schema.id,
-    primaryRowCount,
+    tableRowCounts,
     seed,
     batchSize,
     locale,
@@ -96,51 +105,43 @@ export function GenerationPanel({ schema }: Props): React.ReactElement {
     }
   };
 
+  const totalRows = Object.values(tableRowCounts).reduce((a, b) => a + b, 0);
+
   return (
     <div className="space-y-6">
-      <Section title="Run Configuration">
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Primary Row Count" hint={`max ${formatNumber(MAX_PRIMARY_ROW_COUNT)}`}>
-            <Input
-              type="number"
-              value={primaryRowCount}
-              onChange={(e) => setPrimaryRowCount(Number(e.target.value) || 0)}
-              className="font-mono"
-            />
-          </Field>
-          <Field label="Random Seed">
-            <Input
-              type="number"
-              value={seed}
-              onChange={(e) => setSeed(Number(e.target.value) || 0)}
-              className="font-mono"
-            />
-          </Field>
-          <Field label="Batch Size">
-            <Input
-              type="number"
-              value={batchSize}
-              onChange={(e) => setBatchSize(Number(e.target.value) || 0)}
-              className="font-mono"
-            />
-          </Field>
-          <Field label="Locale">
-            <Select value={locale} onValueChange={setLocale}>
-              <SelectTrigger className="font-mono">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {DEFAULT_LOCALES.map((l) => (
-                  <SelectItem key={l} value={l} className="font-mono">
-                    {l}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-        </div>
+      {/* Per-table row counts */}
+      <Section title="Rows Per Table">
+        {schema.tables.length === 0 ? (
+          <p className="text-[11px] text-muted-foreground">No tables defined yet.</p>
+        ) : (
+          <div className="space-y-1.5">
+            {schema.tables.map((t) => (
+              <div key={t.id} className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted-foreground">
+                  {t.name}
+                </span>
+                <Input
+                  type="number"
+                  min={1}
+                  max={1_000_000}
+                  value={rowCounts[t.id] ?? 100}
+                  onChange={(e) => {
+                    const n = Math.min(Math.max(1, Number(e.target.value) || 1), 1_000_000);
+                    setRowCount(t.id, n);
+                  }}
+                  className="h-7 w-24 text-right font-mono text-xs"
+                />
+              </div>
+            ))}
+            <div className="mt-2 flex items-center justify-between border-t border-border/60 pt-2">
+              <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Total</span>
+              <span className="font-mono text-xs font-semibold">{formatNumber(totalRows)} rows</span>
+            </div>
+          </div>
+        )}
       </Section>
 
+      {/* Export format */}
       <Section title="Export Format">
         <div className="grid grid-cols-2 gap-2">
           {FORMATS.map((f) => (
@@ -183,6 +184,7 @@ export function GenerationPanel({ schema }: Props): React.ReactElement {
         )}
       </Section>
 
+      {/* Estimate results */}
       {estimate && (
         <Section title="Estimate">
           <div className="rounded-md border border-border bg-panel-2 p-3">
@@ -203,12 +205,65 @@ export function GenerationPanel({ schema }: Props): React.ReactElement {
         </Section>
       )}
 
+      {/* Advanced settings */}
+      <div>
+        <button
+          type="button"
+          onClick={() => setAdvancedOpen((o) => !o)}
+          className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground transition hover:text-foreground"
+        >
+          {advancedOpen ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+          Advanced
+        </button>
+
+        {advancedOpen && (
+          <div className="mt-3 space-y-3">
+            <Field
+              label="Reproducibility Seed"
+              hint="Same seed = same fake data every run"
+            >
+              <Input
+                type="number"
+                value={seed}
+                onChange={(e) => setSeed(Number(e.target.value) || 0)}
+                className="font-mono"
+              />
+            </Field>
+            <Field
+              label="Batch Size"
+              hint="Rows inserted per database transaction"
+            >
+              <Input
+                type="number"
+                value={batchSize}
+                onChange={(e) => setBatchSize(Number(e.target.value) || 0)}
+                className="font-mono"
+              />
+            </Field>
+            <Field label="Locale" hint="Language style for names, addresses, etc.">
+              <Select value={locale} onValueChange={setLocale}>
+                <SelectTrigger className="font-mono">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {DEFAULT_LOCALES.map((l) => (
+                    <SelectItem key={l} value={l} className="font-mono">
+                      {l}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+          </div>
+        )}
+      </div>
+
       <div className="flex gap-2">
         <Button
           variant="secondary"
           className="flex-1"
           onClick={onEstimate}
-          disabled={estimateMut.isPending}
+          disabled={estimateMut.isPending || schema.tables.length === 0}
         >
           <Sparkles className="mr-2 h-3.5 w-3.5" />
           {estimateMut.isPending ? "Estimating…" : "Estimate"}
@@ -218,7 +273,10 @@ export function GenerationPanel({ schema }: Props): React.ReactElement {
           className="flex-1"
           onClick={onClickGenerate}
           disabled={
-            estimateMut.isPending || startMut.isPending || (format === "DIRECT_SEED" && !connectionId)
+            estimateMut.isPending ||
+            startMut.isPending ||
+            schema.tables.length === 0 ||
+            (format === "DIRECT_SEED" && !connectionId)
           }
         >
           <Play className="mr-2 h-3.5 w-3.5" />

@@ -26,11 +26,6 @@ function TableNodeImpl({ data, selected }: NodeProps<TableNodeData>): React.Reac
   const [editingRowCount, setEditingRowCount] = useState(false);
   const [rowDraft, setRowDraft] = useState("");
 
-  const [addingCol, setAddingCol] = useState(false);
-  const [colName, setColName] = useState("");
-  const [colType, setColType] = useState<DataType>("VARCHAR");
-  const [colIsPk, setColIsPk] = useState(false);
-
   const startEditRowCount = (e: React.MouseEvent): void => {
     e.stopPropagation();
     setRowDraft(String(data.rowCount));
@@ -42,6 +37,11 @@ function TableNodeImpl({ data, selected }: NodeProps<TableNodeData>): React.Reac
     if (!isNaN(n) && n >= 1) data.onRowCountChange(Math.min(n, 1_000_000));
     setEditingRowCount(false);
   };
+
+  const [addingCol, setAddingCol] = useState(false);
+  const [colName, setColName] = useState("");
+  const [colType, setColType] = useState<DataType>("VARCHAR");
+  const [colIsPk, setColIsPk] = useState(false);
 
   const openAddCol = (e: React.MouseEvent): void => {
     e.stopPropagation();
@@ -85,7 +85,7 @@ function TableNodeImpl({ data, selected }: NodeProps<TableNodeData>): React.Reac
             <input
               type="number"
               min={1}
-              max={1000000}
+              max={1_000_000}
               value={rowDraft}
               onChange={(e) => setRowDraft(e.target.value)}
               onBlur={commitRowCount}
@@ -102,7 +102,7 @@ function TableNodeImpl({ data, selected }: NodeProps<TableNodeData>): React.Reac
             <button
               type="button"
               onClick={startEditRowCount}
-              title="Click to set row count for generation"
+              title="Click to set row count for seeding"
               className="rounded px-1 text-[10px] text-muted-foreground hover:bg-panel-2 hover:text-foreground"
             >
               ×{data.rowCount.toLocaleString()} rows

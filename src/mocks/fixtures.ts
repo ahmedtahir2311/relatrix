@@ -199,7 +199,7 @@ export const RECENT_JOBS: GenerationJob[] = [
     status: "completed",
     config: {
       schemaId: "sch_ecom",
-      primaryRowCount: 100_000,
+      tableRowCounts: {},
       seed: 42,
       batchSize: 5_000,
       locale: "en_US",
@@ -223,7 +223,7 @@ export const RECENT_JOBS: GenerationJob[] = [
     status: "failed",
     config: {
       schemaId: "sch_saas",
-      primaryRowCount: 50_000,
+      tableRowCounts: {},
       seed: 7,
       batchSize: 5_000,
       locale: "en_US",

@@ -20,6 +20,7 @@ import type {
   GenerationEstimate,
   GenerationJob,
 } from "@/types/generation.types";
+import type { MigrationConfig, MigrationJob, MigrationPreview, MigrationTablePreview } from "@/types/migration.types";
 
 const ok = <T,>(data: T, message = "OK"): Response =>
   HttpResponse.json({ success: true, message, data });
@@ -414,19 +415,10 @@ export const handlers = [
     const schema = findSchema(cfg.schemaId);
     if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
 
-    const parentIds = new Set(schema.tables.map((t) => t.id));
-    schema.relationships.forEach((r) => parentIds.delete(r.targetTableId));
-
     const perTable: Record<string, number> = {};
     let total = 0;
     schema.tables.forEach((t) => {
-      let count: number;
-      if (parentIds.has(t.id)) count = cfg.primaryRowCount;
-      else {
-        const incoming = schema.relationships.find((r) => r.targetTableId === t.id);
-        const avg = incoming ? (incoming.minCardinality + incoming.maxCardinality) / 2 : 1;
-        count = Math.round(avg * cfg.primaryRowCount);
-      }
+      const count = cfg.tableRowCounts[t.id] ?? 100;
       perTable[t.id] = count;
       total += count;
     });
@@ -581,5 +573,102 @@ export const handlers = [
     conn.lastTestedAt = new Date().toISOString();
     conn.lastError = result.error;
     return ok(result);
+  }),
+
+  // ── Migrations ────────────────────────────────────────────────────────────
+
+  http.get("/api/migrations", ({ request }) => {
+    const url = new URL(request.url);
+    const schemaId = url.searchParams.get("schemaId");
+    const all = getMockDb().migrations;
+    const filtered = schemaId ? all.filter((m) => m.schemaId === schemaId) : all;
+    return okPaginated(filtered);
+  }),
+
+  http.post("/api/migrations/preview", async ({ request }) => {
+    const cfg = (await request.json()) as MigrationConfig;
+    const schema = findSchema(cfg.schemaId);
+    if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
+
+    const typeMap: Record<string, string> = {
+      VARCHAR: "VARCHAR(255)",
+      TEXT: "TEXT",
+      INTEGER: "INTEGER",
+      BIGINT: "BIGINT",
+      DECIMAL: "DECIMAL(10,2)",
+      BOOLEAN: "BOOLEAN",
+      TIMESTAMP: "TIMESTAMP",
+      DATE: "DATE",
+      UUID: "UUID",
+      SERIAL: "SERIAL",
+      JSON: "JSONB",
+    };
+
+    const tables: MigrationTablePreview[] = schema.tables.map((t) => {
+      const cols = t.columns
+        .map((c) => {
+          const sqlType = typeMap[c.dataType] ?? c.dataType;
+          const pk = c.isPrimaryKey ? " PRIMARY KEY" : "";
+          const nn = !c.isNullable && !c.isPrimaryKey ? " NOT NULL" : "";
+          const uq = c.isUnique && !c.isPrimaryKey ? " UNIQUE" : "";
+          return `  ${c.name} ${sqlType}${pk}${nn}${uq}`;
+        })
+        .join(",\n");
+
+      const drop =
+        cfg.mode === "replace" ? `DROP TABLE IF EXISTS ${t.name} CASCADE;\n` : "";
+      const create = `CREATE TABLE${cfg.mode === "safe" ? " IF NOT EXISTS" : ""} ${t.name} (\n${cols}\n);`;
+      return { tableId: t.id, tableName: t.name, sql: `${drop}${create}` };
+    });
+
+    // FK constraints
+    const fkStatements = schema.relationships
+      .map((r) => {
+        const src = schema.tables.find((t) => t.id === r.sourceTableId);
+        const tgt = schema.tables.find((t) => t.id === r.targetTableId);
+        const srcCol = src?.columns.find((c) => c.id === r.sourceColumnId);
+        const tgtCol = tgt?.columns.find((c) => c.id === r.targetColumnId);
+        if (!src || !tgt || !srcCol || !tgtCol) return null;
+        return `ALTER TABLE ${src.name} ADD CONSTRAINT fk_${src.name}_${tgt.name} FOREIGN KEY (${srcCol.name}) REFERENCES ${tgt.name}(${tgtCol.name});`;
+      })
+      .filter(Boolean)
+      .join("\n");
+
+    const fullSql =
+      tables.map((t) => `-- Table: ${t.tableName}\n${t.sql}`).join("\n\n") +
+      (fkStatements ? `\n\n-- Foreign Keys\n${fkStatements}` : "");
+
+    const totalStatements = tables.length + schema.relationships.length;
+
+    const preview: MigrationPreview = { tables, totalStatements, fullSql };
+    return ok(preview);
+  }),
+
+  http.post("/api/migrations", async ({ request }) => {
+    const cfg = (await request.json()) as MigrationConfig;
+    const schema = findSchema(cfg.schemaId);
+    if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
+    const now = new Date().toISOString();
+    const job: MigrationJob = {
+      id: uid("mig"),
+      schemaId: cfg.schemaId,
+      schemaName: schema.name,
+      status: "completed",
+      config: cfg,
+      createdAt: now,
+      completedAt: now,
+      tablesApplied: schema.tables.length,
+      ...(cfg.format === "SQL_FILE"
+        ? {
+            exportInfo: {
+              downloadUrl: `/api/migrations/${uid("mig")}/download`,
+              fileName: `${schema.name}_migration.sql`,
+              fileSizeBytes: schema.tables.length * 512,
+            },
+          }
+        : {}),
+    };
+    getMockDb().migrations.unshift(job);
+    return ok(job, "Migration completed");
   }),
 ];

@@ -9,7 +9,7 @@ export type JobStatus =
 
 export interface GenerationConfig {
   schemaId: string;
-  primaryRowCount: number;
+  tableRowCounts: Record<string, number>;
   seed: number;
   batchSize: number;
   locale: string;

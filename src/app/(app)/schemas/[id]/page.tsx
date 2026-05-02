@@ -1,13 +1,14 @@
 "use client";
 
 import { use, useState } from "react";
-import { Play, Redo2, ShieldCheck, Undo2 } from "lucide-react";
+import { GitBranch, Play, Redo2, ShieldCheck, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { ColumnForm } from "@/components/schema/column-form";
 import { GenerationDrawer } from "@/components/generation/generation-drawer";
+import { MigrationDrawer } from "@/components/migration/migration-drawer";
 import { PropertyPanel } from "@/components/schema/property-panel";
 import { SchemaCanvas } from "@/components/schema/schema-canvas";
 import { ReactFlowProvider } from "reactflow";
@@ -37,6 +38,7 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
   const validate = useValidateSchema(id);
   const toggleSidebar = useUiStore((s) => s.toggleSidebar);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [migrateOpen, setMigrateOpen] = useState(false);
 
   const selTableId = useSchemaEditorStore((s) => s.selectedTableId);
   const selColumnId = useSchemaEditorStore((s) => s.selectedColumnId);
@@ -152,7 +154,15 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
             </Button>
             <Button
               size="sm"
-              onClick={() => setDrawerOpen((o) => !o)}
+              variant={migrateOpen ? "secondary" : "ghost"}
+              onClick={() => { setMigrateOpen((o) => !o); setDrawerOpen(false); }}
+            >
+              <GitBranch className="mr-2 h-3.5 w-3.5" />
+              Migrate
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => { setDrawerOpen((o) => !o); setMigrateOpen(false); }}
               variant={drawerOpen ? "secondary" : "default"}
             >
               <Play className="mr-2 h-3.5 w-3.5" />
@@ -172,6 +182,11 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
               schema={schema.data}
               open={drawerOpen}
               onClose={() => setDrawerOpen(false)}
+            />
+            <MigrationDrawer
+              schema={schema.data}
+              open={migrateOpen}
+              onClose={() => setMigrateOpen(false)}
             />
             <ValidationBar schema={schema.data} />
           </div>
