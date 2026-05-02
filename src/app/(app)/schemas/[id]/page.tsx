@@ -49,62 +49,33 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
   const createTable = useCreateTable(id);
   const history = useSchemaHistory(schema.data);
 
+  const handleDelete = (): void => {
+    if (selColumnId && selTableId) {
+      const col = schema.data?.tables.flatMap((t) => t.columns).find((c) => c.id === selColumnId);
+      deleteColumn.mutate(selColumnId);
+      toast.success(`Column "${col?.name ?? selColumnId}" deleted`, {
+        action: { label: "Undo", onClick: () => history.undo() },
+      });
+    } else if (selRelId) {
+      deleteRelationship.mutate(selRelId);
+      toast.success("Relationship deleted", {
+        action: { label: "Undo", onClick: () => history.undo() },
+      });
+    } else if (selTableId) {
+      const tbl = schema.data?.tables.find((t) => t.id === selTableId);
+      deleteTable.mutate(selTableId);
+      toast.success(`Table "${tbl?.name ?? selTableId}" deleted`, {
+        action: { label: "Undo", onClick: () => history.undo() },
+      });
+    }
+  };
+
   useKeyboardShortcuts([
     { combo: "mod+.", handler: () => toggleSidebar() },
-    {
-      combo: "mod+enter",
-      handler: () => setDrawerOpen((o) => !o),
-    },
-    {
-      combo: "mod+s",
-      handler: () => toast.success("All edits saved (auto-save is on)"),
-    },
-    {
-      combo: "delete",
-      handler: () => {
-        if (selColumnId && selTableId) {
-          const col = schema.data?.tables.flatMap((t) => t.columns).find((c) => c.id === selColumnId);
-          deleteColumn.mutate(selColumnId);
-          toast.success(`Column "${col?.name ?? selColumnId}" deleted`, {
-            action: { label: "Undo", onClick: () => history.undo() },
-          });
-        } else if (selRelId) {
-          deleteRelationship.mutate(selRelId);
-          toast.success("Relationship deleted", {
-            action: { label: "Undo", onClick: () => history.undo() },
-          });
-        } else if (selTableId) {
-          const tbl = schema.data?.tables.find((t) => t.id === selTableId);
-          deleteTable.mutate(selTableId);
-          toast.success(`Table "${tbl?.name ?? selTableId}" deleted`, {
-            action: { label: "Undo", onClick: () => history.undo() },
-          });
-        }
-      },
-    },
-    {
-      combo: "backspace",
-      handler: () => {
-        if (selColumnId && selTableId) {
-          const col = schema.data?.tables.flatMap((t) => t.columns).find((c) => c.id === selColumnId);
-          deleteColumn.mutate(selColumnId);
-          toast.success(`Column "${col?.name ?? selColumnId}" deleted`, {
-            action: { label: "Undo", onClick: () => history.undo() },
-          });
-        } else if (selRelId) {
-          deleteRelationship.mutate(selRelId);
-          toast.success("Relationship deleted", {
-            action: { label: "Undo", onClick: () => history.undo() },
-          });
-        } else if (selTableId) {
-          const tbl = schema.data?.tables.find((t) => t.id === selTableId);
-          deleteTable.mutate(selTableId);
-          toast.success(`Table "${tbl?.name ?? selTableId}" deleted`, {
-            action: { label: "Undo", onClick: () => history.undo() },
-          });
-        }
-      },
-    },
+    { combo: "mod+enter", handler: () => setDrawerOpen((o) => !o) },
+    { combo: "mod+s", handler: () => toast.success("All edits saved (auto-save is on)") },
+    { combo: "delete", handler: handleDelete },
+    { combo: "backspace", handler: handleDelete },
     {
       combo: "escape",
       handler: () => clearSelection(),

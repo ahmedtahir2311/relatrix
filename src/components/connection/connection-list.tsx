@@ -16,14 +16,19 @@ export function ConnectionList(): React.ReactElement {
   const test = useTestConnection();
   const remove = useDeleteConnection();
   const [editing, setEditing] = useState<DbConnection | null>(null);
+  const [testingId, setTestingId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const onTest = async (id: string): Promise<void> => {
+    setTestingId(id);
     try {
       const r = await test.mutateAsync(id);
       if (r.ok) toast.success("Connection ok", { description: `${r.serverVersion} · ${r.latencyMs}ms` });
       else toast.error("Connection failed", { description: r.error });
     } catch (err) {
       toast.error("Test failed", { description: String((err as Error).message ?? err) });
+    } finally {
+      setTestingId(null);
     }
   };
 
@@ -80,13 +85,15 @@ export function ConnectionList(): React.ReactElement {
                 {c.lastTestedAt
                   ? `Tested ${formatDistanceToNow(new Date(c.lastTestedAt), { addSuffix: true })}`
                   : "Never tested"}
-                {c.lastError && ` · ${c.lastError}`}
               </div>
+              {c.lastError && (
+                <div className="mt-0.5 text-[10px] text-danger">{c.lastError}</div>
+              )}
             </div>
           </div>
           <div className="flex items-center gap-1.5">
-            <Button size="sm" variant="secondary" onClick={() => onTest(c.id)} disabled={test.isPending}>
-              Test
+            <Button size="sm" variant="secondary" onClick={() => onTest(c.id)} disabled={testingId === c.id}>
+              {testingId === c.id ? "Testing…" : "Test"}
             </Button>
             <TooltipIconButton
               icon={<Pencil className="h-3.5 w-3.5" />}
@@ -96,7 +103,8 @@ export function ConnectionList(): React.ReactElement {
             <TooltipIconButton
               icon={<Trash2 className="h-3.5 w-3.5 text-muted-foreground hover:text-danger" />}
               label="Delete connection"
-              onClick={() => remove.mutate(c.id)}
+              disabled={deletingId === c.id}
+              onClick={() => { setDeletingId(c.id); remove.mutate(c.id); }}
             />
           </div>
         </div>
