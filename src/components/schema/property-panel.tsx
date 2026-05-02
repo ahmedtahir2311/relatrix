@@ -15,6 +15,8 @@ import { TABLE_COLORS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import type { Schema } from "@/types/schema.types";
 
+const EMPTY_SNAPSHOTS: Schema[] = [];
+
 interface Props {
   schema: Schema;
 }
@@ -23,14 +25,13 @@ export function PropertyPanel({ schema }: Props): React.ReactElement {
   const [view, setView] = useState<"properties" | "history">("properties");
 
   const tableId = useSchemaEditorStore((s) => s.selectedTableId);
-  const columnId = useSchemaEditorStore((s) => s.selectedColumnId);
   const relId = useSchemaEditorStore((s) => s.selectedRelationshipId);
   const selectColumn = useSchemaEditorStore((s) => s.selectColumn);
   const updateTable = useUpdateTable(schema.id);
   const updateRel = useUpdateRelationship(schema.id);
   const replaceSchema = useReplaceSchema(schema.id);
 
-  const snapshots = useHistoryStore((s) => s.bySchemaId[schema.id]?.past ?? []);
+  const snapshots = useHistoryStore((s) => s.bySchemaId[schema.id]?.past ?? EMPTY_SNAPSHOTS);
 
   const table = schema.tables.find((t) => t.id === tableId);
   const rel = schema.relationships.find((r) => r.id === relId);
