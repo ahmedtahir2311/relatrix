@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import {
   Dialog,
   DialogContent,
@@ -8,6 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useUiStore } from "@/stores/ui.store";
 
 const SHORTCUTS: Array<{ keys: string; desc: string; scope: string }> = [
   { keys: "Cmd / Ctrl + N", desc: "Create new schema", scope: "Dashboard" },
@@ -23,7 +24,9 @@ const SHORTCUTS: Array<{ keys: string; desc: string; scope: string }> = [
 ];
 
 export function KeyboardShortcutsDialog(): React.ReactElement {
-  const [open, setOpen] = useState(false);
+  const open = useUiStore((s) => s.shortcutsDialogOpen);
+  const setOpen = useUiStore((s) => s.setShortcutsDialog);
+  const toggle = useUiStore((s) => s.toggleShortcutsDialog);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -38,12 +41,12 @@ export function KeyboardShortcutsDialog(): React.ReactElement {
       }
       if (e.key === "?" || (e.shiftKey && e.key === "/")) {
         e.preventDefault();
-        setOpen((o) => !o);
+        toggle();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [toggle]);
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useParams } from "next/navigation";
-import { ChevronRight, Loader2, PanelLeftClose, PanelLeft } from "lucide-react";
+import { ChevronRight, Keyboard, Loader2, PanelLeftClose, PanelLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useSchema } from "@/hooks/queries/use-schemas";
@@ -14,6 +14,7 @@ export function Header(): React.ReactElement {
   const params = useParams<{ id?: string }>();
   const sidebarOpen = useUiStore((s) => s.sidebarOpen);
   const toggleSidebar = useUiStore((s) => s.toggleSidebar);
+  const toggleShortcuts = useUiStore((s) => s.toggleShortcutsDialog);
   const schema = useSchema(params?.id);
   const genStatus = useGenerationStore((s) => s.status);
   const genJobId = useGenerationStore((s) => s.jobId);
@@ -70,6 +71,21 @@ export function Header(): React.ReactElement {
             </span>
           ))}
         </nav>
+      </div>
+      <div className="flex items-center gap-1">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={toggleShortcuts}
+              aria-label="Keyboard shortcuts"
+            >
+              <Keyboard className="h-4 w-4" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Keyboard shortcuts (?)</TooltipContent>
+        </Tooltip>
       </div>
     </header>
   );

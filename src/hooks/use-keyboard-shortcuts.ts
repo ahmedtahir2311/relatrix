@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 export interface ShortcutBinding {
   combo: string;
@@ -24,13 +24,22 @@ function matches(event: KeyboardEvent, combo: string): boolean {
 }
 
 export function useKeyboardShortcuts(bindings: ShortcutBinding[]): void {
+  const bindingsRef = useRef(bindings);
+  bindingsRef.current = bindings;
+
   useEffect(() => {
     const handler = (event: KeyboardEvent): void => {
       const target = event.target as HTMLElement | null;
-      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) {
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
         return;
       }
-      for (const b of bindings) {
+      for (const b of bindingsRef.current) {
         if (matches(event, b.combo)) {
           if (b.preventDefault !== false) event.preventDefault();
           b.handler(event);
@@ -40,5 +49,5 @@ export function useKeyboardShortcuts(bindings: ShortcutBinding[]): void {
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [bindings]);
+  }, []);
 }
