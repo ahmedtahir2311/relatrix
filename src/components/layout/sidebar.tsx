@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Boxes, Database, LayoutDashboard, PlugZap } from "lucide-react";
+import { Boxes, Database, LayoutDashboard, Layers, PlugZap } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSchemasList } from "@/hooks/queries/use-schemas";
 
 const NAV = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/schemas", label: "Schemas", icon: Layers },
   { href: "/connections", label: "Connections", icon: PlugZap },
 ];
 
@@ -29,7 +30,8 @@ export function Sidebar(): React.ReactElement {
 
       <nav className="flex flex-col gap-0.5 p-2">
         {NAV.map((n) => {
-          const active = pathname === n.href;
+          const active =
+            n.href === "/" ? pathname === "/" : pathname === n.href || pathname?.startsWith(`${n.href}/`);
           const Icon = n.icon;
           return (
             <Link

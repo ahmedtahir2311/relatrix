@@ -11,7 +11,7 @@ import {
 import { useUiStore } from "@/stores/ui.store";
 
 const SHORTCUTS: Array<{ keys: string; desc: string; scope: string }> = [
-  { keys: "Cmd / Ctrl + N", desc: "Create new schema", scope: "Dashboard" },
+  { keys: "Cmd / Ctrl + N", desc: "Create new schema", scope: "Schemas" },
   { keys: "Cmd / Ctrl + S", desc: "Force save pending edits", scope: "Schema editor" },
   { keys: "Cmd / Ctrl + Z", desc: "Undo last change", scope: "Schema editor" },
   { keys: "Cmd / Ctrl + Shift + Z", desc: "Redo", scope: "Schema editor" },

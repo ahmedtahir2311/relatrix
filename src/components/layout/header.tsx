@@ -47,11 +47,18 @@ export function Header(): React.ReactElement {
 
   const crumbs: Array<{ label: string; href?: string }> = [];
   if (pathname === "/") crumbs.push({ label: "Dashboard" });
-  else if (pathname.startsWith("/connections")) {
+  else if (pathname === "/schemas") {
+    crumbs.push({ label: "Dashboard", href: "/" });
+    crumbs.push({ label: "Schemas" });
+  } else if (pathname === "/account") {
+    crumbs.push({ label: "Dashboard", href: "/" });
+    crumbs.push({ label: "Account" });
+  } else if (pathname.startsWith("/connections")) {
     crumbs.push({ label: "Dashboard", href: "/" });
     crumbs.push({ label: "Connections" });
   } else if (pathname.startsWith("/schemas/") && pathname.endsWith("/generate")) {
     crumbs.push({ label: "Dashboard", href: "/" });
+    crumbs.push({ label: "Schemas", href: "/schemas" });
     crumbs.push({
       label: schema.data?.name ?? params?.id ?? "Schema",
       href: `/schemas/${params?.id}`,
@@ -59,6 +66,7 @@ export function Header(): React.ReactElement {
     crumbs.push({ label: "Generate" });
   } else if (pathname.startsWith("/schemas/")) {
     crumbs.push({ label: "Dashboard", href: "/" });
+    crumbs.push({ label: "Schemas", href: "/schemas" });
     crumbs.push({ label: schema.data?.name ?? params?.id ?? "Schema" });
   }
 
