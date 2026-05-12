@@ -12,6 +12,23 @@ export const apiClient = axios.create({
   timeout: 30_000,
 });
 
+apiClient.interceptors.request.use((config) => {
+  if (typeof window !== "undefined") {
+    try {
+      const raw = window.localStorage.getItem("reelatrix.auth");
+      if (raw) {
+        const parsed = JSON.parse(raw) as { token?: string };
+        if (parsed.token) {
+          config.headers.set("Authorization", `Bearer ${parsed.token}`);
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+  return config;
+});
+
 apiClient.interceptors.response.use(
   (response) => {
     const body = response.data;

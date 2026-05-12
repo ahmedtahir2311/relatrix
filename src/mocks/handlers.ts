@@ -21,6 +21,15 @@ import type {
   GenerationJob,
 } from "@/types/generation.types";
 import type { MigrationConfig, MigrationJob, MigrationPreview, MigrationTablePreview } from "@/types/migration.types";
+import type {
+  AuthSession,
+  ChangePasswordRequest,
+  ForgotPasswordRequest,
+  ResetPasswordRequest,
+  SignInRequest,
+  SignUpRequest,
+  UpdateProfileRequest,
+} from "@/types/auth.types";
 
 const ok = <T,>(data: T, message = "OK"): Response =>
   HttpResponse.json({ success: true, message, data });
@@ -87,7 +96,149 @@ function validateSchemaInternal(schema: Schema): ValidationResult {
   return { valid: issues.filter((i) => i.level === "error").length === 0, issues };
 }
 
+const DUMMY_USERS = [
+  {
+    id: "user_001",
+    email: "demo@reelatrix.dev",
+    password: "demo1234",
+    name: "Demo User",
+    avatarUrl: undefined as string | undefined,
+    createdAt: "2026-01-15T10:00:00Z",
+  },
+];
+
+function makeSession(user: (typeof DUMMY_USERS)[number]): AuthSession {
+  const expires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+  return {
+    user: {
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      avatarUrl: user.avatarUrl,
+      createdAt: user.createdAt,
+    },
+    token: `mock_${user.id}_${Date.now()}`,
+    expiresAt: expires,
+  };
+}
+
 export const handlers = [
+  // ── Auth ──────────────────────────────────────────────────
+  http.post("/api/auth/sign-in", async ({ request }) => {
+    const body = (await request.json()) as SignInRequest;
+    const found = DUMMY_USERS.find((u) => u.email.toLowerCase() === body.email.toLowerCase());
+    if (!found) return fail("INVALID_CREDENTIALS", "No account with that email", 401);
+    if (found.password !== body.password) {
+      return fail("INVALID_CREDENTIALS", "Incorrect password", 401);
+    }
+    return ok(makeSession(found), "Signed in");
+  }),
+
+  http.post("/api/auth/sign-up", async ({ request }) => {
+    const body = (await request.json()) as SignUpRequest;
+    if (DUMMY_USERS.some((u) => u.email.toLowerCase() === body.email.toLowerCase())) {
+      return fail("EMAIL_TAKEN", "An account with that email already exists", 409);
+    }
+    const newUser = {
+      id: uid("user"),
+      email: body.email,
+      password: body.password,
+      name: body.name,
+      avatarUrl: undefined as string | undefined,
+      createdAt: new Date().toISOString(),
+    };
+    DUMMY_USERS.push(newUser);
+    return ok(makeSession(newUser), "Account created");
+  }),
+
+  http.post("/api/auth/sign-out", () => ok({ ok: true })),
+
+  http.get("/api/auth/me", ({ request }) => {
+    const auth = request.headers.get("authorization") ?? "";
+    if (!auth.startsWith("Bearer ")) return fail("UNAUTHENTICATED", "No session", 401);
+    const token = auth.slice(7);
+    const userId = token.split("_")[1];
+    const found = DUMMY_USERS.find((u) => u.id === userId);
+    if (!found) return fail("UNAUTHENTICATED", "Session not found", 401);
+    return ok({
+      id: found.id,
+      email: found.email,
+      name: found.name,
+      avatarUrl: found.avatarUrl,
+      createdAt: found.createdAt,
+    });
+  }),
+
+  http.patch("/api/auth/me", async ({ request }) => {
+    const auth = request.headers.get("authorization") ?? "";
+    if (!auth.startsWith("Bearer ")) return fail("UNAUTHENTICATED", "No session", 401);
+    const token = auth.slice(7);
+    const userId = token.split("_")[1];
+    const found = DUMMY_USERS.find((u) => u.id === userId);
+    if (!found) return fail("UNAUTHENTICATED", "Session not found", 401);
+    const body = (await request.json()) as UpdateProfileRequest;
+    if (body.email && body.email.toLowerCase() !== found.email.toLowerCase()) {
+      if (DUMMY_USERS.some((u) => u.id !== found.id && u.email.toLowerCase() === body.email!.toLowerCase())) {
+        return fail("EMAIL_TAKEN", "An account with that email already exists", 409);
+      }
+      found.email = body.email;
+    }
+    if (body.name) found.name = body.name;
+    if (body.avatarUrl !== undefined) found.avatarUrl = body.avatarUrl;
+    return ok({
+      id: found.id,
+      email: found.email,
+      name: found.name,
+      avatarUrl: found.avatarUrl,
+      createdAt: found.createdAt,
+    });
+  }),
+
+  http.post("/api/auth/change-password", async ({ request }) => {
+    const auth = request.headers.get("authorization") ?? "";
+    if (!auth.startsWith("Bearer ")) return fail("UNAUTHENTICATED", "No session", 401);
+    const token = auth.slice(7);
+    const userId = token.split("_")[1];
+    const found = DUMMY_USERS.find((u) => u.id === userId);
+    if (!found) return fail("UNAUTHENTICATED", "Session not found", 401);
+    const body = (await request.json()) as ChangePasswordRequest;
+    if (body.currentPassword !== found.password) {
+      return fail("INVALID_CREDENTIALS", "Current password is incorrect", 401);
+    }
+    if (body.newPassword.length < 8) {
+      return fail("VALIDATION_ERROR", "New password must be at least 8 characters", 400);
+    }
+    found.password = body.newPassword;
+    return ok({ ok: true } as const);
+  }),
+
+  http.post("/api/auth/forgot-password", async ({ request }) => {
+    const body = (await request.json()) as ForgotPasswordRequest;
+    const found = DUMMY_USERS.find((u) => u.email.toLowerCase() === body.email.toLowerCase());
+    // Always return success to avoid leaking which emails are registered.
+    // For the mock, only generate a usable token if the user exists.
+    const resetToken = found ? `reset_${found.id}_${Date.now()}` : `reset_unknown_${Date.now()}`;
+    return ok({ resetToken, email: body.email }, "Reset email sent (mock)");
+  }),
+
+  http.post("/api/auth/reset-password", async ({ request }) => {
+    const body = (await request.json()) as ResetPasswordRequest;
+    if (!body.token.startsWith("reset_")) {
+      return fail("INVALID_TOKEN", "Reset link is invalid or expired", 400);
+    }
+    const userId = body.token.split("_")[1];
+    if (userId === "unknown") {
+      return fail("INVALID_TOKEN", "Reset link is invalid or expired", 400);
+    }
+    const found = DUMMY_USERS.find((u) => u.id === userId);
+    if (!found) return fail("INVALID_TOKEN", "Reset link is invalid or expired", 400);
+    if (body.newPassword.length < 8) {
+      return fail("VALIDATION_ERROR", "Password must be at least 8 characters", 400);
+    }
+    found.password = body.newPassword;
+    return ok({ ok: true } as const);
+  }),
+
   // ── Schemas ────────────────────────────────────────────────
   http.get("/api/schemas", ({ request }) => {
     const url = new URL(request.url);

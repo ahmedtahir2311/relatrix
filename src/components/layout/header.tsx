@@ -1,20 +1,45 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useParams } from "next/navigation";
-import { ChevronRight, Keyboard, Loader2, PanelLeftClose, PanelLeft } from "lucide-react";
+import { usePathname, useParams, useRouter } from "next/navigation";
+import { ChevronRight, Keyboard, LogOut, Loader2, PanelLeftClose, PanelLeft, User as UserIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useSchema } from "@/hooks/queries/use-schemas";
 import { useUiStore } from "@/stores/ui.store";
 import { useGenerationStore } from "@/stores/generation.store";
+import { useAuthStore } from "@/stores/auth.store";
+import { useSignOut } from "@/hooks/queries/use-auth";
 
 export function Header(): React.ReactElement {
+  const router = useRouter();
   const pathname = usePathname();
   const params = useParams<{ id?: string }>();
   const sidebarOpen = useUiStore((s) => s.sidebarOpen);
   const toggleSidebar = useUiStore((s) => s.toggleSidebar);
   const toggleShortcuts = useUiStore((s) => s.toggleShortcutsDialog);
+  const user = useAuthStore((s) => s.user);
+  const signOut = useSignOut();
+
+  const initials = user?.name
+    ? user.name.split(" ").map((p) => p[0]).filter(Boolean).slice(0, 2).join("").toUpperCase()
+    : "?";
+
+  const onSignOut = async (): Promise<void> => {
+    try {
+      await signOut.mutateAsync();
+    } finally {
+      router.replace("/sign-in");
+    }
+  };
   const schema = useSchema(params?.id);
   const genStatus = useGenerationStore((s) => s.status);
   const genJobId = useGenerationStore((s) => s.jobId);
@@ -86,6 +111,37 @@ export function Header(): React.ReactElement {
           </TooltipTrigger>
           <TooltipContent>Keyboard shortcuts (?)</TooltipContent>
         </Tooltip>
+
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              className="flex items-center gap-2 rounded-md border border-border bg-panel-2 px-2 py-1 text-xs transition hover:bg-panel-3"
+              aria-label="User menu"
+            >
+              <div className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/20 text-[10px] font-semibold text-primary">
+                {initials}
+              </div>
+              <span className="hidden font-medium sm:inline">{user?.name ?? "User"}</span>
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-56">
+            <DropdownMenuLabel className="flex flex-col gap-0.5 py-2">
+              <span className="text-xs font-medium">{user?.name}</span>
+              <span className="font-mono text-[10px] text-muted-foreground">{user?.email}</span>
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => router.push("/account")} className="text-xs">
+              <UserIcon className="mr-2 h-3.5 w-3.5" />
+              Account settings
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={onSignOut} disabled={signOut.isPending} className="text-xs">
+              <LogOut className="mr-2 h-3.5 w-3.5" />
+              {signOut.isPending ? "Signing out…" : "Sign out"}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </header>
   );
