@@ -6,6 +6,7 @@ import {
   createConnection,
   deleteConnection,
   listConnections,
+  probeConnection,
   testConnection,
   updateConnection,
 } from "@/api/connections.api";
@@ -13,6 +14,8 @@ import type {
   CreateConnectionRequest,
   UpdateConnectionRequest,
 } from "@/types/connection.types";
+
+type ProbeRequest = Omit<CreateConnectionRequest, 'name'>;
 
 export function useConnectionsList() {
   return useQuery({
@@ -50,5 +53,11 @@ export function useTestConnection() {
   return useMutation({
     mutationFn: (id: string) => testConnection(id).then((r) => r.data),
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.connections() }),
+  });
+}
+
+export function useProbeConnection() {
+  return useMutation({
+    mutationFn: (data: ProbeRequest) => probeConnection(data).then((r) => r.data),
   });
 }

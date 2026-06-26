@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   useCreateConnection,
+  useProbeConnection,
   useTestConnection,
   useUpdateConnection,
 } from "@/hooks/queries/use-connections";
@@ -115,6 +116,7 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
   const create = useCreateConnection();
   const update = useUpdateConnection();
   const test = useTestConnection();
+  const probe = useProbeConnection();
 
   const resetFields = (): void => {
     if (edit) {
@@ -202,13 +204,24 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
     if (id) setOpen(false);
   };
 
-  const onTestAndSave = async (): Promise<void> => {
+  const onTest = async (): Promise<void> => {
     setTestResult(null);
     setIsTesting(true);
     try {
-      const id = await save();
-      if (!id) return;
-      const r = await test.mutateAsync(id);
+      // Editing with no new password → test the already-saved record
+      if (edit && !password) {
+        const r = await test.mutateAsync(edit.id);
+        setTestResult(r);
+        if (r.ok) toast.success("Connection ok", { description: `${r.serverVersion} · ${r.latencyMs}ms` });
+        else toast.error("Connection failed", { description: r.error });
+        return;
+      }
+      if (!password) {
+        toast.error("Enter a password to test the connection");
+        return;
+      }
+      // Probe with raw credentials — no record created
+      const r = await probe.mutateAsync({ dialect, host, port, database, username, password, ssl });
       setTestResult(r);
       if (r.ok) toast.success("Connection ok", { description: `${r.serverVersion} · ${r.latencyMs}ms` });
       else toast.error("Connection failed", { description: r.error });
@@ -221,6 +234,7 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
 
   const connPreview = `${dialect}://${username || "user"}:***@${host || "host"}:${port}/${database || "db"}`;
   const isSaving = create.isPending || update.isPending;
+  const isProbing = probe.isPending;
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -445,9 +459,9 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
 
               {/* Footer */}
               <div className="flex items-center justify-between border-t border-border px-6 py-4">
-                <Button variant="secondary" onClick={onTestAndSave} disabled={isTesting || isSaving} className="gap-2">
-                  {isTesting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Database className="h-3.5 w-3.5" />}
-                  {isTesting ? "Testing…" : "Test Connection"}
+                <Button variant="secondary" onClick={onTest} disabled={isTesting || isSaving || isProbing} className="gap-2">
+                  {isTesting || isProbing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Database className="h-3.5 w-3.5" />}
+                  {isTesting || isProbing ? "Testing…" : "Test Connection"}
                 </Button>
                 <div className="flex items-center gap-2">
                   <Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>

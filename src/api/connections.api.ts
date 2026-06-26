@@ -35,3 +35,10 @@ export async function testConnection(id: string): Promise<ApiResponse<TestConnec
   const res = await apiClient.post(`/connections/${id}/test`);
   return res.data;
 }
+
+export async function probeConnection(
+  data: Omit<CreateConnectionRequest, 'name'>,
+): Promise<ApiResponse<TestConnectionResult>> {
+  const res = await apiClient.post('/connections/probe', data);
+  return res.data;
+}
