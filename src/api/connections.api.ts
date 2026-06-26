@@ -42,3 +42,8 @@ export async function probeConnection(
   const res = await apiClient.post('/connections/probe', data);
   return res.data;
 }
+
+export async function revealCredentials(id: string): Promise<ApiResponse<{ password: string }>> {
+  const res = await apiClient.get(`/connections/${id}/credentials`);
+  return res.data;
+}

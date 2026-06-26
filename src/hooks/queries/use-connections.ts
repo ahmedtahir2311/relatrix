@@ -7,6 +7,7 @@ import {
   deleteConnection,
   listConnections,
   probeConnection,
+  revealCredentials,
   testConnection,
   updateConnection,
 } from "@/api/connections.api";
@@ -59,5 +60,11 @@ export function useTestConnection() {
 export function useProbeConnection() {
   return useMutation({
     mutationFn: (data: ProbeRequest) => probeConnection(data).then((r) => r.data),
+  });
+}
+
+export function useRevealCredentials() {
+  return useMutation({
+    mutationFn: (id: string) => revealCredentials(id).then((r) => r.data),
   });
 }
