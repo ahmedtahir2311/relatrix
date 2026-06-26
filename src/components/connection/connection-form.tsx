@@ -1,7 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, CheckCircle2, Database, Loader2, Pencil, Plus, Shield, XCircle } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Database,
+  Loader2,
+  Pencil,
+  Plus,
+  Shield,
+  XCircle,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,12 +32,19 @@ import {
 } from "@/hooks/queries/use-connections";
 import { createConnectionSchema } from "@/lib/validators";
 import type { DbConnection, DbDialect, TestConnectionResult } from "@/types/connection.types";
+import type { ApiError } from "@/types/api.types";
 import { cn } from "@/lib/utils";
+
+// ── Types ─────────────────────────────────────────────────────────────────────
 
 const DIALECTS: { value: DbDialect; label: string; defaultPort: number; future?: boolean }[] = [
   { value: "postgresql", label: "PostgreSQL", defaultPort: 5432 },
   { value: "mysql", label: "MySQL", defaultPort: 3306, future: true },
 ];
+
+type FieldKey = "name" | "host" | "port" | "database" | "username" | "password";
+type FieldErrors = Partial<Record<FieldKey, string>>;
+type View = "fields" | "url-import";
 
 interface ParsedFields {
   dialect: DbDialect;
@@ -39,12 +56,13 @@ interface ParsedFields {
   ssl: boolean;
 }
 
+// ── URL parser ────────────────────────────────────────────────────────────────
+
 function parseConnectionString(raw: string): { ok: true; fields: ParsedFields } | { ok: false; error: string } {
   const trimmed = raw.trim();
   if (!trimmed) return { ok: false, error: "Enter a connection string" };
 
   const normalised = trimmed.replace(/^postgres:\/\//, "postgresql://");
-
   let url: URL;
   try {
     url = new URL(normalised);
@@ -80,14 +98,40 @@ function parseConnectionString(raw: string): { ok: true; fields: ParsedFields } 
   };
 }
 
+// ── API error → field mapper ──────────────────────────────────────────────────
+
+const FIELD_KEYWORDS: [FieldKey, string[]][] = [
+  ["name",     ["name", "label", "title"]],
+  ["host",     ["host", "hostname", "address", "server"]],
+  ["port",     ["port"]],
+  ["database", ["database", "db", "schema"]],
+  ["username", ["username", "user", "login"]],
+  ["password", ["password", "credential", "auth"]],
+];
+
+function mapApiErrorToField(err: unknown): { field: FieldKey | null; message: string } {
+  const apiErr = err as ApiError;
+  const message = apiErr?.message ?? "An error occurred";
+  const lc = message.toLowerCase();
+  for (const [field, keywords] of FIELD_KEYWORDS) {
+    if (keywords.some((kw) => lc.includes(kw))) return { field, message };
+  }
+  // Check structured details array
+  if (Array.isArray(apiErr?.details)) {
+    const first = (apiErr.details as { field?: string; message?: string }[])[0];
+    if (first?.field) return { field: first.field as FieldKey, message: first.message ?? message };
+  }
+  return { field: null, message };
+}
+
+// ── Component ─────────────────────────────────────────────────────────────────
+
 interface Props {
   edit?: DbConnection;
   trigger?: React.ReactNode;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }
-
-type View = "fields" | "url-import";
 
 export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChange }: Props): React.ReactElement {
   const [internalOpen, setInternalOpen] = useState(false);
@@ -97,10 +141,12 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
     setInternalOpen(v);
   };
 
+  // ── View / URL import state ──────────────────────────────────────────────
   const [view, setView] = useState<View>("fields");
   const [urlInput, setUrlInput] = useState("");
   const [urlError, setUrlError] = useState<string | null>(null);
 
+  // ── Field state ──────────────────────────────────────────────────────────
   const [name, setName] = useState(edit?.name ?? "");
   const [dialect, setDialect] = useState<DbDialect>(edit?.dialect ?? "postgresql");
   const [host, setHost] = useState(edit?.host ?? "localhost");
@@ -110,6 +156,14 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
   const [password, setPassword] = useState("");
   const [ssl, setSsl] = useState(edit?.ssl ?? false);
 
+  // ── Validation state ─────────────────────────────────────────────────────
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [formError, setFormError] = useState<string | null>(null);
+
+  // ── Tabs ─────────────────────────────────────────────────────────────────
+  const [activeTab, setActiveTab] = useState("connection");
+
+  // ── Async state ──────────────────────────────────────────────────────────
   const [testResult, setTestResult] = useState<TestConnectionResult | null>(null);
   const [isTesting, setIsTesting] = useState(false);
 
@@ -118,7 +172,8 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
   const test = useTestConnection();
   const probe = useProbeConnection();
 
-  const resetFields = (): void => {
+  // ── Reset on open ────────────────────────────────────────────────────────
+  const resetAll = (): void => {
     if (edit) {
       setName(edit.name);
       setDialect(edit.dialect);
@@ -138,17 +193,47 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
     }
     setPassword("");
     setTestResult(null);
+    setFieldErrors({});
+    setFormError(null);
+    setView("fields");
+    setUrlInput("");
+    setUrlError(null);
+    setActiveTab("connection");
   };
 
   useEffect(() => {
-    if (open) {
-      resetFields();
-      setView("fields");
-      setUrlInput("");
-      setUrlError(null);
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (open) resetAll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  // ── Validation helpers ───────────────────────────────────────────────────
+
+  const runValidation = (): FieldErrors => {
+    const errors: FieldErrors = {};
+    const result = createConnectionSchema.safeParse({ name, dialect, host, port, database, username, password, ssl });
+    if (!result.success) {
+      for (const issue of result.error.issues) {
+        const field = issue.path[0] as FieldKey;
+        if (field && !errors[field]) errors[field] = issue.message;
+      }
+    }
+    // Password required for new connections (schema allows empty for edit)
+    if (!edit && !password && !errors.password) {
+      errors.password = "Password is required";
+    }
+    return errors;
+  };
+
+  const clearError = (field: FieldKey): void => {
+    if (fieldErrors[field]) setFieldErrors((prev) => { const n = { ...prev }; delete n[field]; return n; });
+    if (formError) setFormError(null);
+  };
+
+  // Input className helper — adds red border when field has an error
+  const inputCn = (field: FieldKey, base = ""): string =>
+    cn(base, fieldErrors[field] && "border-danger/60 focus-visible:ring-danger/40");
+
+  // ── URL import ───────────────────────────────────────────────────────────
 
   const onUrlChange = (value: string): void => {
     setUrlInput(value);
@@ -157,10 +242,7 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
 
   const onNext = (): void => {
     const result = parseConnectionString(urlInput);
-    if (!result.ok) {
-      setUrlError(result.error);
-      return;
-    }
+    if (!result.ok) { setUrlError(result.error); return; }
     const { fields } = result;
     setDialect(fields.dialect);
     setHost(fields.host);
@@ -169,32 +251,49 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
     setUsername(fields.username);
     setPassword(fields.password);
     setSsl(fields.ssl);
+    setFieldErrors({});
     setView("fields");
     setUrlInput("");
     setUrlError(null);
   };
 
-  const validate = (): ReturnType<typeof createConnectionSchema.safeParse> =>
-    createConnectionSchema.safeParse({ name, dialect, host, port, database, username, password, ssl });
+  // ── Save / test ──────────────────────────────────────────────────────────
 
   const save = async (): Promise<string | null> => {
-    const result = validate();
-    if (!result.success) {
-      toast.error("Invalid input", { description: result.error.issues[0]?.message });
+    const errors = runValidation();
+    if (Object.keys(errors).length > 0) {
+      // Auto-switch to tab containing errors
+      const connFields: FieldKey[] = ["host", "port", "database", "username", "password"];
+      if (connFields.some((f) => errors[f])) setActiveTab("connection");
+      setFieldErrors(errors);
       return null;
     }
+    setFieldErrors({});
+    setFormError(null);
+
+    const parsed = createConnectionSchema.safeParse({ name, dialect, host, port, database, username, password, ssl });
+    if (!parsed.success) return null; // shouldn't happen, but guard
+
     try {
       if (edit) {
-        const updated = await update.mutateAsync({ id: edit.id, ...result.data });
+        const updated = await update.mutateAsync({ id: edit.id, ...parsed.data });
         toast.success("Connection saved");
         return updated.id;
       } else {
-        const created = await create.mutateAsync(result.data);
+        const created = await create.mutateAsync(parsed.data);
         toast.success("Connection saved");
         return created.id;
       }
     } catch (err) {
-      toast.error("Could not save", { description: String((err as Error).message ?? err) });
+      const { field, message } = mapApiErrorToField(err);
+      if (field) {
+        setFieldErrors({ [field]: message });
+        // Switch to the right tab if the error is on a connection-tab field
+        const connFields: FieldKey[] = ["host", "port", "database", "username", "password"];
+        if (connFields.includes(field)) setActiveTab("connection");
+      } else {
+        setFormError(message);
+      }
       return null;
     }
   };
@@ -217,16 +316,23 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
         return;
       }
       if (!password) {
-        toast.error("Enter a password to test the connection");
+        setFieldErrors((prev) => ({ ...prev, password: "Enter a password to test the connection" }));
+        setActiveTab("connection");
         return;
       }
-      // Probe with raw credentials — no record created
       const r = await probe.mutateAsync({ dialect, host, port, database, username, password, ssl });
       setTestResult(r);
       if (r.ok) toast.success("Connection ok", { description: `${r.serverVersion} · ${r.latencyMs}ms` });
       else toast.error("Connection failed", { description: r.error });
     } catch (err) {
-      toast.error("Test failed", { description: String((err as Error).message ?? err) });
+      const { field, message } = mapApiErrorToField(err);
+      if (field) {
+        setFieldErrors({ [field]: message });
+        const connFields: FieldKey[] = ["host", "port", "database", "username", "password"];
+        if (connFields.includes(field)) setActiveTab("connection");
+      } else {
+        toast.error("Test failed", { description: message });
+      }
     } finally {
       setIsTesting(false);
     }
@@ -236,11 +342,11 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
   const isSaving = create.isPending || update.isPending;
   const isProbing = probe.isPending;
 
+  // ── Render ────────────────────────────────────────────────────────────────
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      {trigger !== undefined ? (
-        trigger
-      ) : (
+      {trigger !== undefined ? trigger : (
         <DialogTrigger asChild>
           <Button size="sm">
             {edit ? <Pencil className="mr-2 h-3.5 w-3.5" /> : <Plus className="mr-2 h-3.5 w-3.5" />}
@@ -250,18 +356,18 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
       )}
 
       <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-[640px]">
-        {/* ── URL Import view ──────────────────────────────────────────────────── */}
+
+        {/* ── URL Import view ─────────────────────────────────────────────── */}
         {view === "url-import" && (
           <>
             <DialogHeader className="border-b border-border px-6 py-4">
               <DialogTitle className="text-base">Import from Connection String</DialogTitle>
             </DialogHeader>
 
-            <div className="flex flex-col px-6 py-6 gap-4">
+            <div className="flex flex-col gap-4 px-6 py-6">
               <p className="text-sm text-muted-foreground">
-                Paste your connection URL below. The form will be pre-filled with the parsed values so you can review them before saving.
+                Paste your connection URL below. The form will be pre-filled so you can review before saving.
               </p>
-
               <div>
                 <Label className="mb-2 block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                   Connection String
@@ -270,9 +376,7 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
                   autoFocus
                   value={urlInput}
                   onChange={(e) => onUrlChange(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) onNext();
-                  }}
+                  onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) onNext(); }}
                   rows={4}
                   spellCheck={false}
                   placeholder={"postgresql://username:password@host:5432/database\npostgresql://username:password@host:5432/database?sslmode=require"}
@@ -288,7 +392,7 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
                   </p>
                 )}
                 <p className="mt-2 text-[11px] text-muted-foreground">
-                  Supports <code className="font-mono">postgresql://</code> and <code className="font-mono">postgres://</code> · passwords are stored encrypted
+                  Supports <code className="font-mono">postgresql://</code> and <code className="font-mono">postgres://</code> · passwords stored encrypted
                 </p>
               </div>
             </div>
@@ -306,7 +410,7 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
           </>
         )}
 
-        {/* ── Fields view ──────────────────────────────────────────────────────── */}
+        {/* ── Fields view ─────────────────────────────────────────────────── */}
         {view === "fields" && (
           <>
             <DialogHeader className="border-b border-border px-6 py-4">
@@ -315,7 +419,7 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
               </DialogTitle>
             </DialogHeader>
 
-            <div className="flex flex-col gap-0">
+            <div className="flex flex-col">
               {/* Dialect picker */}
               <div className="border-b border-border px-6 py-4">
                 <p className="mb-3 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -327,11 +431,7 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
                       key={d.value}
                       type="button"
                       disabled={d.future}
-                      onClick={() => {
-                        if (d.future) return;
-                        setDialect(d.value);
-                        setPort(d.defaultPort);
-                      }}
+                      onClick={() => { if (d.future) return; setDialect(d.value); setPort(d.defaultPort); }}
                       className={cn(
                         "flex flex-1 items-center gap-3 rounded-lg border px-4 py-3 text-left transition",
                         dialect === d.value && !d.future
@@ -355,22 +455,29 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
 
               {/* Connection name */}
               <div className="border-b border-border px-6 py-4">
-                <Field label="Connection Name">
+                <Field label="Connection Name" error={fieldErrors.name}>
                   <Input
                     value={name}
-                    onChange={(e) => setName(e.target.value)}
+                    onChange={(e) => { setName(e.target.value); clearError("name"); }}
                     placeholder="e.g. Local Postgres"
-                    className="text-sm"
+                    className={inputCn("name", "text-sm")}
                     autoFocus
                   />
                 </Field>
               </div>
 
               {/* Tabbed fields */}
-              <Tabs defaultValue="connection" className="flex flex-col">
+              <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col">
                 <div className="border-b border-border px-6">
                   <TabsList variant="line" className="h-10 gap-0">
-                    <TabsTrigger value="connection" className="px-3 text-xs">Connection</TabsTrigger>
+                    <TabsTrigger value="connection" className="relative px-3 text-xs">
+                      Connection
+                      {(["host", "port", "database", "username", "password"] as FieldKey[]).some((f) => fieldErrors[f]) && (
+                        <span className="ml-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-danger text-[9px] font-bold text-white">
+                          {(["host", "port", "database", "username", "password"] as FieldKey[]).filter((f) => fieldErrors[f]).length}
+                        </span>
+                      )}
+                    </TabsTrigger>
                     <TabsTrigger value="security" className="px-3 text-xs">
                       <Shield className="mr-1.5 h-3 w-3" />
                       Security
@@ -381,22 +488,48 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
                 <TabsContent value="connection" className="mt-0 px-6 py-4">
                   <div className="space-y-3">
                     <div className="grid grid-cols-3 gap-3">
-                      <Field label="Host" className="col-span-2">
-                        <Input value={host} onChange={(e) => setHost(e.target.value)} className="font-mono text-sm" placeholder="localhost" />
+                      <Field label="Host" className="col-span-2" error={fieldErrors.host}>
+                        <Input
+                          value={host}
+                          onChange={(e) => { setHost(e.target.value); clearError("host"); }}
+                          className={inputCn("host", "font-mono text-sm")}
+                          placeholder="localhost"
+                        />
                       </Field>
-                      <Field label="Port">
-                        <Input type="number" value={port} onChange={(e) => setPort(Number(e.target.value) || 0)} className="font-mono text-sm" />
+                      <Field label="Port" error={fieldErrors.port}>
+                        <Input
+                          type="number"
+                          value={port}
+                          onChange={(e) => { setPort(Number(e.target.value) || 0); clearError("port"); }}
+                          className={inputCn("port", "font-mono text-sm")}
+                        />
                       </Field>
                     </div>
-                    <Field label="Database">
-                      <Input value={database} onChange={(e) => setDatabase(e.target.value)} className="font-mono text-sm" placeholder="my_database" />
+                    <Field label="Database" error={fieldErrors.database}>
+                      <Input
+                        value={database}
+                        onChange={(e) => { setDatabase(e.target.value); clearError("database"); }}
+                        className={inputCn("database", "font-mono text-sm")}
+                        placeholder="my_database"
+                      />
                     </Field>
                     <div className="grid grid-cols-2 gap-3">
-                      <Field label="Username">
-                        <Input value={username} onChange={(e) => setUsername(e.target.value)} className="font-mono text-sm" placeholder="postgres" />
+                      <Field label="Username" error={fieldErrors.username}>
+                        <Input
+                          value={username}
+                          onChange={(e) => { setUsername(e.target.value); clearError("username"); }}
+                          className={inputCn("username", "font-mono text-sm")}
+                          placeholder="postgres"
+                        />
                       </Field>
-                      <Field label={edit ? "Password (blank = keep)" : "Password"}>
-                        <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="font-mono text-sm" placeholder={edit ? "••••••••" : ""} />
+                      <Field label={edit ? "Password (blank = keep)" : "Password"} error={fieldErrors.password}>
+                        <Input
+                          type="password"
+                          value={password}
+                          onChange={(e) => { setPassword(e.target.value); clearError("password"); }}
+                          className={inputCn("password", "font-mono text-sm")}
+                          placeholder={edit ? "••••••••" : ""}
+                        />
                       </Field>
                     </div>
                   </div>
@@ -447,13 +580,21 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
 
               {/* Test result banner */}
               {testResult && (
-                <div className={cn("mx-6 mb-3 flex items-center gap-2 rounded-md border px-3 py-2 text-xs", testResult.ok ? "border-success/30 bg-success/10 text-success" : "border-danger/30 bg-danger/10 text-danger")}>
+                <div className={cn("mx-6 mb-1 flex items-center gap-2 rounded-md border px-3 py-2 text-xs", testResult.ok ? "border-success/30 bg-success/10 text-success" : "border-danger/30 bg-danger/10 text-danger")}>
                   {testResult.ok ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0" /> : <XCircle className="h-3.5 w-3.5 shrink-0" />}
                   <span className="truncate">
                     {testResult.ok
                       ? `Connected · ${testResult.serverVersion} · ${testResult.latencyMs}ms`
                       : (testResult.error ?? "Connection failed")}
                   </span>
+                </div>
+              )}
+
+              {/* Form-level API error */}
+              {formError && (
+                <div className="mx-6 mb-1 flex items-center gap-2 rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">
+                  <XCircle className="h-3.5 w-3.5 shrink-0" />
+                  {formError}
                 </div>
               )}
 
@@ -465,7 +606,7 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
                 </Button>
                 <div className="flex items-center gap-2">
                   <Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
-                  <Button onClick={onSave} disabled={isSaving || isTesting}>
+                  <Button onClick={onSave} disabled={isSaving || isTesting || isProbing}>
                     {isSaving ? "Saving…" : "Save"}
                   </Button>
                 </div>
@@ -478,13 +619,36 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
   );
 }
 
-function Field({ label, className, children }: { label: string; className?: string; children: React.ReactNode }): React.ReactElement {
+// ── Field wrapper ─────────────────────────────────────────────────────────────
+
+function Field({
+  label,
+  className,
+  error,
+  children,
+}: {
+  label: string;
+  className?: string;
+  error?: string;
+  children: React.ReactNode;
+}): React.ReactElement {
   return (
     <div className={className}>
-      <Label className="mb-1.5 block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+      <Label
+        className={cn(
+          "mb-1.5 block text-[10px] font-semibold uppercase tracking-wider",
+          error ? "text-danger" : "text-muted-foreground",
+        )}
+      >
         {label}
       </Label>
       {children}
+      {error && (
+        <p className="mt-1 flex items-center gap-1 text-[11px] text-danger">
+          <XCircle className="h-3 w-3 shrink-0" />
+          {error}
+        </p>
+      )}
     </div>
   );
 }

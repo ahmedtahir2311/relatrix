@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -25,6 +26,7 @@ import type {
   RelationshipType,
   Schema,
 } from "@/types/schema.types";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
 export interface RelationshipDraft {
@@ -46,12 +48,14 @@ export function RelationshipDialog({ schema, draft, onClose }: Props): React.Rea
   const [min, setMin] = useState(1);
   const [max, setMax] = useState(5);
   const [onDelete, setOnDelete] = useState<OnDeleteAction>("CASCADE");
+  const [cardinalityError, setCardinalityError] = useState<string | null>(null);
 
   useEffect(() => {
     setType("ONE_TO_MANY");
     setMin(1);
     setMax(5);
     setOnDelete("CASCADE");
+    setCardinalityError(null);
   }, [draft?.sourceColumnId, draft?.targetColumnId]);
 
   if (!draft) return null;
@@ -65,6 +69,7 @@ export function RelationshipDialog({ schema, draft, onClose }: Props): React.Rea
 
   const onTypeChange = (v: RelationshipType): void => {
     setType(v);
+    setCardinalityError(null);
     if (v === "ONE_TO_ONE") {
       setMin(1);
       setMax(1);
@@ -80,10 +85,15 @@ export function RelationshipDialog({ schema, draft, onClose }: Props): React.Rea
       });
       return;
     }
-    if (min > max) {
-      toast.error("Min must be ≤ max");
+    if (min < 0 || max < 1) {
+      setCardinalityError("Min must be ≥ 0 and max must be ≥ 1");
       return;
     }
+    if (min > max) {
+      setCardinalityError("Min must be ≤ max");
+      return;
+    }
+    setCardinalityError(null);
     try {
       await create.mutateAsync({
         ...draft,
@@ -157,29 +167,37 @@ export function RelationshipDialog({ schema, draft, onClose }: Props): React.Rea
           </div>
 
           {type !== "ONE_TO_ONE" && (
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <Label className="mb-1 block text-[10px] uppercase tracking-wider text-muted-foreground">
-                  Min children
-                </Label>
-                <Input
-                  type="number"
-                  value={min}
-                  onChange={(e) => setMin(Math.max(0, Number(e.target.value) || 0))}
-                  className="font-mono"
-                />
+            <div className="space-y-1">
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <Label className="mb-1 block text-[10px] uppercase tracking-wider text-muted-foreground">
+                    Min children
+                  </Label>
+                  <Input
+                    type="number"
+                    value={min}
+                    onChange={(e) => { setMin(Math.max(0, Number(e.target.value) || 0)); setCardinalityError(null); }}
+                    className={cn("font-mono", cardinalityError && "border-danger/60 focus-visible:ring-danger/40")}
+                  />
+                </div>
+                <div>
+                  <Label className="mb-1 block text-[10px] uppercase tracking-wider text-muted-foreground">
+                    Max children
+                  </Label>
+                  <Input
+                    type="number"
+                    value={max}
+                    onChange={(e) => { setMax(Math.max(0, Number(e.target.value) || 0)); setCardinalityError(null); }}
+                    className={cn("font-mono", cardinalityError && "border-danger/60 focus-visible:ring-danger/40")}
+                  />
+                </div>
               </div>
-              <div>
-                <Label className="mb-1 block text-[10px] uppercase tracking-wider text-muted-foreground">
-                  Max children
-                </Label>
-                <Input
-                  type="number"
-                  value={max}
-                  onChange={(e) => setMax(Math.max(0, Number(e.target.value) || 0))}
-                  className="font-mono"
-                />
-              </div>
+              {cardinalityError && (
+                <p className="flex items-center gap-1 text-[11px] text-danger">
+                  <XCircle className="h-3 w-3 shrink-0" />
+                  {cardinalityError}
+                </p>
+              )}
             </div>
           )}
 

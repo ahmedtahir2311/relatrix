@@ -2,29 +2,42 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, CheckCircle2, Loader2, Mail } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Loader2, Mail, XCircle } from "lucide-react";
+import { z } from "zod";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useForgotPassword } from "@/hooks/queries/use-auth";
+import { cn } from "@/lib/utils";
+
+const schema = z.object({
+  email: z.string().min(1, "Email is required").email("Enter a valid email address"),
+});
 
 export default function ForgotPasswordPage(): React.ReactElement {
   const [email, setEmail] = useState("");
+  const [emailError, setEmailError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
   const [resetToken, setResetToken] = useState<string | null>(null);
   const forgot = useForgotPassword();
 
   const onSubmit = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault();
+    const result = schema.safeParse({ email });
+    if (!result.success) {
+      setEmailError(result.error.issues[0]?.message ?? "Invalid email");
+      return;
+    }
+    setEmailError(null);
     try {
       const data = await forgot.mutateAsync({ email });
       setSent(true);
       setResetToken(data.resetToken);
     } catch (err) {
-      toast.error("Could not send reset link", {
-        description: String((err as { message?: string })?.message ?? err),
-      });
+      const message = String((err as { message?: string })?.message ?? err);
+      setEmailError(message);
+      toast.error("Could not send reset link", { description: message });
     }
   };
 
@@ -37,17 +50,15 @@ export default function ForgotPasswordPage(): React.ReactElement {
           </div>
           <h2 className="text-xl font-semibold">Check your email</h2>
           <p className="text-xs text-muted-foreground">
-            If an account exists for <span className="font-mono text-foreground">{email}</span>, we
-            sent a password reset link. The link expires in 1 hour.
+            If an account exists for{" "}
+            <span className="font-mono text-foreground">{email}</span>, we sent a reset link. It expires in 1 hour.
           </p>
         </div>
 
         {resetToken && (
           <div className="rounded-md border border-warn/40 bg-warn/10 p-3 text-[11px] text-warn">
             <p className="font-semibold">Demo mode</p>
-            <p className="mt-1 text-muted-foreground">
-              In production this would be emailed. For the demo, use this link:
-            </p>
+            <p className="mt-1 text-muted-foreground">In production this would be emailed. For the demo:</p>
             <Link
               href={`/reset-password?token=${encodeURIComponent(resetToken)}`}
               className="mt-2 block break-all font-mono text-[10px] text-primary hover:underline"
@@ -58,14 +69,7 @@ export default function ForgotPasswordPage(): React.ReactElement {
         )}
 
         <div className="space-y-2">
-          <Button
-            variant="secondary"
-            className="w-full"
-            onClick={() => {
-              setSent(false);
-              setResetToken(null);
-            }}
-          >
+          <Button variant="secondary" className="w-full" onClick={() => { setSent(false); setResetToken(null); }}>
             <Mail className="mr-2 h-3.5 w-3.5" />
             Use a different email
           </Button>
@@ -89,22 +93,26 @@ export default function ForgotPasswordPage(): React.ReactElement {
         </p>
       </div>
 
-      <form onSubmit={onSubmit} className="space-y-4">
+      <form onSubmit={onSubmit} className="space-y-4" noValidate>
         <div className="space-y-1.5">
-          <Label htmlFor="email" className="text-[11px] uppercase tracking-wider text-muted-foreground">
+          <Label className={cn("text-[11px] uppercase tracking-wider", emailError ? "text-danger" : "text-muted-foreground")}>
             Email
           </Label>
           <Input
-            id="email"
             type="email"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => { setEmail(e.target.value); setEmailError(null); }}
             placeholder="you@company.com"
             autoComplete="email"
-            required
             autoFocus
-            className="font-mono text-sm"
+            className={cn("font-mono text-sm", emailError && "border-danger/60 focus-visible:ring-danger/40")}
           />
+          {emailError && (
+            <p className="flex items-center gap-1 text-[11px] text-danger">
+              <XCircle className="h-3 w-3 shrink-0" />
+              {emailError}
+            </p>
+          )}
         </div>
 
         <Button type="submit" className="w-full gap-2" disabled={forgot.isPending}>

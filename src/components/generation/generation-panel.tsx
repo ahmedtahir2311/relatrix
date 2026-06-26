@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, ChevronRight, Database, FileCode2, FileJson, FileSpreadsheet, Play, Sparkles } from "lucide-react";
+import { ChevronDown, ChevronRight, Database, FileCode2, FileJson, FileSpreadsheet, Play, Sparkles, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -52,6 +52,8 @@ export function GenerationPanel({ schema }: Props): React.ReactElement {
   const [estimate, setEstimate] = useState<GenerationEstimate | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [batchError, setBatchError] = useState<string | null>(null);
+  const [connError, setConnError] = useState<string | null>(null);
 
   const connections = useConnectionsList();
   const estimateMut = useEstimateGeneration();
@@ -80,11 +82,21 @@ export function GenerationPanel({ schema }: Props): React.ReactElement {
     }
   };
 
-  const onConfirmStart = async (): Promise<void> => {
-    if (format === "DIRECT_SEED" && !connectionId) {
-      toast.error("Pick a connection for Direct Seed");
-      return;
+  const validateForm = (): boolean => {
+    let ok = true;
+    if (batchSize < 1 || batchSize > 10_000) {
+      setBatchError("Batch size must be between 1 and 10,000");
+      ok = false;
     }
+    if (format === "DIRECT_SEED" && !connectionId) {
+      setConnError("Select a connection for Direct Seed");
+      ok = false;
+    }
+    return ok;
+  };
+
+  const onConfirmStart = async (): Promise<void> => {
+    if (!validateForm()) return;
     try {
       const job = await startMut.mutateAsync(config);
       toast.success("Generation queued", { description: `Job ${job.id}` });
@@ -96,6 +108,7 @@ export function GenerationPanel({ schema }: Props): React.ReactElement {
   };
 
   const onClickGenerate = async (): Promise<void> => {
+    if (!validateForm()) { setAdvancedOpen(true); return; }
     try {
       const data = await estimateMut.mutateAsync(config);
       setEstimate(data);
@@ -164,12 +177,12 @@ export function GenerationPanel({ schema }: Props): React.ReactElement {
         </div>
 
         {format === "DIRECT_SEED" && (
-          <div className="mt-3">
-            <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">
+          <div className="mt-3 space-y-1">
+            <Label className={cn("text-[10px] uppercase tracking-wider", connError ? "text-danger" : "text-muted-foreground")}>
               Target Connection
             </Label>
-            <Select value={connectionId} onValueChange={setConnectionId}>
-              <SelectTrigger className="mt-1">
+            <Select value={connectionId} onValueChange={(v) => { setConnectionId(v); setConnError(null); }}>
+              <SelectTrigger className={cn("mt-1", connError && "border-danger/60 focus-visible:ring-danger/40")}>
                 <SelectValue placeholder="Select a saved connection" />
               </SelectTrigger>
               <SelectContent>
@@ -180,6 +193,12 @@ export function GenerationPanel({ schema }: Props): React.ReactElement {
                 ))}
               </SelectContent>
             </Select>
+            {connError && (
+              <p className="flex items-center gap-1 text-[11px] text-danger">
+                <XCircle className="h-3 w-3 shrink-0" />
+                {connError}
+              </p>
+            )}
           </div>
         )}
       </Section>
@@ -232,12 +251,13 @@ export function GenerationPanel({ schema }: Props): React.ReactElement {
             <Field
               label="Batch Size"
               hint="Rows inserted per database transaction"
+              error={batchError ?? undefined}
             >
               <Input
                 type="number"
                 value={batchSize}
-                onChange={(e) => setBatchSize(Number(e.target.value) || 0)}
-                className="font-mono"
+                onChange={(e) => { setBatchSize(Number(e.target.value) || 0); setBatchError(null); }}
+                className={cn("font-mono", batchError && "border-danger/60 focus-visible:ring-danger/40")}
               />
             </Field>
             <Field label="Locale" hint="Language style for names, addresses, etc.">
@@ -310,21 +330,29 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 function Field({
   label,
   hint,
+  error,
   children,
 }: {
   label: string;
   hint?: string;
+  error?: string;
   children: React.ReactNode;
 }): React.ReactElement {
   return (
     <div>
       <div className="mb-1 flex items-baseline justify-between">
-        <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">
+        <Label className={cn("text-[10px] uppercase tracking-wider", error ? "text-danger" : "text-muted-foreground")}>
           {label}
         </Label>
         {hint && <span className="text-[9px] text-muted-foreground">{hint}</span>}
       </div>
       {children}
+      {error && (
+        <p className="mt-1 flex items-center gap-1 text-[11px] text-danger">
+          <XCircle className="h-3 w-3 shrink-0" />
+          {error}
+        </p>
+      )}
     </div>
   );
 }

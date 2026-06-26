@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, Database, FileCode2 } from "lucide-react";
+import { CheckCircle2, Database, FileCode2, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -56,6 +56,7 @@ export function MigrationPanel({ schema }: Props): React.ReactElement {
   const [mode, setMode] = useState<MigrationMode>("safe");
   const [format, setFormat] = useState<MigrationFormat>("SQL_FILE");
   const [connectionId, setConnectionId] = useState<string | undefined>();
+  const [connError, setConnError] = useState<string | null>(null);
   const [preview, setPreview] = useState<MigrationPreview | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
@@ -82,9 +83,10 @@ export function MigrationPanel({ schema }: Props): React.ReactElement {
 
   const onMigrate = async (): Promise<void> => {
     if (format === "DIRECT_APPLY" && !connectionId) {
-      toast.error("Select a connection for Direct Apply");
+      setConnError("Select a connection to apply the migration");
       return;
     }
+    setConnError(null);
     try {
       const data = await previewMut.mutateAsync(config);
       setPreview(data);
@@ -181,12 +183,12 @@ export function MigrationPanel({ schema }: Props): React.ReactElement {
         </div>
 
         {format === "DIRECT_APPLY" && (
-          <div className="mt-3">
-            <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">
+          <div className="mt-3 space-y-1">
+            <Label className={cn("text-[10px] uppercase tracking-wider", connError ? "text-danger" : "text-muted-foreground")}>
               Target Connection
             </Label>
-            <Select value={connectionId} onValueChange={setConnectionId}>
-              <SelectTrigger className="mt-1">
+            <Select value={connectionId} onValueChange={(v) => { setConnectionId(v); setConnError(null); }}>
+              <SelectTrigger className={cn("mt-1", connError && "border-danger/60 focus-visible:ring-danger/40")}>
                 <SelectValue placeholder="Select a saved connection" />
               </SelectTrigger>
               <SelectContent>
@@ -197,6 +199,12 @@ export function MigrationPanel({ schema }: Props): React.ReactElement {
                 ))}
               </SelectContent>
             </Select>
+            {connError && (
+              <p className="flex items-center gap-1 text-[11px] text-danger">
+                <XCircle className="h-3 w-3 shrink-0" />
+                {connError}
+              </p>
+            )}
           </div>
         )}
       </Section>

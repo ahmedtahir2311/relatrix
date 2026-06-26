@@ -42,13 +42,17 @@ export const createColumnSchema = z.object({
 });
 
 export const createConnectionSchema = z.object({
-  name: z.string().min(1).max(64),
+  name: z.string().min(1, "Connection name is required").max(64, "Max 64 characters"),
   dialect: z.enum(["postgresql", "mysql"]),
-  host: z.string().min(1),
-  port: z.number().int().min(1).max(65535),
-  database: z.string().min(1),
-  username: z.string().min(1),
-  password: z.string().min(0),
+  host: z.string().min(1, "Host is required"),
+  port: z
+    .number({ error: "Port must be a number" })
+    .int("Port must be a whole number")
+    .min(1, "Port must be between 1 and 65535")
+    .max(65535, "Port must be between 1 and 65535"),
+  database: z.string().min(1, "Database name is required"),
+  username: z.string().min(1, "Username is required"),
+  password: z.string(),
   ssl: z.boolean().optional(),
 });
 

@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronsLeft, ChevronsRight, Clock, Download, Edit3 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ChevronsLeft, ChevronsRight, Clock, Download, Edit3, XCircle } from "lucide-react";
 import { ExportHistory } from "@/components/export/export-history";
 import { formatDistanceToNow } from "date-fns";
 import { Input } from "@/components/ui/input";
@@ -38,6 +38,16 @@ export function PropertyPanel({ schema, collapsed, onToggle }: Props): React.Rea
 
   const table = schema.tables.find((t) => t.id === tableId);
   const rel = schema.relationships.find((r) => r.id === relId);
+
+  const [localName, setLocalName] = useState(table?.name ?? "");
+  const [localDisplayName, setLocalDisplayName] = useState(table?.displayName ?? "");
+  const [nameError, setNameError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setLocalName(table?.name ?? "");
+    setLocalDisplayName(table?.displayName ?? "");
+    setNameError(null);
+  }, [table?.id]);
 
   if (collapsed) {
     return (
@@ -137,18 +147,36 @@ export function PropertyPanel({ schema, collapsed, onToggle }: Props): React.Rea
           {table && (
             <div className="space-y-4">
               <div>
-                <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">Table</Label>
+                <Label className={cn("text-[10px] uppercase tracking-wider", nameError ? "text-danger" : "text-muted-foreground")}>
+                  Table
+                </Label>
                 <Input
-                  value={table.name}
-                  onChange={(e) => updateTable.mutate({ id: table.id, name: e.target.value })}
-                  className="mt-1 font-mono text-xs"
+                  value={localName}
+                  onChange={(e) => { setLocalName(e.target.value); setNameError(null); }}
+                  onBlur={() => {
+                    if (!localName.trim()) { setNameError("Table name is required"); return; }
+                    if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(localName.trim())) {
+                      setNameError("Use letters, digits, underscores; must not start with a digit");
+                      return;
+                    }
+                    setNameError(null);
+                    updateTable.mutate({ id: table.id, name: localName.trim() });
+                  }}
+                  className={cn("mt-1 font-mono text-xs", nameError && "border-danger/60 focus-visible:ring-danger/40")}
                 />
+                {nameError && (
+                  <p className="mt-1 flex items-center gap-1 text-[11px] text-danger">
+                    <XCircle className="h-3 w-3 shrink-0" />
+                    {nameError}
+                  </p>
+                )}
               </div>
               <div>
                 <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">Display Name</Label>
                 <Input
-                  value={table.displayName}
-                  onChange={(e) => updateTable.mutate({ id: table.id, displayName: e.target.value })}
+                  value={localDisplayName}
+                  onChange={(e) => setLocalDisplayName(e.target.value)}
+                  onBlur={() => updateTable.mutate({ id: table.id, displayName: localDisplayName })}
                   className="mt-1 text-xs"
                 />
               </div>

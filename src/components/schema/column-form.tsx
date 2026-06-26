@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { XCircle } from "lucide-react";
+import { z } from "zod";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -18,6 +21,15 @@ import { DATA_TYPES, type Column, type DataType, type Schema } from "@/types/sch
 import { FAKER_PROVIDERS_BY_TYPE } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
+const columnSchema = z.object({
+  name: z
+    .string()
+    .min(1, "Column name is required")
+    .max(64, "Max 64 characters")
+    .regex(/^[a-zA-Z_][a-zA-Z0-9_]*$/, "Use letters, digits, underscores; must not start with a digit"),
+  defaultValue: z.string().max(255, "Max 255 characters").optional(),
+});
+
 interface Props {
   schema: Schema;
 }
@@ -33,7 +45,14 @@ export function ColumnForm({ schema }: Props): React.ReactElement | null {
   const open = Boolean(column);
 
   const [draft, setDraft] = useState<Column | null>(column);
-  useEffect(() => setDraft(column), [column?.id]);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [defaultError, setDefaultError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setDraft(column);
+    setNameError(null);
+    setDefaultError(null);
+  }, [column?.id]);
 
   if (!open || !draft || !table) return null;
 
@@ -43,17 +62,38 @@ export function ColumnForm({ schema }: Props): React.ReactElement | null {
 
   const save = (): void => {
     if (!draft) return;
-    update.mutate({
-      id: draft.id,
-      name: draft.name,
-      dataType: draft.dataType,
-      isPrimaryKey: draft.isPrimaryKey,
-      isNullable: draft.isNullable,
-      isUnique: draft.isUnique,
-      defaultValue: draft.defaultValue,
-      fakerProvider: draft.fakerProvider,
-    });
-    selectColumn(table.id, null);
+    const result = columnSchema.safeParse({ name: draft.name, defaultValue: draft.defaultValue });
+    if (!result.success) {
+      for (const issue of result.error.issues) {
+        const f = issue.path[0];
+        if (f === "name") setNameError(issue.message);
+        else if (f === "defaultValue") setDefaultError(issue.message);
+      }
+      return;
+    }
+    setNameError(null);
+    setDefaultError(null);
+    update.mutate(
+      {
+        id: draft.id,
+        name: draft.name,
+        dataType: draft.dataType,
+        isPrimaryKey: draft.isPrimaryKey,
+        isNullable: draft.isNullable,
+        isUnique: draft.isUnique,
+        defaultValue: draft.defaultValue,
+        fakerProvider: draft.fakerProvider,
+      },
+      {
+        onSuccess: () => selectColumn(table.id, null),
+        onError: (err) => {
+          const message = (err as { message?: string })?.message ?? "Could not save column";
+          const lc = message.toLowerCase();
+          if (lc.includes("name")) setNameError(message);
+          else toast.error("Could not save column", { description: message });
+        },
+      },
+    );
   };
 
   const providers = FAKER_PROVIDERS_BY_TYPE[draft.dataType] ?? [];
@@ -74,15 +114,14 @@ export function ColumnForm({ schema }: Props): React.ReactElement | null {
         </DialogHeader>
 
         <div className="space-y-4 py-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="col-name">Name</Label>
+          <FieldWrapper label="Name" error={nameError ?? undefined}>
             <Input
               id="col-name"
               value={draft.name}
-              onChange={(e) => setField("name", e.target.value)}
-              className="font-mono"
+              onChange={(e) => { setField("name", e.target.value); setNameError(null); }}
+              className={cn("font-mono", nameError && "border-danger/60 focus-visible:ring-danger/40")}
             />
-          </div>
+          </FieldWrapper>
 
           <div className="space-y-1.5">
             <Label>Type</Label>
@@ -92,9 +131,7 @@ export function ColumnForm({ schema }: Props): React.ReactElement | null {
               </SelectTrigger>
               <SelectContent>
                 {DATA_TYPES.map((t) => (
-                  <SelectItem key={t} value={t} className="font-mono">
-                    {t}
-                  </SelectItem>
+                  <SelectItem key={t} value={t} className="font-mono">{t}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
@@ -106,16 +143,15 @@ export function ColumnForm({ schema }: Props): React.ReactElement | null {
             <Toggle label="Nullable" value={draft.isNullable} onChange={(v) => setField("isNullable", v)} />
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="col-default">Default Value</Label>
+          <FieldWrapper label="Default Value" error={defaultError ?? undefined}>
             <Input
               id="col-default"
               value={draft.defaultValue ?? ""}
               placeholder="e.g. now() · 'pending' · 0"
-              onChange={(e) => setField("defaultValue", e.target.value || undefined)}
-              className="font-mono"
+              onChange={(e) => { setField("defaultValue", e.target.value || undefined); setDefaultError(null); }}
+              className={cn("font-mono", defaultError && "border-danger/60 focus-visible:ring-danger/40")}
             />
-          </div>
+          </FieldWrapper>
 
           {providers.length > 0 && (
             <div className="space-y-1.5">
@@ -130,9 +166,7 @@ export function ColumnForm({ schema }: Props): React.ReactElement | null {
                 <SelectContent>
                   <SelectItem value="auto">Auto (by type)</SelectItem>
                   {providers.map((p) => (
-                    <SelectItem key={p} value={p} className="font-mono">
-                      {p}
-                    </SelectItem>
+                    <SelectItem key={p} value={p} className="font-mono">{p}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -141,37 +175,42 @@ export function ColumnForm({ schema }: Props): React.ReactElement | null {
         </div>
 
         <DialogFooter>
-          <Button variant="ghost" onClick={() => selectColumn(table.id, null)}>
-            Cancel
+          <Button variant="ghost" onClick={() => selectColumn(table.id, null)}>Cancel</Button>
+          <Button onClick={save} disabled={update.isPending}>
+            {update.isPending ? "Saving…" : "Save"}
           </Button>
-          <Button onClick={save}>Save</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
 }
 
-function Toggle({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: boolean;
-  onChange: (v: boolean) => void;
-}): React.ReactElement {
+function Toggle({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }): React.ReactElement {
   return (
     <button
       type="button"
       onClick={() => onChange(!value)}
       className={cn(
         "rounded-md border px-2 py-1.5 text-[11px] transition",
-        value
-          ? "border-primary bg-primary/15 text-foreground"
-          : "border-border bg-panel-2 text-muted-foreground hover:text-foreground",
+        value ? "border-primary bg-primary/15 text-foreground" : "border-border bg-panel-2 text-muted-foreground hover:text-foreground",
       )}
     >
       {label}
     </button>
+  );
+}
+
+function FieldWrapper({ label, error, children }: { label: string; error?: string; children: React.ReactNode }): React.ReactElement {
+  return (
+    <div className="space-y-1.5">
+      <Label className={cn("text-sm", error && "text-danger")}>{label}</Label>
+      {children}
+      {error && (
+        <p className="flex items-center gap-1 text-[11px] text-danger">
+          <XCircle className="h-3 w-3 shrink-0" />
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
