@@ -57,3 +57,10 @@ export async function changePassword(
   const res = await apiClient.post("/auth/change-password", body);
   return res.data;
 }
+
+export async function refreshTokens(body: {
+  refreshToken: string;
+}): Promise<ApiResponse<AuthSession>> {
+  const res = await apiClient.post("/auth/refresh", body);
+  return res.data;
+}

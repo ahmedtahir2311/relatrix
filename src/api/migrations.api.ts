@@ -5,20 +5,20 @@ import type { MigrationConfig, MigrationJob, MigrationPreview } from "@/types/mi
 export async function previewMigration(
   config: MigrationConfig,
 ): Promise<ApiResponse<MigrationPreview>> {
-  const res = await apiClient.post("/migrations/preview", config);
+  const res = await apiClient.post("/migration/preview", config);
   return res.data;
 }
 
 export async function startMigration(
   config: MigrationConfig,
 ): Promise<ApiResponse<MigrationJob>> {
-  const res = await apiClient.post("/migrations", config);
+  const res = await apiClient.post("/migration/jobs", config);
   return res.data;
 }
 
 export async function listMigrations(params?: {
   schemaId?: string;
 }): Promise<PaginatedResponse<MigrationJob>> {
-  const res = await apiClient.get("/migrations", { params });
+  const res = await apiClient.get("/migration/jobs", { params });
   return res.data;
 }

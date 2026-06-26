@@ -1,7 +1,9 @@
-import axios, { AxiosError } from "axios";
+import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
 import { QueryClient } from "@tanstack/react-query";
-import type { ApiError } from "@/types/api.types";
+import type { ApiError, ApiResponse } from "@/types/api.types";
+import type { AuthSession } from "@/types/auth.types";
 import { useErrorStore } from "@/stores/error.store";
+import { useAuthStore } from "@/stores/auth.store";
 
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "/api";
@@ -11,6 +13,8 @@ export const apiClient = axios.create({
   headers: { "Content-Type": "application/json" },
   timeout: 30_000,
 });
+
+// ── Request: inject Bearer token ─────────────────────────────────────────────
 
 apiClient.interceptors.request.use((config) => {
   if (typeof window !== "undefined") {
@@ -29,6 +33,31 @@ apiClient.interceptors.request.use((config) => {
   return config;
 });
 
+// ── Refresh-token rotation state ─────────────────────────────────────────────
+
+let isRefreshing = false;
+type QueueItem = { resolve: (token: string) => void; reject: (err: unknown) => void };
+let refreshQueue: QueueItem[] = [];
+
+function flushQueue(token: string | null, err: unknown) {
+  refreshQueue.forEach((p) => (token ? p.resolve(token) : p.reject(err)));
+  refreshQueue = [];
+}
+
+function getRefreshToken(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem("reelatrix.auth");
+    return raw ? (JSON.parse(raw) as { refreshToken?: string }).refreshToken ?? null : null;
+  } catch {
+    return null;
+  }
+}
+
+// ── Response: unwrap envelope + 401 retry ────────────────────────────────────
+
+type RetryableConfig = InternalAxiosRequestConfig & { _retry?: boolean };
+
 apiClient.interceptors.response.use(
   (response) => {
     const body = response.data;
@@ -40,7 +69,50 @@ apiClient.interceptors.response.use(
     }
     return response;
   },
-  (error: AxiosError<{ success?: boolean; error?: ApiError }>) => {
+  async (error: AxiosError<{ success?: boolean; error?: ApiError }>) => {
+    const originalRequest = error.config as RetryableConfig | undefined;
+
+    // ── 401 → attempt silent token refresh ───────────────────────────────
+    if (error.response?.status === 401 && originalRequest && !originalRequest._retry) {
+      originalRequest._retry = true;
+      const storedRefreshToken = getRefreshToken();
+
+      if (storedRefreshToken) {
+        if (isRefreshing) {
+          // Park until the in-flight refresh resolves, then retry
+          return new Promise<string>((resolve, reject) => {
+            refreshQueue.push({ resolve, reject });
+          }).then((newToken) => {
+            originalRequest.headers.set("Authorization", `Bearer ${newToken}`);
+            return apiClient(originalRequest);
+          });
+        }
+
+        isRefreshing = true;
+        try {
+          // Use raw axios (not apiClient) to avoid re-entering this interceptor
+          const res = await axios.post<ApiResponse<AuthSession>>(
+            `${API_BASE_URL}/auth/refresh`,
+            { refreshToken: storedRefreshToken },
+            { headers: { "Content-Type": "application/json" } },
+          );
+          const newSession = res.data.data;
+          useAuthStore.getState().setSession(newSession);
+          flushQueue(newSession.token, null);
+          originalRequest.headers.set("Authorization", `Bearer ${newSession.token}`);
+          return apiClient(originalRequest);
+        } catch (refreshErr) {
+          flushQueue(null, refreshErr);
+          useAuthStore.getState().clearSession();
+          if (typeof window !== "undefined") window.location.href = "/sign-in";
+          return Promise.reject(refreshErr);
+        } finally {
+          isRefreshing = false;
+        }
+      }
+    }
+
+    // ── Default error handling ────────────────────────────────────────────
     const apiError: ApiError = error.response?.data?.error ?? {
       code: error.code ?? "NETWORK_ERROR",
       message: error.message,

@@ -6,12 +6,16 @@ import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
 import { queryClient } from "@/api/client";
-import { setGenerationTransport } from "@/api/ws";
+import { setGenerationTransport, realGenerationTransport } from "@/api/ws";
 import { mockGenerationTransport } from "@/mocks/ws-transport";
 
-setGenerationTransport(mockGenerationTransport);
+const ENABLE_MOCKS = process.env.NEXT_PUBLIC_ENABLE_MOCKS !== "false";
+
+// Set the transport before any component mounts
+setGenerationTransport(ENABLE_MOCKS ? mockGenerationTransport : realGenerationTransport);
 
 async function startMocks(): Promise<void> {
+  if (!ENABLE_MOCKS) return;
   const { worker } = await import("@/mocks/browser");
   await worker.start({
     onUnhandledRequest: "bypass",
@@ -20,9 +24,10 @@ async function startMocks(): Promise<void> {
 }
 
 export function Providers({ children }: { children: React.ReactNode }): React.ReactElement {
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState(!ENABLE_MOCKS); // skip splash when mocks are off
 
   useEffect(() => {
+    if (!ENABLE_MOCKS) return;
     let cancelled = false;
     void startMocks().finally(() => {
       if (!cancelled) setReady(true);

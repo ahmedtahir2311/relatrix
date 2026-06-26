@@ -8,6 +8,7 @@ const STORAGE_KEY = "reelatrix.auth";
 interface AuthState {
   user: User | null;
   token: string | null;
+  refreshToken: string | null;
   expiresAt: string | null;
   hydrated: boolean;
 
@@ -19,6 +20,7 @@ interface AuthState {
 interface PersistedSession {
   user: User;
   token: string;
+  refreshToken: string;
   expiresAt: string;
 }
 
@@ -44,23 +46,36 @@ function writeStorage(session: PersistedSession | null): void {
 export const useAuthStore = create<AuthState>((set) => ({
   user: null,
   token: null,
+  refreshToken: null,
   expiresAt: null,
   hydrated: false,
 
   setSession: (session) => {
     writeStorage(session);
-    set({ user: session.user, token: session.token, expiresAt: session.expiresAt, hydrated: true });
+    set({
+      user: session.user,
+      token: session.token,
+      refreshToken: session.refreshToken,
+      expiresAt: session.expiresAt,
+      hydrated: true,
+    });
   },
 
   clearSession: () => {
     writeStorage(null);
-    set({ user: null, token: null, expiresAt: null, hydrated: true });
+    set({ user: null, token: null, refreshToken: null, expiresAt: null, hydrated: true });
   },
 
   hydrate: () => {
     const stored = readStorage();
     if (stored) {
-      set({ user: stored.user, token: stored.token, expiresAt: stored.expiresAt, hydrated: true });
+      set({
+        user: stored.user,
+        token: stored.token,
+        refreshToken: stored.refreshToken,
+        expiresAt: stored.expiresAt,
+        hydrated: true,
+      });
     } else {
       set({ hydrated: true });
     }
