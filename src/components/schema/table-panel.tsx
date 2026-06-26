@@ -1,6 +1,6 @@
 "use client";
 
-import { Database, KeyRound, Link2, Plus, Trash2 } from "lucide-react";
+import { ChevronsLeft, ChevronsRight, Database, KeyRound, Link2, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -21,9 +21,11 @@ import type { Schema } from "@/types/schema.types";
 interface Props {
   schema: Schema;
   onUndo: () => void;
+  collapsed?: boolean;
+  onToggle?: () => void;
 }
 
-export function TablePanel({ schema, onUndo }: Props): React.ReactElement {
+export function TablePanel({ schema, onUndo, collapsed, onToggle }: Props): React.ReactElement {
   const selectedId = useSchemaEditorStore((s) => s.selectedTableId);
   const selectTable = useSchemaEditorStore((s) => s.selectTable);
   const selectColumn = useSchemaEditorStore((s) => s.selectColumn);
@@ -36,6 +38,33 @@ export function TablePanel({ schema, onUndo }: Props): React.ReactElement {
 
   const selected = schema.tables.find((t) => t.id === selectedId);
 
+  if (collapsed) {
+    return (
+      <aside className="flex w-9 shrink-0 flex-col items-center border-r border-border bg-panel py-3 gap-3">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              onClick={onToggle}
+              className="flex h-6 w-6 items-center justify-center rounded-md hover:bg-panel-2 text-muted-foreground hover:text-foreground transition"
+            >
+              <ChevronsRight className="h-3.5 w-3.5" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="right">Expand tables panel</TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span className="[writing-mode:vertical-rl] rotate-180 text-[9px] font-semibold uppercase tracking-widest text-muted-foreground/50 select-none">
+              Tables ({schema.tables.length})
+            </span>
+          </TooltipTrigger>
+          <TooltipContent side="right">Tables ({schema.tables.length})</TooltipContent>
+        </Tooltip>
+      </aside>
+    );
+  }
+
   return (
     <aside className="flex w-64 shrink-0 flex-col border-r border-border bg-panel">
       <div className="flex items-center justify-between border-b border-border px-4 py-3">
@@ -45,17 +74,25 @@ export function TablePanel({ schema, onUndo }: Props): React.ReactElement {
             Tables ({schema.tables.length})
           </span>
         </div>
-        <TooltipIconButton
-          icon={<Plus className="h-3.5 w-3.5" />}
-          label="Add table"
-          className="h-6 w-6"
-          onClick={() =>
-            createTable.mutate({
-              name: `new_table_${schema.tables.length + 1}`,
-              color: TABLE_COLORS[schema.tables.length % TABLE_COLORS.length],
-            })
-          }
-        />
+        <div className="flex items-center gap-1">
+          <TooltipIconButton
+            icon={<Plus className="h-3.5 w-3.5" />}
+            label="Add table"
+            className="h-6 w-6"
+            onClick={() =>
+              createTable.mutate({
+                name: `new_table_${schema.tables.length + 1}`,
+                color: TABLE_COLORS[schema.tables.length % TABLE_COLORS.length],
+              })
+            }
+          />
+          <TooltipIconButton
+            icon={<ChevronsLeft className="h-3.5 w-3.5" />}
+            label="Collapse panel"
+            className="h-6 w-6"
+            onClick={onToggle}
+          />
+        </div>
       </div>
 
       <div className="flex-1 overflow-y-auto px-2 py-2">

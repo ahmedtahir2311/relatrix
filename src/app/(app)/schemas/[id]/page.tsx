@@ -25,7 +25,6 @@ import {
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { useSchemaHistory } from "@/hooks/use-schema-history";
 import { useSchemaEditorStore } from "@/stores/schema.store";
-import { useUiStore } from "@/stores/ui.store";
 import { TooltipIconButton } from "@/components/ui/tooltip-icon-button";
 
 interface Props {
@@ -36,9 +35,10 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
   const { id } = use(params);
   const schema = useSchema(id);
   const validate = useValidateSchema(id);
-  const toggleSidebar = useUiStore((s) => s.toggleSidebar);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [migrateOpen, setMigrateOpen] = useState(false);
+  const [leftCollapsed, setLeftCollapsed] = useState(false);
+  const [rightCollapsed, setRightCollapsed] = useState(false);
 
   const selTableId = useSchemaEditorStore((s) => s.selectedTableId);
   const selColumnId = useSchemaEditorStore((s) => s.selectedColumnId);
@@ -73,7 +73,7 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
   };
 
   useKeyboardShortcuts([
-    { combo: "mod+.", handler: () => toggleSidebar() },
+    { combo: "mod+.", handler: () => setLeftCollapsed((c) => !c) },
     { combo: "mod+enter", handler: () => setDrawerOpen((o) => !o) },
     { combo: "mod+s", handler: () => toast.success("All edits saved (auto-save is on)") },
     { combo: "delete", handler: handleDelete },
@@ -172,7 +172,12 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
         </div>
 
         <div className="flex flex-1 overflow-hidden">
-          <TablePanel schema={schema.data} onUndo={history.undo} />
+          <TablePanel
+            schema={schema.data}
+            onUndo={history.undo}
+            collapsed={leftCollapsed}
+            onToggle={() => setLeftCollapsed((c) => !c)}
+          />
 
           <div className="relative flex flex-1 flex-col overflow-hidden">
             <ReactFlowProvider>
@@ -191,7 +196,11 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
             <ValidationBar schema={schema.data} />
           </div>
 
-          <PropertyPanel schema={schema.data} />
+          <PropertyPanel
+            schema={schema.data}
+            collapsed={rightCollapsed}
+            onToggle={() => setRightCollapsed((c) => !c)}
+          />
         </div>
 
         <ColumnForm schema={schema.data} />

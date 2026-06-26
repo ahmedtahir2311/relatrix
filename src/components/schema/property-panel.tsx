@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Clock, Download, Edit3 } from "lucide-react";
+import { ChevronsLeft, ChevronsRight, Clock, Download, Edit3 } from "lucide-react";
 import { ExportHistory } from "@/components/export/export-history";
 import { formatDistanceToNow } from "date-fns";
 import { Input } from "@/components/ui/input";
@@ -20,9 +20,11 @@ const EMPTY_SNAPSHOTS: Schema[] = [];
 
 interface Props {
   schema: Schema;
+  collapsed?: boolean;
+  onToggle?: () => void;
 }
 
-export function PropertyPanel({ schema }: Props): React.ReactElement {
+export function PropertyPanel({ schema, collapsed, onToggle }: Props): React.ReactElement {
   const [view, setView] = useState<"properties" | "history" | "exports">("properties");
 
   const tableId = useSchemaEditorStore((s) => s.selectedTableId);
@@ -36,6 +38,33 @@ export function PropertyPanel({ schema }: Props): React.ReactElement {
 
   const table = schema.tables.find((t) => t.id === tableId);
   const rel = schema.relationships.find((r) => r.id === relId);
+
+  if (collapsed) {
+    return (
+      <aside className="flex w-9 shrink-0 flex-col items-center border-l border-border bg-panel py-3 gap-3">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              onClick={onToggle}
+              className="flex h-6 w-6 items-center justify-center rounded-md hover:bg-panel-2 text-muted-foreground hover:text-foreground transition"
+            >
+              <ChevronsLeft className="h-3.5 w-3.5" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="left">Expand properties panel</TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span className="[writing-mode:vertical-rl] text-[9px] font-semibold uppercase tracking-widest text-muted-foreground/50 select-none">
+              Properties
+            </span>
+          </TooltipTrigger>
+          <TooltipContent side="left">Properties</TooltipContent>
+        </Tooltip>
+      </aside>
+    );
+  }
 
   return (
     <aside className="flex w-80 shrink-0 flex-col border-l border-border bg-panel">
@@ -84,6 +113,14 @@ export function PropertyPanel({ schema }: Props): React.ReactElement {
         >
           <Download className="h-3 w-3" />
           Exports
+        </button>
+        <button
+          type="button"
+          onClick={onToggle}
+          className="flex w-8 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground transition border-l border-border"
+          aria-label="Collapse panel"
+        >
+          <ChevronsRight className="h-3.5 w-3.5" />
         </button>
       </div>
 
