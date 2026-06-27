@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -15,6 +15,7 @@ import {
   Lock,
   Pencil,
   Plug,
+  Search,
   Server,
   ShieldOff,
   Trash2,
@@ -26,6 +27,7 @@ import { formatDistanceToNow } from "date-fns";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -52,6 +54,7 @@ export function ConnectionList(): React.ReactElement {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [viewingId, setViewingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
 
   if (list.isLoading) {
@@ -66,6 +69,19 @@ export function ConnectionList(): React.ReactElement {
 
   const rows = list.data ?? [];
 
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter(
+      (c) =>
+        c.name.toLowerCase().includes(q) ||
+        c.host.toLowerCase().includes(q) ||
+        c.database.toLowerCase().includes(q) ||
+        c.username.toLowerCase().includes(q) ||
+        c.dialect.toLowerCase().includes(q),
+    );
+  }, [rows, search]);
+
   if (!rows.length) {
     return (
       <div className="flex h-64 flex-col items-center justify-center gap-2 rounded-md border border-border text-center text-muted-foreground">
@@ -76,14 +92,25 @@ export function ConnectionList(): React.ReactElement {
     );
   }
 
-  const totalPages = Math.ceil(rows.length / PAGE_SIZE);
-  const slice = rows.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
+  const slice = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
 
   const editingConn = rows.find((c) => c.id === editingId) ?? null;
   const viewingConn = rows.find((c) => c.id === viewingId) ?? null;
 
   return (
     <div className="flex flex-col gap-3">
+      {/* Search */}
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          value={search}
+          onChange={(e) => { setSearch(e.target.value); setPage(0); }}
+          placeholder="Search by name, host, database, or dialect…"
+          className="pl-9"
+        />
+      </div>
+
       <div className="overflow-hidden rounded-md border border-border">
         <table className="w-full text-sm">
           <thead>
@@ -103,6 +130,13 @@ export function ConnectionList(): React.ReactElement {
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
+            {slice.length === 0 && (
+              <tr>
+                <td colSpan={4} className="px-4 py-10 text-center text-xs text-muted-foreground">
+                  No connections match <span className="font-mono">&ldquo;{search}&rdquo;</span>
+                </td>
+              </tr>
+            )}
             {slice.map((c) => (
               <tr key={c.id} className="bg-panel transition-colors hover:bg-panel-2">
                 <td className="px-4 py-3">
@@ -158,7 +192,7 @@ export function ConnectionList(): React.ReactElement {
 
       {totalPages > 1 && (
         <div className="flex items-center justify-between text-xs text-muted-foreground">
-          <span>{page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, rows.length)} of {rows.length}</span>
+          <span>{page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, filtered.length)} of {filtered.length}</span>
           <div className="flex items-center gap-1">
             <Button size="sm" variant="ghost" className="h-7 w-7 p-0" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
               <ChevronLeft className="h-4 w-4" />
