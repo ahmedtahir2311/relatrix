@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronsLeft, ChevronsRight, Clock, Download, Edit3, XCircle } from "lucide-react";
-import { ExportHistory } from "@/components/export/export-history";
+import { ChevronsLeft, ChevronsRight, Clock, Edit3, XCircle } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -25,7 +24,7 @@ interface Props {
 }
 
 export function PropertyPanel({ schema, collapsed, onToggle }: Props): React.ReactElement {
-  const [view, setView] = useState<"properties" | "history" | "exports">("properties");
+  const [view, setView] = useState<"properties" | "history">("properties");
 
   const tableId = useSchemaEditorStore((s) => s.selectedTableId);
   const relId = useSchemaEditorStore((s) => s.selectedRelationshipId);
@@ -110,19 +109,6 @@ export function PropertyPanel({ schema, collapsed, onToggle }: Props): React.Rea
               {snapshots.length}
             </span>
           )}
-        </button>
-        <button
-          type="button"
-          onClick={() => setView("exports")}
-          className={cn(
-            "flex flex-1 items-center justify-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider transition",
-            view === "exports"
-              ? "border-b-2 border-primary text-foreground"
-              : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          <Download className="h-3 w-3" />
-          Exports
         </button>
         <button
           type="button"
@@ -316,13 +302,6 @@ export function PropertyPanel({ schema, collapsed, onToggle }: Props): React.Rea
               </div>
             </div>
           )}
-        </div>
-      )}
-
-      {/* Exports view */}
-      {view === "exports" && (
-        <div className="flex-1 overflow-y-auto">
-          <ExportHistory schemaId={schema.id} />
         </div>
       )}
 

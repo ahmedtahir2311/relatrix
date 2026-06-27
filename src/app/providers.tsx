@@ -12,7 +12,9 @@ import { mockGenerationTransport } from "@/mocks/ws-transport";
 const ENABLE_MOCKS = process.env.NEXT_PUBLIC_ENABLE_MOCKS !== "false";
 
 // Set the transport before any component mounts
-setGenerationTransport(ENABLE_MOCKS ? mockGenerationTransport : realGenerationTransport);
+setGenerationTransport(
+  ENABLE_MOCKS ? mockGenerationTransport : realGenerationTransport,
+);
 
 async function startMocks(): Promise<void> {
   if (!ENABLE_MOCKS) return;
@@ -23,7 +25,11 @@ async function startMocks(): Promise<void> {
   });
 }
 
-export function Providers({ children }: { children: React.ReactNode }): React.ReactElement {
+export function Providers({
+  children,
+}: {
+  children: React.ReactNode;
+}): React.ReactElement {
   const [ready, setReady] = useState(!ENABLE_MOCKS); // skip splash when mocks are off
 
   useEffect(() => {
@@ -41,9 +47,12 @@ export function Providers({ children }: { children: React.ReactNode }): React.Re
     <QueryClientProvider client={queryClient}>
       <TooltipProvider delayDuration={150}>
         {ready ? children : <BootSplash />}
-        <Toaster theme="dark" position="bottom-right" />
+        <Toaster theme='dark' position='bottom-right' />
         {process.env.NODE_ENV === "development" && (
-          <ReactQueryDevtools initialIsOpen={false} buttonPosition="bottom-left" />
+          <ReactQueryDevtools
+            initialIsOpen={false}
+            buttonPosition='bottom-right'
+          />
         )}
       </TooltipProvider>
     </QueryClientProvider>
@@ -52,10 +61,12 @@ export function Providers({ children }: { children: React.ReactNode }): React.Re
 
 function BootSplash(): React.ReactElement {
   return (
-    <div className="flex h-screen w-screen items-center justify-center bg-background">
-      <div className="flex flex-col items-center gap-3 text-muted-foreground">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-border border-t-primary" />
-        <span className="text-xs uppercase tracking-wider">Initializing Relatrix…</span>
+    <div className='flex h-screen w-screen items-center justify-center bg-background'>
+      <div className='flex flex-col items-center gap-3 text-muted-foreground'>
+        <div className='h-8 w-8 animate-spin rounded-full border-2 border-border border-t-primary' />
+        <span className='text-xs uppercase tracking-wider'>
+          Initializing Relatrix…
+        </span>
       </div>
     </div>
   );
