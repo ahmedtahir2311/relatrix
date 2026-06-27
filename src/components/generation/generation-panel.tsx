@@ -29,6 +29,7 @@ import { EstimateDialog } from "./estimate-dialog";
 
 interface Props {
   schema: Schema;
+  onJobStarted?: () => void;
 }
 
 const FORMATS: Array<{ id: ExportFormat; label: string; desc: string; icon: React.ReactNode }> = [
@@ -38,7 +39,7 @@ const FORMATS: Array<{ id: ExportFormat; label: string; desc: string; icon: Reac
   { id: "DIRECT_SEED", label: "Direct Seed", desc: "Stream into PostgreSQL", icon: <Database className="h-4 w-4" /> },
 ];
 
-export function GenerationPanel({ schema }: Props): React.ReactElement {
+export function GenerationPanel({ schema, onJobStarted }: Props): React.ReactElement {
   const router = useRouter();
 
   const rowCounts = useGenerationStore((s) => s.tableRowCounts);
@@ -101,6 +102,7 @@ export function GenerationPanel({ schema }: Props): React.ReactElement {
       const job = await startMut.mutateAsync(config);
       toast.success("Generation queued", { description: `Job ${job.id}` });
       setConfirmOpen(false);
+      onJobStarted?.();
       router.push(`/generations/progress?schemaId=${schema.id}&jobId=${job.id}`);
     } catch (err) {
       toast.error("Could not start generation", { description: String((err as Error).message ?? err) });

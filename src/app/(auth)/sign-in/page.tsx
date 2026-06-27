@@ -21,8 +21,8 @@ type FieldErrors = Partial<Record<"email" | "password", string>>;
 
 export default function SignInPage(): React.ReactElement {
   const router = useRouter();
-  const [email, setEmail] = useState("demo@reelatrix.dev");
-  const [password, setPassword] = useState("demo1234");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
   const signIn = useSignIn();
 
@@ -104,12 +104,6 @@ export default function SignInPage(): React.ReactElement {
           {signIn.isPending ? "Signing in…" : "Sign in"}
         </Button>
       </form>
-
-      <div className="rounded-md border border-border bg-panel-2 p-3 text-[11px] text-muted-foreground">
-        <span className="font-semibold text-foreground">Demo account:</span>{" "}
-        <code className="font-mono">demo@reelatrix.dev</code> ·{" "}
-        <code className="font-mono">demo1234</code>
-      </div>
 
       <p className="text-center text-xs text-muted-foreground">
         New here?{" "}
