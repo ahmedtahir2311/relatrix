@@ -101,7 +101,7 @@ export function GenerationPanel({ schema }: Props): React.ReactElement {
       const job = await startMut.mutateAsync(config);
       toast.success("Generation queued", { description: `Job ${job.id}` });
       setConfirmOpen(false);
-      router.push(`/schemas/${schema.id}/generate?jobId=${job.id}`);
+      router.push(`/generations/progress?schemaId=${schema.id}&jobId=${job.id}`);
     } catch (err) {
       toast.error("Could not start generation", { description: String((err as Error).message ?? err) });
     }

@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Boxes, Database, LayoutDashboard, Layers, PlugZap } from "lucide-react";
+import { Boxes, Database, LayoutDashboard, Layers, PlugZap, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSchemasList } from "@/hooks/queries/use-schemas";
 
 const NAV = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/schemas", label: "Schemas", icon: Layers },
+  { href: "/generations", label: "Generations", icon: Sparkles },
   { href: "/connections", label: "Connections", icon: PlugZap },
 ];
 
