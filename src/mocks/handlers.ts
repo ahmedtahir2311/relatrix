@@ -453,13 +453,16 @@ export const handlers = [
         ],
       };
       schema.tables.push(joinTable);
+      // source = the FK-holding (child) side, so both synthesized edges
+      // point FROM the join table's FK columns TO each original table's PK
+      // — matching the create handler above and the real backend's DDL.
       schema.relationships.push({
         id: uid("r"),
         schemaId: schema.id,
-        sourceTableId: sourceTable.id,
-        sourceColumnId: sourcePk?.id ?? body.sourceColumnId,
-        targetTableId: joinTableId,
-        targetColumnId: sourceFkId,
+        sourceTableId: joinTableId,
+        sourceColumnId: sourceFkId,
+        targetTableId: sourceTable.id,
+        targetColumnId: sourcePk?.id ?? body.sourceColumnId,
         relationshipType: "ONE_TO_MANY",
         minCardinality: body.minCardinality,
         maxCardinality: body.maxCardinality,
@@ -468,10 +471,10 @@ export const handlers = [
       schema.relationships.push({
         id: uid("r"),
         schemaId: schema.id,
-        sourceTableId: targetTable.id,
-        sourceColumnId: targetPk?.id ?? body.targetColumnId,
-        targetTableId: joinTableId,
-        targetColumnId: targetFkId,
+        sourceTableId: joinTableId,
+        sourceColumnId: targetFkId,
+        targetTableId: targetTable.id,
+        targetColumnId: targetPk?.id ?? body.targetColumnId,
         relationshipType: "ONE_TO_MANY",
         minCardinality: body.minCardinality,
         maxCardinality: body.maxCardinality,
@@ -487,9 +490,12 @@ export const handlers = [
       ...body,
       onDelete: body.onDelete ?? "CASCADE",
     });
-    const targetTable = schema.tables.find((t) => t.id === body.targetTableId);
-    targetTable?.columns.forEach((c) => {
-      if (c.id === body.targetColumnId) c.isForeignKey = true;
+    // source = the FK-holding (child) side — matches the real backend's DDL
+    // (ALTER TABLE <source> ADD FOREIGN KEY REFERENCES <target>) and this
+    // mock's own migration-preview generator below.
+    const sourceTable = schema.tables.find((t) => t.id === body.sourceTableId);
+    sourceTable?.columns.forEach((c) => {
+      if (c.id === body.sourceColumnId) c.isForeignKey = true;
     });
     schema.updatedAt = new Date().toISOString();
     return ok(schema);
@@ -512,13 +518,14 @@ export const handlers = [
     const removed = schema.relationships.find((r) => r.id === params.rid);
     schema.relationships = schema.relationships.filter((r) => r.id !== params.rid);
     if (removed) {
+      // source holds the FK column (see the create handler above).
       const stillUsed = schema.relationships.some(
-        (r) => r.targetColumnId === removed.targetColumnId,
+        (r) => r.sourceColumnId === removed.sourceColumnId,
       );
       if (!stillUsed) {
         schema.tables.forEach((t) =>
           t.columns.forEach((c) => {
-            if (c.id === removed.targetColumnId) c.isForeignKey = false;
+            if (c.id === removed.sourceColumnId) c.isForeignKey = false;
           }),
         );
       }

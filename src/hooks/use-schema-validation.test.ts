@@ -106,6 +106,51 @@ describe("useSchemaValidation", () => {
     expect(result.current.issues.some((i) => i.code === "FK_TYPE_MISMATCH")).toBe(true);
   });
 
+  it("flags FK_NOT_PK when the referenced (target) column isn't a primary key, not the source", () => {
+    // source = orders.user_id (the FK-holding child column), target =
+    // users.id (the referenced parent column, and it IS a PK) — should be
+    // clean.
+    const clean = baseSchema();
+    clean.relationships = [
+      {
+        id: "r1",
+        schemaId: "s",
+        sourceTableId: "t2",
+        sourceColumnId: "c3",
+        targetTableId: "t1",
+        targetColumnId: "c1",
+        relationshipType: "ONE_TO_MANY",
+        minCardinality: 1,
+        maxCardinality: 5,
+        onDelete: "CASCADE",
+      },
+    ];
+    const cleanResult = renderHook(() => useSchemaValidation(clean)).result;
+    expect(cleanResult.current.issues.some((i) => i.code === "FK_NOT_PK")).toBe(false);
+
+    // Now point the same relationship at a target column that is NOT a
+    // primary key — should flag FK_NOT_PK against the target, not the
+    // source (which is a perfectly valid FK column).
+    const dirty = baseSchema();
+    dirty.relationships = [
+      {
+        id: "r1",
+        schemaId: "s",
+        sourceTableId: "t2",
+        sourceColumnId: "c3",
+        targetTableId: "t2",
+        targetColumnId: "c2",
+        relationshipType: "ONE_TO_MANY",
+        minCardinality: 1,
+        maxCardinality: 5,
+        onDelete: "CASCADE",
+      },
+    ];
+    dirty.tables[1].columns[0].isPrimaryKey = false; // c2 is no longer a PK
+    const { result } = renderHook(() => useSchemaValidation(dirty));
+    expect(result.current.issues.some((i) => i.code === "FK_NOT_PK")).toBe(true);
+  });
+
   it("detects circular dependency", () => {
     const schema = baseSchema();
     schema.relationships = [

@@ -44,12 +44,14 @@ function computeLayout(
   const COL_H = 28;
   const nodeH = (t: Table) => HEADER_H + t.columns.length * COL_H;
 
-  // Build directed adjacency (FK source → target)
+  // Build directed adjacency (FK parent → child). source holds the FK
+  // (child, "many" side), target is referenced (parent, "one" side) — see
+  // lib/schema-validation.ts for the full convention writeup.
   const children = new Map<string, Set<string>>();
   tables.forEach((t) => children.set(t.id, new Set()));
   relationships.forEach((r) => {
     if (tables.some((t) => t.id === r.sourceTableId) && tables.some((t) => t.id === r.targetTableId)) {
-      children.get(r.sourceTableId)?.add(r.targetTableId);
+      children.get(r.targetTableId)?.add(r.sourceTableId);
     }
   });
 
@@ -64,7 +66,7 @@ function computeLayout(
     visiting.delete(id);
   };
 
-  const hasParent = new Set(relationships.map((r) => r.targetTableId));
+  const hasParent = new Set(relationships.map((r) => r.sourceTableId));
   const roots = tables.filter((t) => !hasParent.has(t.id));
   (roots.length > 0 ? roots : [tables[0]]).forEach((t) => dfs(t.id, 0));
   tables.forEach((t) => { if (!rank.has(t.id)) rank.set(t.id, 0); });

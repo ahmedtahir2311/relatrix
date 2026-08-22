@@ -5,7 +5,10 @@ function detectCycles(schema: Schema): string[][] {
   schema.tables.forEach((t) => adj.set(t.id, []));
   schema.relationships.forEach((r) => {
     if (r.relationshipType === "MANY_TO_MANY") return;
-    adj.get(r.sourceTableId)?.push(r.targetTableId);
+    // target = parent (referenced side), source = child (FK-holding side) —
+    // edges point parent → child, the same direction generation/migration
+    // ordering depends on, so a cycle here means those can't be sorted.
+    adj.get(r.targetTableId)?.push(r.sourceTableId);
   });
 
   const cycles: string[][] = [];
@@ -130,11 +133,11 @@ export function validateSchema(schema: Schema): ValidationResult {
         relationshipId: r.id,
       });
     }
-    if (!srcCol.isPrimaryKey) {
+    if (!tgtCol.isPrimaryKey) {
       issues.push({
         level: "warning",
         code: "FK_NOT_PK",
-        message: `${src.name}.${srcCol.name} is referenced as a parent but is not a primary key`,
+        message: `${tgt.name}.${tgtCol.name} is referenced as a parent but is not a primary key`,
         relationshipId: r.id,
       });
     }
