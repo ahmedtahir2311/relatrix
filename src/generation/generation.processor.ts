@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Job } from 'bullmq';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { DrizzleService } from '../database/drizzle.service';
 import { generationJobs, dbConnections } from '../database/schema';
 import type { GenerationJobConfig, ExportInfo } from '../database/schema/generation-jobs';
@@ -37,7 +37,7 @@ export class GenerationProcessor extends WorkerHost {
   }
 
   async process(job: Job<GenerationJobData>): Promise<void> {
-    const { jobId, config, schemaName } = job.data;
+    const { jobId, userId, config, schemaName } = job.data;
 
     await this.patchJob(jobId, { status: 'running', startedAt: new Date() });
 
@@ -123,6 +123,7 @@ export class GenerationProcessor extends WorkerHost {
         generatedData,
         schemaName,
         jobId,
+        userId,
       );
 
       await this.patchJob(jobId, {
@@ -153,6 +154,7 @@ export class GenerationProcessor extends WorkerHost {
     data: GeneratedData,
     schemaName: string,
     jobId: string,
+    userId: string,
   ): Promise<ExportInfo> {
     const ts = new Date().toISOString().replace(/[:.]/g, '-');
     const baseName = `${schemaName.replace(/\s+/g, '_')}_${ts}`;
@@ -205,7 +207,7 @@ export class GenerationProcessor extends WorkerHost {
       const [conn] = await this.db.db
         .select()
         .from(dbConnections)
-        .where(eq(dbConnections.id, config.connectionId))
+        .where(and(eq(dbConnections.id, config.connectionId), eq(dbConnections.userId, userId)))
         .limit(1);
 
       if (!conn) throw new Error('Connection not found');

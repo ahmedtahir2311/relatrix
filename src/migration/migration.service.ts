@@ -86,7 +86,7 @@ export class MigrationService {
 
     try {
       if (dto.format === 'DIRECT_APPLY' && dto.connectionId) {
-        await this.applyToConnection(dto.connectionId, generatedSql);
+        await this.applyToConnection(dto.connectionId, userId, generatedSql);
       }
 
       const ts = new Date().toISOString().replace(/[:.]/g, '-');
@@ -160,11 +160,15 @@ export class MigrationService {
 
   // ── Private helpers ────────────────────────────────────────────────────────
 
-  private async applyToConnection(connectionId: string, generatedSql: string): Promise<void> {
+  private async applyToConnection(
+    connectionId: string,
+    userId: string,
+    generatedSql: string,
+  ): Promise<void> {
     const [conn] = await this.db.db
       .select()
       .from(dbConnections)
-      .where(eq(dbConnections.id, connectionId))
+      .where(and(eq(dbConnections.id, connectionId), eq(dbConnections.userId, userId)))
       .limit(1);
 
     if (!conn) throw new NotFoundException('Connection not found');
