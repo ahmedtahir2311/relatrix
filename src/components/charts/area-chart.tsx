@@ -23,7 +23,7 @@ export function AreaChart({
   const id = useId();
   const [hover, setHover] = useState<number | null>(null);
 
-  const { paths, points, max, ticks } = useMemo(() => {
+  const { paths, points, ticks } = useMemo(() => {
     const w = 100;
     const h = 100;
     const max = Math.max(...data.map((d) => d.value), 1);
@@ -41,7 +41,7 @@ export function AreaChart({
       y: h - p * h,
       value: Math.round(max * p),
     }));
-    return { paths: { linePath, areaPath }, points, max, ticks };
+    return { paths: { linePath, areaPath }, points, ticks };
   }, [data]);
 
   return (

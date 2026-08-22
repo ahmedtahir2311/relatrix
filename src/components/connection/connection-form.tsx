@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -201,10 +201,15 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
     setActiveTab("connection");
   };
 
-  useEffect(() => {
+  // Reset all fields whenever the dialog transitions from closed to open.
+  // Adjusted directly during render (React's recommended pattern for
+  // "resetting state when a prop changes") rather than in an effect, so it
+  // happens before the reset-open paint instead of causing an extra one.
+  const [prevOpen, setPrevOpen] = useState(open);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
     if (open) resetAll();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }
 
   // ── Validation helpers ───────────────────────────────────────────────────
 

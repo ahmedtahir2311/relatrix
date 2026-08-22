@@ -191,6 +191,11 @@ export function SchemaCanvas({ schema }: CanvasProps): React.ReactElement {
           },
         };
       }),
+    // createColumn (the useMutation result) is not referentially stable
+    // across renders, but createColumn.mutate is (TanStack Query guarantees
+    // mutate/mutateAsync are stable) — depending on the whole object here
+    // would recompute every node on every render for no reason.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [schema.tables, selectedTableId, pendingPositions, rowCounts, setRowCount, createColumn.mutate],
   );
 

@@ -57,18 +57,8 @@ export function ConnectionList(): React.ReactElement {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
 
-  if (list.isLoading) {
-    return (
-      <div className="space-y-1 rounded-md border border-border">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="h-12 animate-pulse bg-muted/30" />
-        ))}
-      </div>
-    );
-  }
-
-  const rows = list.data ?? [];
-
+  // Hooks must run unconditionally, before either early return below.
+  const rows = useMemo(() => list.data ?? [], [list.data]);
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return rows;
@@ -81,6 +71,16 @@ export function ConnectionList(): React.ReactElement {
         c.dialect.toLowerCase().includes(q),
     );
   }, [rows, search]);
+
+  if (list.isLoading) {
+    return (
+      <div className="space-y-1 rounded-md border border-border">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="h-12 animate-pulse bg-muted/30" />
+        ))}
+      </div>
+    );
+  }
 
   if (!rows.length) {
     return (

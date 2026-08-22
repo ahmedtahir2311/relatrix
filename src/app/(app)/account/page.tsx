@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, KeyRound, Loader2, LogOut, Save, Trash2, User as UserIcon, XCircle } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
@@ -49,9 +49,14 @@ export default function AccountSettingsPage(): React.ReactElement {
   const changePassword = useChangePassword();
   const signOut = useSignOut();
 
-  useEffect(() => {
+  // Re-sync local fields whenever the store's user object changes (sign-in,
+  // hydrate, or a successful profile update), adjusted directly during
+  // render rather than in an effect (see connection-form.tsx for why).
+  const [prevUser, setPrevUser] = useState(user);
+  if (user !== prevUser) {
+    setPrevUser(user);
     if (user) { setName(user.name); setEmail(user.email); }
-  }, [user]);
+  }
 
   const profileDirty = user && (name !== user.name || email !== user.email);
   const initials = user?.name

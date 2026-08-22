@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -50,13 +50,19 @@ export function RelationshipDialog({ schema, draft, onClose }: Props): React.Rea
   const [onDelete, setOnDelete] = useState<OnDeleteAction>("CASCADE");
   const [cardinalityError, setCardinalityError] = useState<string | null>(null);
 
-  useEffect(() => {
+  // Reset the form whenever a new draft edge is being created, adjusted
+  // directly during render rather than in an effect (see connection-form.tsx
+  // for why).
+  const draftKey = draft ? `${draft.sourceColumnId}:${draft.targetColumnId}` : null;
+  const [prevDraftKey, setPrevDraftKey] = useState(draftKey);
+  if (draftKey !== prevDraftKey) {
+    setPrevDraftKey(draftKey);
     setType("ONE_TO_MANY");
     setMin(1);
     setMax(5);
     setOnDelete("CASCADE");
     setCardinalityError(null);
-  }, [draft?.sourceColumnId, draft?.targetColumnId]);
+  }
 
   if (!draft) return null;
 
