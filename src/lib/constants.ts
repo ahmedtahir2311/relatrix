@@ -2,6 +2,7 @@ import type { DataType } from "@/types/schema.types";
 
 export const APP_NAME = "Relatrix";
 export const APP_TAGLINE = "Cross-Referenced Database Generator";
+export const AUTH_STORAGE_KEY = "relatrix.auth";
 
 export const DEFAULT_LOCALES: string[] = [
   "en_US",

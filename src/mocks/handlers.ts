@@ -104,7 +104,7 @@ const CONNECTION_PASSWORDS = new Map<string, string>();
 const DUMMY_USERS = [
   {
     id: "user_001",
-    email: "demo@reelatrix.dev",
+    email: "demo@relatrix.dev",
     password: "demo1234",
     name: "Demo User",
     avatarUrl: undefined as string | undefined,
@@ -123,6 +123,7 @@ function makeSession(user: (typeof DUMMY_USERS)[number]): AuthSession {
       createdAt: user.createdAt,
     },
     token: `mock_${user.id}_${Date.now()}`,
+    refreshToken: `mock_refresh_${user.id}_${Date.now()}`,
     expiresAt: expires,
   };
 }
@@ -154,6 +155,18 @@ export const handlers = [
     };
     DUMMY_USERS.push(newUser);
     return ok(makeSession(newUser), "Account created");
+  }),
+
+  http.post("/api/auth/refresh", async ({ request }) => {
+    const body = (await request.json()) as { refreshToken?: string };
+    const token = body.refreshToken ?? "";
+    if (!token.startsWith("mock_refresh_")) {
+      return fail("INVALID_TOKEN", "Refresh token is invalid or expired", 401);
+    }
+    const userId = token.split("_")[2];
+    const found = DUMMY_USERS.find((u) => u.id === userId);
+    if (!found) return fail("INVALID_TOKEN", "Refresh token is invalid or expired", 401);
+    return ok(makeSession(found), "Session refreshed");
   }),
 
   http.post("/api/auth/sign-out", () => ok({ ok: true })),

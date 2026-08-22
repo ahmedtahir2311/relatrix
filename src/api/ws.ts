@@ -1,3 +1,4 @@
+import { AUTH_STORAGE_KEY } from "@/lib/constants";
 import type { GenerationEvent } from "@/types/websocket.types";
 
 /**
@@ -33,7 +34,7 @@ export const WS_URL =
 function getToken(): string | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = window.localStorage.getItem("reelatrix.auth");
+    const raw = window.localStorage.getItem(AUTH_STORAGE_KEY);
     return raw ? (JSON.parse(raw) as { token?: string }).token ?? null : null;
   } catch {
     return null;

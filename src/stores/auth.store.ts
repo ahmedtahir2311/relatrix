@@ -1,9 +1,10 @@
 "use client";
 
 import { create } from "zustand";
+import { AUTH_STORAGE_KEY } from "@/lib/constants";
 import type { AuthSession, User } from "@/types/auth.types";
 
-const STORAGE_KEY = "reelatrix.auth";
+const STORAGE_KEY = AUTH_STORAGE_KEY;
 
 interface AuthState {
   user: User | null;

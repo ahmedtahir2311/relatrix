@@ -4,6 +4,7 @@ import type { ApiError, ApiResponse } from "@/types/api.types";
 import type { AuthSession } from "@/types/auth.types";
 import { useErrorStore } from "@/stores/error.store";
 import { useAuthStore } from "@/stores/auth.store";
+import { AUTH_STORAGE_KEY } from "@/lib/constants";
 
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "/api";
@@ -19,7 +20,7 @@ export const apiClient = axios.create({
 apiClient.interceptors.request.use((config) => {
   if (typeof window !== "undefined") {
     try {
-      const raw = window.localStorage.getItem("reelatrix.auth");
+      const raw = window.localStorage.getItem(AUTH_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as { token?: string };
         if (parsed.token) {
@@ -47,7 +48,7 @@ function flushQueue(token: string | null, err: unknown) {
 function getRefreshToken(): string | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = window.localStorage.getItem("reelatrix.auth");
+    const raw = window.localStorage.getItem(AUTH_STORAGE_KEY);
     return raw ? (JSON.parse(raw) as { refreshToken?: string }).refreshToken ?? null : null;
   } catch {
     return null;
@@ -131,7 +132,9 @@ export const queryClient = new QueryClient({
       staleTime: 30_000,
       gcTime: 5 * 60_000,
       retry: (failureCount, error) => {
-        const code = (error as ApiError)?.code;
+        // The interceptor above always rejects with an ApiError, not the
+        // Error TanStack Query's default retry signature assumes.
+        const code = (error as unknown as ApiError)?.code;
         if (code === "NOT_FOUND" || code === "VALIDATION_ERROR") return false;
         return failureCount < 2;
       },
@@ -148,4 +151,5 @@ export const queryKeys = {
   generations: () => ["generations"] as const,
   generation: (id: string) => ["generations", id] as const,
   connections: () => ["connections"] as const,
+  migrations: () => ["migrations"] as const,
 };

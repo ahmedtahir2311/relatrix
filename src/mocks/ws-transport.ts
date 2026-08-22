@@ -57,19 +57,9 @@ export const mockGenerationTransport: GenerationTransport = {
       };
     }
 
-    const parentIds = new Set(schema.tables.map((t) => t.id));
-    schema.relationships.forEach((r) => parentIds.delete(r.targetTableId));
-
     const perTableTotals: Record<string, number> = {};
     schema.tables.forEach((t) => {
-      const isParent = parentIds.has(t.id);
-      const incoming = schema.relationships.find((r) => r.targetTableId === t.id);
-      const avg = incoming
-        ? (incoming.minCardinality + incoming.maxCardinality) / 2
-        : 1;
-      perTableTotals[t.id] = isParent
-        ? job.config.primaryRowCount
-        : Math.round(avg * job.config.primaryRowCount);
+      perTableTotals[t.id] = job.config.tableRowCounts[t.id] ?? job.config.batchSize ?? 100;
     });
 
     const totalRows = Object.values(perTableTotals).reduce((s, v) => s + v, 0);
@@ -80,24 +70,7 @@ export const mockGenerationTransport: GenerationTransport = {
       if (!cancelled) onEvent(e);
     };
 
-    schedule(() => {
-      send({
-        type: "job.started",
-        jobId,
-        totalRows,
-        insertOrder,
-        perTable: Object.fromEntries(
-          schema.tables.map((t) => [
-            t.id,
-            { tableName: t.name, total: perTableTotals[t.id] },
-          ]),
-        ),
-        startedAt,
-      });
-      runTable(0, 0);
-    }, 250);
-
-    function runTable(idx: number, rowsOverall: number): void {
+    const runTable = (idx: number, rowsOverall: number): void => {
       if (cancelled) return;
       if (checkCancelled()) {
         send({ type: "job.cancelled", jobId, at: Date.now() });
@@ -183,7 +156,24 @@ export const mockGenerationTransport: GenerationTransport = {
       };
 
       schedule(tick, 220);
-    }
+    };
+
+    schedule(() => {
+      send({
+        type: "job.started",
+        jobId,
+        totalRows,
+        insertOrder,
+        perTable: Object.fromEntries(
+          schema.tables.map((t) => [
+            t.id,
+            { tableName: t.name, total: perTableTotals[t.id] },
+          ]),
+        ),
+        startedAt,
+      });
+      runTable(0, 0);
+    }, 250);
 
     return () => {
       cancelled = true;

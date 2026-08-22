@@ -67,8 +67,13 @@ export function useUpdateProfile() {
     onSuccess: (user: User) => {
       // Merge updated user into the session so the header etc. update live.
       const state = useAuthStore.getState();
-      if (state.token && state.expiresAt) {
-        state.setSession({ user, token: state.token, expiresAt: state.expiresAt });
+      if (state.token && state.refreshToken && state.expiresAt) {
+        state.setSession({
+          user,
+          token: state.token,
+          refreshToken: state.refreshToken,
+          expiresAt: state.expiresAt,
+        });
       }
     },
   });
