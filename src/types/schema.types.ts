@@ -122,6 +122,7 @@ export interface CreateColumnRequest {
   isPrimaryKey?: boolean;
   isNullable?: boolean;
   isUnique?: boolean;
+  isForeignKey?: boolean;
   defaultValue?: string;
   fakerProvider?: string;
 }

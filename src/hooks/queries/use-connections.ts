@@ -5,6 +5,7 @@ import { queryKeys } from "@/api/client";
 import {
   createConnection,
   deleteConnection,
+  executeQuery,
   listConnections,
   probeConnection,
   revealCredentials,
@@ -66,5 +67,12 @@ export function useProbeConnection() {
 export function useRevealCredentials() {
   return useMutation({
     mutationFn: (id: string) => revealCredentials(id).then((r) => r.data),
+  });
+}
+
+export function useExecuteQuery() {
+  return useMutation({
+    mutationFn: ({ id, sql }: { id: string; sql: string }) =>
+      executeQuery(id, sql).then((r) => r.data),
   });
 }

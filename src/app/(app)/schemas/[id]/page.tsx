@@ -1,7 +1,7 @@
 "use client";
 
 import { use, useState } from "react";
-import { GitBranch, Play, Redo2, ShieldCheck, Undo2 } from "lucide-react";
+import { GitBranch, Play, Redo2, ShieldCheck, Terminal, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
@@ -9,6 +9,7 @@ import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { ColumnForm } from "@/components/schema/column-form";
 import { GenerationDrawer } from "@/components/generation/generation-drawer";
 import { MigrationDrawer } from "@/components/migration/migration-drawer";
+import { SqlDrawer } from "@/components/schema/sql-drawer";
 import { PropertyPanel } from "@/components/schema/property-panel";
 import { SchemaCanvas } from "@/components/schema/schema-canvas";
 import { ReactFlowProvider } from "reactflow";
@@ -37,6 +38,7 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
   const validate = useValidateSchema(id);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [migrateOpen, setMigrateOpen] = useState(false);
+  const [sqlOpen, setSqlOpen] = useState(false);
   const [leftCollapsed, setLeftCollapsed] = useState(false);
   const [rightCollapsed, setRightCollapsed] = useState(false);
 
@@ -74,7 +76,7 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
 
   useKeyboardShortcuts([
     { combo: "mod+.", handler: () => setLeftCollapsed((c) => !c) },
-    { combo: "mod+enter", handler: () => setDrawerOpen((o) => !o) },
+    { combo: "mod+enter", handler: () => { setDrawerOpen((o) => !o); setMigrateOpen(false); setSqlOpen(false); } },
     { combo: "mod+s", handler: () => toast.success("All edits saved (auto-save is on)") },
     { combo: "delete", handler: handleDelete },
     { combo: "backspace", handler: handleDelete },
@@ -162,7 +164,15 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
             </Button>
             <Button
               size="sm"
-              onClick={() => { setDrawerOpen((o) => !o); setMigrateOpen(false); }}
+              variant={sqlOpen ? "secondary" : "ghost"}
+              onClick={() => { setSqlOpen((o) => !o); setDrawerOpen(false); setMigrateOpen(false); }}
+            >
+              <Terminal className="mr-2 h-3.5 w-3.5" />
+              SQL
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => { setDrawerOpen((o) => !o); setMigrateOpen(false); setSqlOpen(false); }}
               variant={drawerOpen ? "secondary" : "default"}
             >
               <Play className="mr-2 h-3.5 w-3.5" />
@@ -183,6 +193,11 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
             <ReactFlowProvider>
               <SchemaCanvas schema={schema.data} />
             </ReactFlowProvider>
+            <SqlDrawer
+              open={sqlOpen}
+              onClose={() => setSqlOpen(false)}
+              schema={schema.data}
+            />
             <GenerationDrawer
               schema={schema.data}
               open={drawerOpen}
