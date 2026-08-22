@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -241,6 +241,19 @@ function ConnectionDetailModal({ connection: c, open, onOpenChange, onEdit }: De
   const [showPassword, setShowPassword] = useState(false);
   const [revealedPassword, setRevealedPassword] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+
+  // Auto-hide a revealed password after 20s so it doesn't stay on screen
+  // indefinitely while the modal is open (a stale screen-share, a step away
+  // from the desk). Re-revealing after this still requires a fresh backend
+  // call, not just cached state, so it's re-throttled and re-audited too.
+  useEffect(() => {
+    if (!showPassword) return;
+    const timer = setTimeout(() => {
+      setShowPassword(false);
+      setRevealedPassword(null);
+    }, 20_000);
+    return () => clearTimeout(timer);
+  }, [showPassword]);
 
   const maskedDsn = `${c.dialect}://${c.username}:••••••@${c.host}:${c.port}/${c.database}${c.ssl ? "?sslmode=require" : ""}`;
   const revealedDsn = revealedPassword

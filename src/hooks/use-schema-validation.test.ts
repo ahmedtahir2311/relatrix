@@ -42,10 +42,47 @@ const baseSchema = (): Schema => ({
 describe("useSchemaValidation", () => {
   it("flags missing PK", () => {
     const schema = baseSchema();
-    schema.tables[0].columns = [];
+    schema.tables[0].columns[0].isPrimaryKey = false;
     const { result } = renderHook(() => useSchemaValidation(schema));
     expect(result.current.valid).toBe(false);
     expect(result.current.issues.some((i) => i.code === "MISSING_PK")).toBe(true);
+  });
+
+  it("flags an empty table without also flagging missing PK", () => {
+    const schema = baseSchema();
+    schema.tables[0].columns = [];
+    const { result } = renderHook(() => useSchemaValidation(schema));
+    expect(result.current.issues.some((i) => i.code === "EMPTY_TABLE")).toBe(true);
+    expect(result.current.issues.some((i) => i.code === "MISSING_PK")).toBe(false);
+  });
+
+  it("flags a duplicate table name", () => {
+    const schema = baseSchema();
+    schema.tables[1].name = schema.tables[0].name;
+    const { result } = renderHook(() => useSchemaValidation(schema));
+    expect(result.current.valid).toBe(false);
+    expect(result.current.issues.some((i) => i.code === "DUPLICATE_TABLE_NAME")).toBe(true);
+  });
+
+  it("flags a relationship that references a missing column", () => {
+    const schema = baseSchema();
+    schema.relationships = [
+      {
+        id: "r1",
+        schemaId: "s",
+        sourceTableId: "t1",
+        sourceColumnId: "c1",
+        targetTableId: "t2",
+        targetColumnId: "does-not-exist",
+        relationshipType: "ONE_TO_MANY",
+        minCardinality: 1,
+        maxCardinality: 5,
+        onDelete: "CASCADE",
+      },
+    ];
+    const { result } = renderHook(() => useSchemaValidation(schema));
+    expect(result.current.valid).toBe(false);
+    expect(result.current.issues.some((i) => i.code === "INVALID_RELATIONSHIP_COLUMN")).toBe(true);
   });
 
   it("flags FK type mismatch", () => {

@@ -2,6 +2,7 @@
 
 import { http, HttpResponse } from "msw";
 import { uid } from "@/lib/utils";
+import { validateSchema } from "@/lib/schema-validation";
 import { getMockDb } from "./db";
 import type {
   CreateColumnRequest,
@@ -9,7 +10,6 @@ import type {
   CreateSchemaRequest,
   CreateTableRequest,
   Schema,
-  ValidationResult,
 } from "@/types/schema.types";
 import type {
   CreateConnectionRequest,
@@ -58,42 +58,6 @@ function persistSchemaPatch(schemaId: string, patch: Partial<Schema>): Schema {
   if (idx === -1) throw new Error("not found");
   db.schemas[idx] = { ...db.schemas[idx], ...patch, updatedAt: new Date().toISOString() };
   return db.schemas[idx];
-}
-
-function validateSchemaInternal(schema: Schema): ValidationResult {
-  const issues: ValidationResult["issues"] = [];
-  schema.tables.forEach((t) => {
-    if (!t.columns.some((c) => c.isPrimaryKey)) {
-      issues.push({
-        level: "error",
-        code: "MISSING_PK",
-        message: `Table "${t.name}" has no primary key`,
-        tableId: t.id,
-      });
-    }
-  });
-  schema.relationships.forEach((r) => {
-    const src = schema.tables.find((t) => t.id === r.sourceTableId);
-    const tgt = schema.tables.find((t) => t.id === r.targetTableId);
-    if (!src || !tgt) {
-      issues.push({
-        level: "error",
-        code: "ORPHAN_RELATIONSHIP",
-        message: "Relationship references a missing table",
-        relationshipId: r.id,
-      });
-      return;
-    }
-    if (r.minCardinality > r.maxCardinality) {
-      issues.push({
-        level: "error",
-        code: "INVALID_CARDINALITY",
-        message: `min (${r.minCardinality}) > max (${r.maxCardinality})`,
-        relationshipId: r.id,
-      });
-    }
-  });
-  return { valid: issues.filter((i) => i.level === "error").length === 0, issues };
 }
 
 // Passwords aren't part of the public DbConnection shape (mirrors the real
@@ -331,7 +295,7 @@ export const handlers = [
   http.post("/api/schemas/:id/validate", ({ params }) => {
     const schema = findSchema(params.id as string);
     if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
-    return ok(validateSchemaInternal(schema));
+    return ok(validateSchema(schema));
   }),
 
   // ── Tables ─────────────────────────────────────────────────
