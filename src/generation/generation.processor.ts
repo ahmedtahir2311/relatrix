@@ -219,7 +219,7 @@ export class GenerationProcessor extends WorkerHost {
         percentComplete: 96,
       });
 
-      const driver = this.driverFactory.createFromConnection(conn);
+      const driver = await this.driverFactory.createFromConnection(conn);
       const sql = formatSQL(tables, data);
       try {
         await driver.executeSql(sql);

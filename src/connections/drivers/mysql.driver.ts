@@ -23,22 +23,13 @@ export class MysqlDriver implements IDbDriver {
 
   async executeSql(sql: string): Promise<void> {
     const conn = await this.getConnection();
-    // Split on statement boundaries and run each inside one transaction
-    const statements = sql
-      .split(/;\s*\n/)
-      .map((s) => s.trim())
-      .filter((s) => s.length > 0 && !s.startsWith('--') && s !== 'BEGIN' && s !== 'COMMIT');
-
-    await conn.beginTransaction();
-    try {
-      for (const stmt of statements) {
-        await conn.query(stmt);
-      }
-      await conn.commit();
-    } catch (err) {
-      await conn.rollback();
-      throw err;
-    }
+    // multipleStatements (set on the connection below) lets the MySQL server
+    // parse the whole script itself, so semicolons inside string/JSON
+    // literals are handled correctly — a naive JS-side split on ";" cannot
+    // do this safely. Generated INSERT scripts already wrap themselves in
+    // BEGIN/COMMIT; DDL statements auto-commit individually in MySQL
+    // regardless of transaction state, so no extra wrapper is added here.
+    await conn.query(sql);
   }
 
   async disconnect(): Promise<void> {
@@ -56,6 +47,7 @@ export class MysqlDriver implements IDbDriver {
         password: this.config.password,
         ssl: this.config.ssl ? {} : undefined,
         connectTimeout: 5_000,
+        multipleStatements: true,
       });
     }
     return this.connection;

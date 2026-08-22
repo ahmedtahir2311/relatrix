@@ -111,7 +111,7 @@ export class ConnectionsService {
   }
 
   async probe(dto: ProbeConnectionDto) {
-    const driver = this.factory.createFromConfig(dto.dialect, {
+    const driver = await this.factory.createFromConfig(dto.dialect, {
       host: dto.host,
       port: dto.port,
       database: dto.database,
@@ -129,7 +129,7 @@ export class ConnectionsService {
 
   async test(id: string, userId: string) {
     const full = await this.assertOwnership(id, userId);
-    const driver = this.factory.createFromConnection(full);
+    const driver = await this.factory.createFromConnection(full);
 
     let result: Awaited<ReturnType<typeof driver.testConnection>>;
     try {

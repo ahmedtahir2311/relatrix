@@ -1,7 +1,22 @@
-import type { TableDef, RelationshipDef } from './types';
+export interface TopoSortTable {
+  id: string;
+}
 
-// Kahn's algorithm — parent tables (referenced by FK) come first
-export function topologicalSort(tables: TableDef[], relationships: RelationshipDef[]): TableDef[] {
+export interface TopoSortRelationship {
+  sourceTableId: string;
+  targetTableId: string;
+}
+
+/**
+ * Kahn's algorithm — parent tables (referenced by FK) come first. Shared by
+ * the generation engine (row insert order) and the migration SQL builders
+ * (CREATE TABLE order), since both need the same "referenced before
+ * referencing" ordering.
+ */
+export function topologicalSortTables<T extends TopoSortTable>(
+  tables: T[],
+  relationships: TopoSortRelationship[],
+): T[] {
   const inDegree = new Map<string, number>();
   const adj = new Map<string, string[]>();
 
@@ -11,7 +26,7 @@ export function topologicalSort(tables: TableDef[], relationships: RelationshipD
   }
 
   for (const rel of relationships) {
-    if (rel.sourceTableId === rel.targetTableId) continue;
+    if (rel.sourceTableId === rel.targetTableId) continue; // skip self-refs
     // targetTable provides a value that sourceTable references → target must come first
     adj.get(rel.targetTableId)?.push(rel.sourceTableId);
     inDegree.set(rel.sourceTableId, (inDegree.get(rel.sourceTableId) ?? 0) + 1);
@@ -23,7 +38,7 @@ export function topologicalSort(tables: TableDef[], relationships: RelationshipD
   while (queue.length > 0) {
     const id = queue.shift()!;
     sorted.push(id);
-    for (const dep of (adj.get(id) ?? [])) {
+    for (const dep of adj.get(id) ?? []) {
       const newDeg = (inDegree.get(dep) ?? 1) - 1;
       inDegree.set(dep, newDeg);
       if (newDeg === 0) queue.push(dep);
@@ -31,7 +46,8 @@ export function topologicalSort(tables: TableDef[], relationships: RelationshipD
   }
 
   const tableMap = new Map(tables.map((t) => [t.id, t]));
-  // Tables not in sorted (cycle participants) go at the end
+  // Tables not in sorted (cycle participants) go at the end — shouldn't
+  // happen with valid FK schemas, but keeps the output total either way.
   const remaining = tables.filter((t) => !sorted.includes(t.id));
   return [...sorted.map((id) => tableMap.get(id)!), ...remaining];
 }

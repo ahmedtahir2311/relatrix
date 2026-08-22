@@ -173,7 +173,7 @@ export class MigrationService {
 
     if (!conn) throw new NotFoundException('Connection not found');
 
-    const driver = this.driverFactory.createFromConnection(conn);
+    const driver = await this.driverFactory.createFromConnection(conn);
     try {
       await driver.executeSql(generatedSql);
     } finally {

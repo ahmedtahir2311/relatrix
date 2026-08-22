@@ -10,6 +10,7 @@ import { Pool } from 'pg';
 import * as bcrypt from 'bcryptjs';
 import * as schema from './schema';
 import { env } from '../config/env';
+import { CryptoService } from '../common/crypto.service';
 
 async function seed() {
   const pool = new Pool({ connectionString: env.DATABASE_URL });
@@ -317,7 +318,9 @@ async function seed() {
   console.log(`  ✓ SaaS Billing schema → ${saasSchema.id}`);
 
   // ── Demo DB connections ────────────────────────────────────────────────────
-  const dummyEncrypted = Buffer.from('placeholder').toString('base64');
+  // Encrypted with the real CryptoService (not a bare base64 placeholder) so
+  // revealCredentials/test/DIRECT_SEED work against these seeded rows too.
+  const dummyEncrypted = new CryptoService().encrypt('demo-password-not-real');
 
   await db.insert(schema.dbConnections).values([
     {
