@@ -214,9 +214,22 @@ export const useGenerationStore = create<GenerationState>((set, get) => ({
       }
       case "job.completed": {
         const ev = event as CompletedEvent;
+        // Force every table (and the overall counter) to its fully-generated
+        // state on completion, rather than trusting that progress/
+        // table.completed events already got it there — a job that finishes
+        // faster than the client can subscribe skips straight from
+        // job.started to job.completed with no progress events in between.
+        const tableStats = Object.fromEntries(
+          Object.entries(s.tableStats).map(([tid, ts]) => [
+            tid,
+            { ...ts, status: "completed" as const, rowsGenerated: ts.rowsEstimated },
+          ]),
+        );
         set({
           status: "completed",
           currentTable: null,
+          tableStats,
+          overall: { ...s.overall, rowsGenerated: ev.totalRows, percent: 100 },
           exportInfo: ev.exportInfo
             ? {
                 format: ev.exportInfo.format as ExportInfo["format"],
