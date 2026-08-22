@@ -1,5 +1,5 @@
-import { createConnection, type Connection, type RowDataPacket } from 'mysql2/promise';
-import type { IDbDriver, DriverConfig, TestConnectionResult } from './db-driver.interface';
+import { createConnection, type Connection, type RowDataPacket, type FieldPacket } from 'mysql2/promise';
+import type { IDbDriver, DriverConfig, TestConnectionResult, QueryResult } from './db-driver.interface';
 
 export class MysqlDriver implements IDbDriver {
   private connection: Connection | null = null;
@@ -19,6 +19,24 @@ export class MysqlDriver implements IDbDriver {
     } catch (err) {
       return { ok: false, latencyMs: Date.now() - start, error: (err as Error).message };
     }
+  }
+
+  async executeQuery(sql: string): Promise<QueryResult> {
+    const conn = await this.getConnection();
+    const start = Date.now();
+    const [rows, fieldPackets] = await conn.query<RowDataPacket[]>(sql);
+    const fields = (fieldPackets as FieldPacket[]).map((f) => ({ name: f.name }));
+    const resultRows = Array.isArray(rows)
+      ? (rows as RowDataPacket[]).map((r) => r as Record<string, unknown>)
+      : [];
+    const affectedRows = !Array.isArray(rows) ? ((rows as { affectedRows?: number }).affectedRows ?? 0) : resultRows.length;
+    return {
+      rows: resultRows,
+      fields,
+      rowCount: affectedRows,
+      command: 'OK',
+      executionTimeMs: Date.now() - start,
+    };
   }
 
   async executeSql(sql: string): Promise<void> {

@@ -152,6 +152,16 @@ export class ConnectionsService {
     return result;
   }
 
+  async executeQuery(id: string, userId: string, sql: string) {
+    const full = await this.assertOwnership(id, userId);
+    const driver = this.factory.createFromConnection(full);
+    try {
+      return await driver.executeQuery(sql);
+    } finally {
+      await driver.disconnect().catch(() => undefined);
+    }
+  }
+
   async revealCredentials(id: string, userId: string) {
     const full = await this.assertOwnership(id, userId);
     return { password: this.crypto.decrypt(full.passwordEncrypted) };

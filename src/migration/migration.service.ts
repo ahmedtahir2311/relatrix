@@ -9,7 +9,7 @@ import { migrationJobs, dbConnections, schemas } from '../database/schema';
 import type { MigrationExportInfo } from '../database/schema/migration-jobs';
 import { DbDriverFactory } from '../connections/drivers/db-driver.factory';
 import { Paginated } from '../common/paginated';
-import { buildSQL } from './sql-builder';
+import { buildSQL, buildTableSql } from './sql-builder';
 import type { TableDef, RelationshipDef } from './sql-builder';
 import type { PreviewMigrationDto, CreateMigrationJobDto } from './dto/migration.dto';
 
@@ -32,11 +32,22 @@ export class MigrationService {
       dialect: dto.dialect,
     });
 
+    const tableMap = new Map(tables.map((t) => [t.id, t]));
+    const totalStatements = sql.split(';').filter((s) => s.trim().length > 0).length;
+
     return {
-      dialect: dto.dialect,
-      mode: dto.mode,
-      sql,
-      tables: schema.tables.map((t) => ({ id: t.id, name: t.name, displayName: t.displayName })),
+      fullSql: sql,
+      totalStatements,
+      tables: schema.tables.map((t) => {
+        const def = tableMap.get(t.id);
+        return {
+          tableId: t.id,
+          tableName: t.name,
+          sql: def
+            ? buildTableSql(def, { dialect: dto.dialect, mode: dto.mode })
+            : '',
+        };
+      }),
     };
   }
 

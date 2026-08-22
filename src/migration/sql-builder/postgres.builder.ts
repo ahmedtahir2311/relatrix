@@ -66,7 +66,7 @@ function buildTableConstraints(table: TableDef): string[] {
   return constraints;
 }
 
-function buildTable(table: TableDef, ifNotExists: boolean): string {
+export function buildTableStatement(table: TableDef, ifNotExists: boolean): string {
   const defs = [...table.columns.map(buildColumn), ...buildTableConstraints(table)];
   const keyword = ifNotExists ? 'IF NOT EXISTS ' : '';
   return `CREATE TABLE ${keyword}${q(table.name)} (\n${defs.join(',\n')}\n);`;
@@ -136,7 +136,7 @@ export function buildPostgresSQL(
   for (const table of sorted) {
     parts.push('');
     parts.push(`-- ${table.displayName}`);
-    parts.push(buildTable(table, ifNotExists));
+    parts.push(buildTableStatement(table, ifNotExists));
   }
 
   // FK constraints (always via ALTER TABLE to handle any dependency order)

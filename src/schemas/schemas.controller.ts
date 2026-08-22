@@ -2,6 +2,7 @@ import {
   Body, Controller, Delete, Get, HttpCode, HttpStatus,
   Param, Patch, Post, Put, Query,
 } from '@nestjs/common';
+import { SkipThrottle } from '@nestjs/throttler';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { SchemasService } from './schemas.service';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -12,6 +13,7 @@ import { createTableSchema, updateTableSchema } from './dto/table.dto';
 import { createColumnSchema, updateColumnSchema } from './dto/column.dto';
 import { createRelationshipSchema, updateRelationshipSchema, replaceSchemaBodySchema } from './dto/relationship.dto';
 
+@SkipThrottle()
 @ApiTags('schemas')
 @ApiBearerAuth('access-token')
 @Controller('schemas')

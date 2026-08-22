@@ -10,6 +10,7 @@ import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { createConnectionSchema, CreateConnectionDto } from './dto/create-connection.dto';
 import { updateConnectionSchema, UpdateConnectionDto } from './dto/update-connection.dto';
 import { probeConnectionSchema, ProbeConnectionDto } from './dto/probe-connection.dto';
+import { executeQuerySchema, ExecuteQueryDto } from './dto/execute-query.dto';
 
 @ApiTags('connections')
 @ApiBearerAuth('access-token')
@@ -57,6 +58,17 @@ export class ConnectionsController {
   @ApiOperation({ summary: 'Delete a DB connection' })
   remove(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
     return this.connections.delete(id, user.id);
+  }
+
+  @Post(':id/execute')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Execute a SQL query against a saved connection' })
+  executeQuery(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(executeQuerySchema)) dto: ExecuteQueryDto,
+  ) {
+    return this.connections.executeQuery(id, user.id, dto.sql);
   }
 
   @Get(':id/credentials')
