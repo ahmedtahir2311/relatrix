@@ -96,7 +96,7 @@ export class FakerEngine {
         }
       }
       // Self-reference or parent not generated yet
-      return col.isNullable ? null : this.fallbackByType(col, rowIndex);
+      return col.isNullable ? null : this.fallbackByType(col);
     }
 
     // 3. Explicit faker provider
@@ -123,10 +123,10 @@ export class FakerEngine {
     }
 
     // 7. Data-type fallback
-    return this.ensureUnique(col, () => this.fallbackByType(col, rowIndex), usedValues);
+    return this.ensureUnique(col, () => this.fallbackByType(col), usedValues);
   }
 
-  private fallbackByType(col: ColumnDef, rowIndex: number): unknown {
+  private fallbackByType(col: ColumnDef): unknown {
     switch (col.dataType) {
       case 'INTEGER':
       case 'BIGINT': return this.faker.number.int({ min: 1, max: 100_000 });

@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { DrizzleService } from '../database/drizzle.service';
-import { migrationJobs, dbConnections, schemas } from '../database/schema';
+import { migrationJobs, dbConnections } from '../database/schema';
 import type { MigrationExportInfo } from '../database/schema/migration-jobs';
 import { DbDriverFactory } from '../connections/drivers/db-driver.factory';
 import { Paginated } from '../common/paginated';

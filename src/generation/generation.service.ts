@@ -5,9 +5,9 @@ import {
 } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { DrizzleService } from '../database/drizzle.service';
-import { generationJobs, schemas } from '../database/schema';
+import { generationJobs } from '../database/schema';
 import type { GenerationEstimate } from '../database/schema/generation-jobs';
 import { Paginated } from '../common/paginated';
 import { topologicalSort } from './faker/faker.engine';

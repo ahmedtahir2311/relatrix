@@ -166,18 +166,15 @@ async function seed() {
   ]);
 
   // Columns — Order Items
-  const [oiIdCol] = await db
-    .insert(schema.columns)
-    .values({
-      tableId: orderItemsTable.id,
-      name: 'id',
-      dataType: 'UUID',
-      isPrimaryKey: true,
-      isNullable: false,
-      isUnique: true,
-      position: 0,
-    })
-    .returning();
+  await db.insert(schema.columns).values({
+    tableId: orderItemsTable.id,
+    name: 'id',
+    dataType: 'UUID',
+    isPrimaryKey: true,
+    isNullable: false,
+    isUnique: true,
+    position: 0,
+  });
 
   const [oiOrderIdCol] = await db
     .insert(schema.columns)
@@ -288,10 +285,9 @@ async function seed() {
     { tableId: workspacesTable.id, name: 'created_at', dataType: 'TIMESTAMP', isNullable: false, defaultValue: 'now()', position: 3 },
   ]);
 
-  const [memberIdCol] = await db
+  await db
     .insert(schema.columns)
-    .values({ tableId: membersTable.id, name: 'id', dataType: 'UUID', isPrimaryKey: true, isNullable: false, isUnique: true, position: 0 })
-    .returning();
+    .values({ tableId: membersTable.id, name: 'id', dataType: 'UUID', isPrimaryKey: true, isNullable: false, isUnique: true, position: 0 });
 
   const [memberWsIdCol] = await db
     .insert(schema.columns)
