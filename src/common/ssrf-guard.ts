@@ -1,5 +1,6 @@
 import { isIP } from 'net';
 import { promises as dns } from 'dns';
+import { BadRequestException } from '@nestjs/common';
 
 // Hostnames that never resolve through DNS but still point at sensitive
 // infrastructure (cloud metadata endpoints reachable by name on some hosts).
@@ -51,24 +52,24 @@ export async function assertPublicHost(host: string): Promise<void> {
   const trimmed = host.trim().toLowerCase();
 
   if (BLOCKED_HOSTNAMES.has(trimmed)) {
-    throw new Error(`Refusing to connect to "${host}": not an allowed host`);
+    throw new BadRequestException(`Refusing to connect to "${host}": not an allowed host`);
   }
 
   const literalVersion = isIP(trimmed);
   const addresses = literalVersion
     ? [{ address: trimmed, family: literalVersion }]
     : await dns.lookup(trimmed, { all: true }).catch(() => {
-        throw new Error(`Could not resolve host "${host}"`);
+        throw new BadRequestException(`Could not resolve host "${host}"`);
       });
 
   if (addresses.length === 0) {
-    throw new Error(`Could not resolve host "${host}"`);
+    throw new BadRequestException(`Could not resolve host "${host}"`);
   }
 
   for (const { address, family } of addresses) {
     const blocked = family === 4 ? isPrivateIPv4(address) : isPrivateIPv6(address);
     if (blocked) {
-      throw new Error(
+      throw new BadRequestException(
         `Refusing to connect to "${host}": resolves to a private or internal address`,
       );
     }
