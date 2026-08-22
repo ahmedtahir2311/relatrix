@@ -18,20 +18,6 @@ import { useConnectionsList } from "@/hooks/queries/use-connections";
 import { useAuthStore } from "@/stores/auth.store";
 import { formatBytes, formatNumber } from "@/lib/utils";
 
-// ---------------------------------------------------------------------------
-// Seeded RNG so synthesized analytics stay stable across re-renders
-// ---------------------------------------------------------------------------
-function mulberry32(seed: number): () => number {
-  let a = seed;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 export default function DashboardPage(): React.ReactElement {
   const user = useAuthStore((s) => s.user);
   const schemas = useSchemasList();
@@ -39,7 +25,6 @@ export default function DashboardPage(): React.ReactElement {
   const connections = useConnectionsList();
 
   const stats = useMemo(() => {
-    const rng = mulberry32(42);
     const schemaList = schemas.data ?? [];
     const jobList = generations.data ?? [];
     const connList = connections.data ?? [];
@@ -50,38 +35,30 @@ export default function DashboardPage(): React.ReactElement {
     const healthyConnections = connList.filter((c) => c.status === "ok").length;
     const failedJobs = jobList.filter((j) => j.status === "failed").length;
     const completedJobs = jobList.filter((j) => j.status === "completed").length;
-    const successRate = jobList.length > 0 ? (completedJobs / jobList.length) * 100 : 100;
+    const successRate = jobList.length > 0 ? (completedJobs / jobList.length) * 100 : null;
 
-    // ── 30-day generations time series (synthesized) ───────────────────────
+    // ── 30-day generations time series, bucketed from real job.createdAt ───
     const today = new Date();
-    const timeSeries = Array.from({ length: 30 }, (_, i) => {
+    const dayBuckets = new Map<string, number>();
+    for (let i = 0; i < 30; i++) {
       const d = new Date(today);
       d.setDate(d.getDate() - (29 - i));
-      const day = d.getDay();
-      // Less activity on weekends, with peak mid-week
-      const base = day === 0 || day === 6 ? 2 : 6 + Math.abs(3 - day);
-      const noise = Math.floor(rng() * 6);
-      const trend = i / 5;
-      const value = Math.max(0, Math.round(base + noise + trend));
-      return {
-        label: `${d.getMonth() + 1}/${d.getDate()}`,
-        value,
-      };
+      dayBuckets.set(d.toISOString().slice(0, 10), 0);
+    }
+    jobList.forEach((j) => {
+      const key = j.createdAt.slice(0, 10);
+      if (dayBuckets.has(key)) dayBuckets.set(key, (dayBuckets.get(key) ?? 0) + 1);
+    });
+    const timeSeries = Array.from(dayBuckets.entries()).map(([key, value]) => {
+      const d = new Date(key);
+      return { label: `${d.getMonth() + 1}/${d.getDate()}`, value };
     });
 
-    // ── Export format breakdown ────────────────────────────────────────────
+    // ── Export format breakdown — real counts, no padding ──────────────────
     const formatCounts: Record<string, number> = { SQL: 0, CSV: 0, JSON: 0, DIRECT_SEED: 0 };
     jobList.forEach((j) => {
       formatCounts[j.config.exportFormat] = (formatCounts[j.config.exportFormat] ?? 0) + 1;
     });
-    // Pad with synthesized to look populated
-    if (jobList.length < 8) {
-      formatCounts.SQL += 12;
-      formatCounts.CSV += 5;
-      formatCounts.JSON += 3;
-      formatCounts.DIRECT_SEED += 7;
-    }
-
     const formatSlices = [
       { label: "SQL Dump", value: formatCounts.SQL, color: "#6366f1" },
       { label: "CSV", value: formatCounts.CSV, color: "#10b981" },
@@ -89,33 +66,29 @@ export default function DashboardPage(): React.ReactElement {
       { label: "Direct Seed", value: formatCounts.DIRECT_SEED, color: "#ec4899" },
     ];
 
-    // ── Top schemas by tables ──────────────────────────────────────────────
+    // ── Top schemas by actual rows generated ────────────────────────────────
     const topSchemas = [...schemaList]
-      .map((s) => {
-        const baseRows = jobList
+      .map((s, i) => {
+        const rows = jobList
           .filter((j) => j.schemaId === s.id)
           .reduce((acc, j) => acc + (j.rowsGenerated ?? 0), 0);
-        const synth = baseRows === 0 ? Math.round((10_000 + rng() * 90_000)) : baseRows;
-        return { label: s.name, value: synth, color: s.id === schemaList[0]?.id ? "#6366f1" : "#a78bfa" };
+        return { label: s.name, value: rows, color: i === 0 ? "#6366f1" : "#a78bfa" };
       })
       .sort((a, b) => b.value - a.value)
       .slice(0, 5);
 
-    // ── Heatmap: 7 days × 24 hours ─────────────────────────────────────────
-    const heatmap: number[][] = Array.from({ length: 7 }, (_, day) =>
-      Array.from({ length: 24 }, (_, hour) => {
-        const businessHours = hour >= 9 && hour <= 17;
-        const weekday = day < 5;
-        const base = weekday && businessHours ? 8 : weekday ? 2 : 1;
-        return Math.max(0, Math.floor(base + rng() * 6 - 2));
-      }),
-    );
+    // ── Heatmap: 7 days × 24 hours, from real job.createdAt timestamps ─────
+    const heatmap: number[][] = Array.from({ length: 7 }, () => Array.from({ length: 24 }, () => 0));
+    jobList.forEach((j) => {
+      const d = new Date(j.createdAt);
+      heatmap[d.getDay()][d.getHours()] += 1;
+    });
 
     return {
       totalSchemas: schemaList.length,
       totalTables,
       totalRels,
-      totalRowsGenerated: totalRowsGenerated || 624_000,
+      totalRowsGenerated,
       healthyConnections,
       totalConnections: connList.length,
       successRate,
@@ -127,10 +100,6 @@ export default function DashboardPage(): React.ReactElement {
       topSchemas,
       heatmap,
       recentJobs: jobList.slice(0, 6),
-      sparkSchemas: Array.from({ length: 12 }, (_, i) => Math.round(2 + rng() * 6 + i / 4)),
-      sparkRows: Array.from({ length: 12 }, () => Math.round(40 + rng() * 60)),
-      sparkConnections: Array.from({ length: 12 }, (_, i) => Math.round(1 + rng() * 3 + i / 8)),
-      sparkSuccess: Array.from({ length: 12 }, (_, i) => Math.round(85 + rng() * 12 + i / 6)),
     };
   }, [schemas.data, generations.data, connections.data]);
 
@@ -171,38 +140,38 @@ export default function DashboardPage(): React.ReactElement {
           <KpiCard
             label="Schemas"
             value={formatNumber(stats.totalSchemas)}
-            delta={8.4}
             hint={`${stats.totalTables} tables · ${stats.totalRels} rels`}
             icon={<Layers className="h-4 w-4" />}
             accent="primary"
-            spark={stats.sparkSchemas}
           />
           <KpiCard
             label="Rows Generated"
             value={formatNumber(stats.totalRowsGenerated)}
-            delta={24.6}
             hint="Across all jobs"
             icon={<Sparkles className="h-4 w-4" />}
             accent="info"
-            spark={stats.sparkRows}
           />
           <KpiCard
             label="Connections"
             value={`${stats.healthyConnections}/${stats.totalConnections}`}
-            delta={stats.totalConnections > 0 && stats.healthyConnections === stats.totalConnections ? 0 : -3.2}
-            hint={`${stats.healthyConnections} healthy`}
+            hint={stats.totalConnections > 0 ? `${stats.healthyConnections} healthy` : "None saved yet"}
             icon={<PlugZap className="h-4 w-4" />}
-            accent="success"
-            spark={stats.sparkConnections}
+            accent={stats.totalConnections === 0 || stats.healthyConnections === stats.totalConnections ? "success" : "warn"}
           />
           <KpiCard
             label="Success Rate"
-            value={`${stats.successRate.toFixed(1)}%`}
-            delta={1.8}
-            hint={`${stats.completedJobs} ok · ${stats.failedJobs} failed`}
+            value={stats.successRate === null ? "—" : `${stats.successRate.toFixed(1)}%`}
+            hint={stats.totalJobs > 0 ? `${stats.completedJobs} ok · ${stats.failedJobs} failed` : "No jobs run yet"}
             icon={<CheckCircle2 className="h-4 w-4" />}
-            accent={stats.successRate >= 95 ? "success" : stats.successRate >= 80 ? "warn" : "danger"}
-            spark={stats.sparkSuccess}
+            accent={
+              stats.successRate === null
+                ? "primary"
+                : stats.successRate >= 95
+                  ? "success"
+                  : stats.successRate >= 80
+                    ? "warn"
+                    : "danger"
+            }
           />
         </div>
 
@@ -220,9 +189,15 @@ export default function DashboardPage(): React.ReactElement {
                 {stats.timeSeries.reduce((a, b) => a + b.value, 0)} total
               </Badge>
             </div>
-            <div className="pb-5">
-              <AreaChart data={stats.timeSeries} height={200} color="#6366f1" />
-            </div>
+            {stats.totalJobs > 0 ? (
+              <div className="pb-5">
+                <AreaChart data={stats.timeSeries} height={200} color="#6366f1" />
+              </div>
+            ) : (
+              <p className="py-16 text-center text-xs text-muted-foreground">
+                No generation jobs yet. Run one to see activity here.
+              </p>
+            )}
           </Card>
 
           <Card className="p-5">
@@ -232,13 +207,17 @@ export default function DashboardPage(): React.ReactElement {
                 Distribution
               </p>
             </div>
-            <DonutChart
-              slices={stats.formatSlices}
-              centerLabel="Total Jobs"
-              centerValue={formatNumber(
-                stats.formatSlices.reduce((a, b) => a + b.value, 0),
-              )}
-            />
+            {stats.totalJobs > 0 ? (
+              <DonutChart
+                slices={stats.formatSlices}
+                centerLabel="Total Jobs"
+                centerValue={formatNumber(
+                  stats.formatSlices.reduce((a, b) => a + b.value, 0),
+                )}
+              />
+            ) : (
+              <p className="py-16 text-center text-xs text-muted-foreground">No jobs yet.</p>
+            )}
           </Card>
         </div>
 
@@ -257,7 +236,13 @@ export default function DashboardPage(): React.ReactElement {
                 Live
               </Badge>
             </div>
-            <ActivityHeatmap matrix={stats.heatmap} />
+            {stats.totalJobs > 0 ? (
+              <ActivityHeatmap matrix={stats.heatmap} />
+            ) : (
+              <p className="py-16 text-center text-xs text-muted-foreground">
+                No generation activity yet.
+              </p>
+            )}
           </Card>
 
           <Card className="p-5">
