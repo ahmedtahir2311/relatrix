@@ -1,6 +1,7 @@
 import {
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { and, asc, eq, sql } from 'drizzle-orm';
@@ -33,6 +34,8 @@ const SAFE_COLUMNS = {
 
 @Injectable()
 export class ConnectionsService {
+  private readonly logger = new Logger(ConnectionsService.name);
+
   constructor(
     private readonly db: DrizzleService,
     private readonly crypto: CryptoService,
@@ -154,6 +157,10 @@ export class ConnectionsService {
 
   async revealCredentials(id: string, userId: string) {
     const full = await this.assertOwnership(id, userId);
+    // Audit trail for a sensitive action: returning a decrypted plaintext
+    // password to the client. Kept even at default log levels so credential
+    // access is visible without needing to reproduce or debug anything.
+    this.logger.warn(`Credentials revealed for connection ${id} by user ${userId}`);
     return { password: this.crypto.decrypt(full.passwordEncrypted) };
   }
 

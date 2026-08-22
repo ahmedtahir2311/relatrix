@@ -5,6 +5,7 @@ export interface TopoSortTable {
 export interface TopoSortRelationship {
   sourceTableId: string;
   targetTableId: string;
+  relationshipType?: string;
 }
 
 /**
@@ -50,4 +51,52 @@ export function topologicalSortTables<T extends TopoSortTable>(
   // happen with valid FK schemas, but keeps the output total either way.
   const remaining = tables.filter((t) => !sorted.includes(t.id));
   return [...sorted.map((id) => tableMap.get(id)!), ...remaining];
+}
+
+/**
+ * Finds FK dependency cycles (parent → child edges, same direction as
+ * topologicalSortTables) — a schema with one of these can't be fully
+ * topologically sorted, so generation/migration will fall back to deferred
+ * FK assignment for the tables involved. Used by SchemasService.validate()
+ * to surface a CIRCULAR_DEPENDENCY warning up front instead of only finding
+ * out during generation.
+ */
+export function findCircularDependencies<T extends TopoSortTable>(
+  tables: T[],
+  relationships: TopoSortRelationship[],
+): string[][] {
+  const adj = new Map<string, string[]>();
+  tables.forEach((t) => adj.set(t.id, []));
+
+  relationships.forEach((rel) => {
+    if (rel.relationshipType === 'MANY_TO_MANY') return;
+    if (rel.sourceTableId === rel.targetTableId) return;
+    adj.get(rel.targetTableId)?.push(rel.sourceTableId);
+  });
+
+  const cycles: string[][] = [];
+  const stack: string[] = [];
+  const onStack = new Set<string>();
+  const visited = new Set<string>();
+
+  const dfs = (node: string): void => {
+    visited.add(node);
+    stack.push(node);
+    onStack.add(node);
+    for (const next of adj.get(node) ?? []) {
+      if (!visited.has(next)) dfs(next);
+      else if (onStack.has(next)) {
+        const idx = stack.indexOf(next);
+        if (idx >= 0) cycles.push(stack.slice(idx).concat(next));
+      }
+    }
+    stack.pop();
+    onStack.delete(node);
+  };
+
+  tables.forEach((t) => {
+    if (!visited.has(t.id)) dfs(t.id);
+  });
+
+  return cycles;
 }
