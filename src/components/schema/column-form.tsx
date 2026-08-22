@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { XCircle } from "lucide-react";
 import { z } from "zod";
 import { toast } from "sonner";
@@ -48,11 +48,15 @@ export function ColumnForm({ schema }: Props): React.ReactElement | null {
   const [nameError, setNameError] = useState<string | null>(null);
   const [defaultError, setDefaultError] = useState<string | null>(null);
 
-  useEffect(() => {
+  // Reset the draft whenever the selected column changes, adjusted directly
+  // during render rather than in an effect (see connection-form.tsx for why).
+  const [prevColumnId, setPrevColumnId] = useState(column?.id);
+  if (column?.id !== prevColumnId) {
+    setPrevColumnId(column?.id);
     setDraft(column);
     setNameError(null);
     setDefaultError(null);
-  }, [column?.id]);
+  }
 
   if (!open || !draft || !table) return null;
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -57,18 +57,8 @@ export function ConnectionList(): React.ReactElement {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
 
-  if (list.isLoading) {
-    return (
-      <div className="space-y-1 rounded-md border border-border">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="h-12 animate-pulse bg-muted/30" />
-        ))}
-      </div>
-    );
-  }
-
-  const rows = list.data ?? [];
-
+  // Hooks must run unconditionally, before either early return below.
+  const rows = useMemo(() => list.data ?? [], [list.data]);
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return rows;
@@ -81,6 +71,16 @@ export function ConnectionList(): React.ReactElement {
         c.dialect.toLowerCase().includes(q),
     );
   }, [rows, search]);
+
+  if (list.isLoading) {
+    return (
+      <div className="space-y-1 rounded-md border border-border">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="h-12 animate-pulse bg-muted/30" />
+        ))}
+      </div>
+    );
+  }
 
   if (!rows.length) {
     return (
@@ -241,6 +241,19 @@ function ConnectionDetailModal({ connection: c, open, onOpenChange, onEdit }: De
   const [showPassword, setShowPassword] = useState(false);
   const [revealedPassword, setRevealedPassword] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+
+  // Auto-hide a revealed password after 20s so it doesn't stay on screen
+  // indefinitely while the modal is open (a stale screen-share, a step away
+  // from the desk). Re-revealing after this still requires a fresh backend
+  // call, not just cached state, so it's re-throttled and re-audited too.
+  useEffect(() => {
+    if (!showPassword) return;
+    const timer = setTimeout(() => {
+      setShowPassword(false);
+      setRevealedPassword(null);
+    }, 20_000);
+    return () => clearTimeout(timer);
+  }, [showPassword]);
 
   const maskedDsn = `${c.dialect}://${c.username}:••••••@${c.host}:${c.port}/${c.database}${c.ssl ? "?sslmode=require" : ""}`;
   const revealedDsn = revealedPassword

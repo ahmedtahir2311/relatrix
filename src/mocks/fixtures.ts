@@ -75,12 +75,15 @@ export const ECOMMERCE_SCHEMA: Schema = {
   ],
   relationships: [
     {
+      // source = the FK-holding (child) side, target = the referenced (parent)
+      // side — matches the real backend's DDL: ALTER TABLE <source> ADD
+      // FOREIGN KEY (...) REFERENCES <target>(...).
       id: "r_users_orders",
       schemaId: "sch_ecom",
-      sourceTableId: "t_users",
-      sourceColumnId: "c_users_id",
-      targetTableId: "t_orders",
-      targetColumnId: "c_orders_user",
+      sourceTableId: "t_orders",
+      sourceColumnId: "c_orders_user",
+      targetTableId: "t_users",
+      targetColumnId: "c_users_id",
       relationshipType: "ONE_TO_MANY",
       minCardinality: 1,
       maxCardinality: 8,
@@ -89,10 +92,10 @@ export const ECOMMERCE_SCHEMA: Schema = {
     {
       id: "r_orders_items",
       schemaId: "sch_ecom",
-      sourceTableId: "t_orders",
-      sourceColumnId: "c_orders_id",
-      targetTableId: "t_order_items",
-      targetColumnId: "c_oi_order",
+      sourceTableId: "t_order_items",
+      sourceColumnId: "c_oi_order",
+      targetTableId: "t_orders",
+      targetColumnId: "c_orders_id",
       relationshipType: "ONE_TO_MANY",
       minCardinality: 1,
       maxCardinality: 5,
@@ -101,10 +104,10 @@ export const ECOMMERCE_SCHEMA: Schema = {
     {
       id: "r_products_items",
       schemaId: "sch_ecom",
-      sourceTableId: "t_products",
-      sourceColumnId: "c_products_id",
-      targetTableId: "t_order_items",
-      targetColumnId: "c_oi_product",
+      sourceTableId: "t_order_items",
+      sourceColumnId: "c_oi_product",
+      targetTableId: "t_products",
+      targetColumnId: "c_products_id",
       relationshipType: "ONE_TO_MANY",
       minCardinality: 0,
       maxCardinality: 50,
@@ -142,8 +145,8 @@ export const SAAS_SCHEMA: Schema = {
   relationships: [
     {
       id: "r_ws_m", schemaId: "sch_saas",
-      sourceTableId: "t_ws", sourceColumnId: "c_ws_id",
-      targetTableId: "t_members", targetColumnId: "c_m_ws",
+      sourceTableId: "t_members", sourceColumnId: "c_m_ws",
+      targetTableId: "t_ws", targetColumnId: "c_ws_id",
       relationshipType: "ONE_TO_MANY", minCardinality: 1, maxCardinality: 25, onDelete: "CASCADE",
     },
   ],

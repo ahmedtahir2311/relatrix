@@ -37,8 +37,3 @@ export async function cancelGeneration(id: string): Promise<ApiResponse<{ id: st
   const res = await apiClient.delete(`/generation/jobs/${id}`);
   return res.data;
 }
-
-export async function downloadGeneration(id: string): Promise<Blob> {
-  const res = await apiClient.get(`/generation/jobs/${id}/export`, { responseType: "blob" });
-  return res.data as Blob;
-}

@@ -29,7 +29,18 @@ export function DonutChart({
   const cx = size / 2;
   const cy = size / 2;
 
-  let offset = 0;
+  // Precompute each slice's dash length and cumulative offset up front,
+  // rather than mutating a running `offset` variable while mapping to JSX.
+  const segments = slices.reduce<{ slice: Slice; dash: number; offset: number }[]>(
+    (acc, s) => {
+      const dash = (s.value / total) * circumference;
+      const prev = acc[acc.length - 1];
+      const offset = prev ? prev.offset + prev.dash : 0;
+      acc.push({ slice: s, dash, offset });
+      return acc;
+    },
+    [],
+  );
 
   return (
     <div className="flex items-center gap-6">
@@ -44,27 +55,21 @@ export function DonutChart({
             strokeWidth={thickness}
             className="stroke-border/40"
           />
-          {slices.map((s, i) => {
-            const pct = s.value / total;
-            const dash = pct * circumference;
-            const el = (
-              <circle
-                key={i}
-                cx={cx}
-                cy={cy}
-                r={radius}
-                fill="none"
-                stroke={s.color}
-                strokeWidth={thickness}
-                strokeDasharray={`${dash} ${circumference - dash}`}
-                strokeDashoffset={-offset}
-                strokeLinecap="butt"
-                className="transition-all duration-500"
-              />
-            );
-            offset += dash;
-            return el;
-          })}
+          {segments.map(({ slice: s, dash, offset }, i) => (
+            <circle
+              key={i}
+              cx={cx}
+              cy={cy}
+              r={radius}
+              fill="none"
+              stroke={s.color}
+              strokeWidth={thickness}
+              strokeDasharray={`${dash} ${circumference - dash}`}
+              strokeDashoffset={-offset}
+              strokeLinecap="butt"
+              className="transition-all duration-500"
+            />
+          ))}
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
           {centerValue && (

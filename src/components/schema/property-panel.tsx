@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ChevronsLeft, ChevronsRight, Clock, Edit3, XCircle } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { Input } from "@/components/ui/input";
@@ -42,11 +42,16 @@ export function PropertyPanel({ schema, collapsed, onToggle }: Props): React.Rea
   const [localDisplayName, setLocalDisplayName] = useState(table?.displayName ?? "");
   const [nameError, setNameError] = useState<string | null>(null);
 
-  useEffect(() => {
+  // Reset local fields whenever the selected table changes, adjusted
+  // directly during render rather than in an effect (see connection-form.tsx
+  // for why).
+  const [prevTableId, setPrevTableId] = useState(table?.id);
+  if (table?.id !== prevTableId) {
+    setPrevTableId(table?.id);
     setLocalName(table?.name ?? "");
     setLocalDisplayName(table?.displayName ?? "");
     setNameError(null);
-  }, [table?.id]);
+  }
 
   if (collapsed) {
     return (

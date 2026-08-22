@@ -25,7 +25,12 @@ function matches(event: KeyboardEvent, combo: string): boolean {
 
 export function useKeyboardShortcuts(bindings: ShortcutBinding[]): void {
   const bindingsRef = useRef(bindings);
-  bindingsRef.current = bindings;
+  // Refs can't be written during render (React rules) — keep it fresh in an
+  // effect instead. It's only read from the keydown handler below, which
+  // always fires after commit, so this can't observe a stale value.
+  useEffect(() => {
+    bindingsRef.current = bindings;
+  });
 
   useEffect(() => {
     const handler = (event: KeyboardEvent): void => {

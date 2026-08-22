@@ -2,6 +2,7 @@
 
 import { http, HttpResponse } from "msw";
 import { uid } from "@/lib/utils";
+import { validateSchema } from "@/lib/schema-validation";
 import { getMockDb } from "./db";
 import type {
   CreateColumnRequest,
@@ -9,7 +10,6 @@ import type {
   CreateSchemaRequest,
   CreateTableRequest,
   Schema,
-  ValidationResult,
 } from "@/types/schema.types";
 import type {
   CreateConnectionRequest,
@@ -60,46 +60,15 @@ function persistSchemaPatch(schemaId: string, patch: Partial<Schema>): Schema {
   return db.schemas[idx];
 }
 
-function validateSchemaInternal(schema: Schema): ValidationResult {
-  const issues: ValidationResult["issues"] = [];
-  schema.tables.forEach((t) => {
-    if (!t.columns.some((c) => c.isPrimaryKey)) {
-      issues.push({
-        level: "error",
-        code: "MISSING_PK",
-        message: `Table "${t.name}" has no primary key`,
-        tableId: t.id,
-      });
-    }
-  });
-  schema.relationships.forEach((r) => {
-    const src = schema.tables.find((t) => t.id === r.sourceTableId);
-    const tgt = schema.tables.find((t) => t.id === r.targetTableId);
-    if (!src || !tgt) {
-      issues.push({
-        level: "error",
-        code: "ORPHAN_RELATIONSHIP",
-        message: "Relationship references a missing table",
-        relationshipId: r.id,
-      });
-      return;
-    }
-    if (r.minCardinality > r.maxCardinality) {
-      issues.push({
-        level: "error",
-        code: "INVALID_CARDINALITY",
-        message: `min (${r.minCardinality}) > max (${r.maxCardinality})`,
-        relationshipId: r.id,
-      });
-    }
-  });
-  return { valid: issues.filter((i) => i.level === "error").length === 0, issues };
-}
+// Passwords aren't part of the public DbConnection shape (mirrors the real
+// backend, which never returns them on list/create), so the mock keeps them
+// in a side map keyed by connection id for the credentials-reveal endpoint.
+const CONNECTION_PASSWORDS = new Map<string, string>();
 
 const DUMMY_USERS = [
   {
     id: "user_001",
-    email: "demo@reelatrix.dev",
+    email: "demo@relatrix.dev",
     password: "demo1234",
     name: "Demo User",
     avatarUrl: undefined as string | undefined,
@@ -118,6 +87,7 @@ function makeSession(user: (typeof DUMMY_USERS)[number]): AuthSession {
       createdAt: user.createdAt,
     },
     token: `mock_${user.id}_${Date.now()}`,
+    refreshToken: `mock_refresh_${user.id}_${Date.now()}`,
     expiresAt: expires,
   };
 }
@@ -149,6 +119,18 @@ export const handlers = [
     };
     DUMMY_USERS.push(newUser);
     return ok(makeSession(newUser), "Account created");
+  }),
+
+  http.post("/api/auth/refresh", async ({ request }) => {
+    const body = (await request.json()) as { refreshToken?: string };
+    const token = body.refreshToken ?? "";
+    if (!token.startsWith("mock_refresh_")) {
+      return fail("INVALID_TOKEN", "Refresh token is invalid or expired", 401);
+    }
+    const userId = token.split("_")[2];
+    const found = DUMMY_USERS.find((u) => u.id === userId);
+    if (!found) return fail("INVALID_TOKEN", "Refresh token is invalid or expired", 401);
+    return ok(makeSession(found), "Session refreshed");
   }),
 
   http.post("/api/auth/sign-out", () => ok({ ok: true })),
@@ -313,7 +295,7 @@ export const handlers = [
   http.post("/api/schemas/:id/validate", ({ params }) => {
     const schema = findSchema(params.id as string);
     if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
-    return ok(validateSchemaInternal(schema));
+    return ok(validateSchema(schema));
   }),
 
   // ── Tables ─────────────────────────────────────────────────
@@ -471,13 +453,16 @@ export const handlers = [
         ],
       };
       schema.tables.push(joinTable);
+      // source = the FK-holding (child) side, so both synthesized edges
+      // point FROM the join table's FK columns TO each original table's PK
+      // — matching the create handler above and the real backend's DDL.
       schema.relationships.push({
         id: uid("r"),
         schemaId: schema.id,
-        sourceTableId: sourceTable.id,
-        sourceColumnId: sourcePk?.id ?? body.sourceColumnId,
-        targetTableId: joinTableId,
-        targetColumnId: sourceFkId,
+        sourceTableId: joinTableId,
+        sourceColumnId: sourceFkId,
+        targetTableId: sourceTable.id,
+        targetColumnId: sourcePk?.id ?? body.sourceColumnId,
         relationshipType: "ONE_TO_MANY",
         minCardinality: body.minCardinality,
         maxCardinality: body.maxCardinality,
@@ -486,10 +471,10 @@ export const handlers = [
       schema.relationships.push({
         id: uid("r"),
         schemaId: schema.id,
-        sourceTableId: targetTable.id,
-        sourceColumnId: targetPk?.id ?? body.targetColumnId,
-        targetTableId: joinTableId,
-        targetColumnId: targetFkId,
+        sourceTableId: joinTableId,
+        sourceColumnId: targetFkId,
+        targetTableId: targetTable.id,
+        targetColumnId: targetPk?.id ?? body.targetColumnId,
         relationshipType: "ONE_TO_MANY",
         minCardinality: body.minCardinality,
         maxCardinality: body.maxCardinality,
@@ -505,9 +490,12 @@ export const handlers = [
       ...body,
       onDelete: body.onDelete ?? "CASCADE",
     });
-    const targetTable = schema.tables.find((t) => t.id === body.targetTableId);
-    targetTable?.columns.forEach((c) => {
-      if (c.id === body.targetColumnId) c.isForeignKey = true;
+    // source = the FK-holding (child) side — matches the real backend's DDL
+    // (ALTER TABLE <source> ADD FOREIGN KEY REFERENCES <target>) and this
+    // mock's own migration-preview generator below.
+    const sourceTable = schema.tables.find((t) => t.id === body.sourceTableId);
+    sourceTable?.columns.forEach((c) => {
+      if (c.id === body.sourceColumnId) c.isForeignKey = true;
     });
     schema.updatedAt = new Date().toISOString();
     return ok(schema);
@@ -530,13 +518,14 @@ export const handlers = [
     const removed = schema.relationships.find((r) => r.id === params.rid);
     schema.relationships = schema.relationships.filter((r) => r.id !== params.rid);
     if (removed) {
+      // source holds the FK column (see the create handler above).
       const stillUsed = schema.relationships.some(
-        (r) => r.targetColumnId === removed.targetColumnId,
+        (r) => r.sourceColumnId === removed.sourceColumnId,
       );
       if (!stillUsed) {
         schema.tables.forEach((t) =>
           t.columns.forEach((c) => {
-            if (c.id === removed.targetColumnId) c.isForeignKey = false;
+            if (c.id === removed.sourceColumnId) c.isForeignKey = false;
           }),
         );
       }
@@ -546,7 +535,10 @@ export const handlers = [
   }),
 
   // ── Generations ───────────────────────────────────────────
-  http.get("/api/generations", ({ request }) => {
+  // Paths mirror the real backend's GenerationController: /api/generation/*
+  // (singular, /jobs suffix) — not /api/generations, which is what the
+  // frontend API client actually calls.
+  http.get("/api/generation/jobs", ({ request }) => {
     const url = new URL(request.url);
     const schemaId = url.searchParams.get("schemaId");
     const list = getMockDb().jobs.filter(
@@ -555,13 +547,13 @@ export const handlers = [
     return okPaginated(list);
   }),
 
-  http.get("/api/generations/:id", ({ params }) => {
+  http.get("/api/generation/jobs/:id", ({ params }) => {
     const job = getMockDb().jobs.find((j) => j.id === params.id);
     if (!job) return fail("NOT_FOUND", "Job not found", 404);
     return ok(job);
   }),
 
-  http.post("/api/generations/estimate", async ({ request }) => {
+  http.post("/api/generation/estimate", async ({ request }) => {
     const cfg = (await request.json()) as GenerationConfig;
     const schema = findSchema(cfg.schemaId);
     if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
@@ -585,7 +577,7 @@ export const handlers = [
     return ok(estimate);
   }),
 
-  http.post("/api/generations", async ({ request }) => {
+  http.post("/api/generation/start", async ({ request }) => {
     const cfg = (await request.json()) as GenerationConfig;
     const schema = findSchema(cfg.schemaId);
     if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
@@ -603,14 +595,14 @@ export const handlers = [
     return ok(job, "Job queued");
   }),
 
-  http.post("/api/generations/:id/cancel", ({ params }) => {
+  http.delete("/api/generation/jobs/:id", ({ params }) => {
     const job = getMockDb().jobs.find((j) => j.id === params.id);
     if (!job) return fail("NOT_FOUND", "Job not found", 404);
     job.status = "cancelled";
-    return ok(job);
+    return ok({ id: job.id, status: job.status });
   }),
 
-  http.get("/api/generations/:id/download", ({ params }) => {
+  http.get("/api/generation/jobs/:id/export", ({ params }) => {
     const job = getMockDb().jobs.find((j) => j.id === params.id);
     if (!job) return fail("NOT_FOUND", "Job not found", 404);
     const schema = findSchema(job.schemaId);
@@ -695,6 +687,7 @@ export const handlers = [
       createdAt: new Date().toISOString(),
     };
     getMockDb().connections.push(conn);
+    CONNECTION_PASSWORDS.set(conn.id, body.password);
     return ok(conn);
   }),
 
@@ -727,8 +720,10 @@ export const handlers = [
   }),
 
   // ── Migrations ────────────────────────────────────────────────────────────
+  // Paths mirror the real backend's MigrationController: /api/migration/*
+  // (singular, /jobs suffix) — not /api/migrations.
 
-  http.get("/api/migrations", ({ request }) => {
+  http.get("/api/migration/jobs", ({ request }) => {
     const url = new URL(request.url);
     const schemaId = url.searchParams.get("schemaId");
     const all = getMockDb().migrations;
@@ -736,7 +731,7 @@ export const handlers = [
     return okPaginated(filtered);
   }),
 
-  http.post("/api/migrations/preview", async ({ request }) => {
+  http.post("/api/migration/preview", async ({ request }) => {
     const cfg = (await request.json()) as MigrationConfig;
     const schema = findSchema(cfg.schemaId);
     if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
@@ -795,13 +790,14 @@ export const handlers = [
     return ok(preview);
   }),
 
-  http.post("/api/migrations", async ({ request }) => {
+  http.post("/api/migration/jobs", async ({ request }) => {
     const cfg = (await request.json()) as MigrationConfig;
     const schema = findSchema(cfg.schemaId);
     if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
     const now = new Date().toISOString();
+    const jobId = uid("mig");
     const job: MigrationJob = {
-      id: uid("mig"),
+      id: jobId,
       schemaId: cfg.schemaId,
       schemaName: schema.name,
       status: "completed",
@@ -812,7 +808,7 @@ export const handlers = [
       ...(cfg.format === "SQL_FILE"
         ? {
             exportInfo: {
-              downloadUrl: `/api/migrations/${uid("mig")}/download`,
+              downloadUrl: `/api/migration/jobs/${jobId}/download`,
               fileName: `${schema.name}_migration.sql`,
               fileSizeBytes: schema.tables.length * 512,
             },
@@ -821,5 +817,21 @@ export const handlers = [
     };
     getMockDb().migrations.unshift(job);
     return ok(job, "Migration completed");
+  }),
+
+  // ── Connections: probe & reveal ─────────────────────────────
+  http.post("/api/connections/probe", async ({ request }) => {
+    const body = (await request.json()) as Omit<CreateConnectionRequest, "name">;
+    const failure = body.host.includes("staging") || body.host.includes("prod");
+    const result: TestConnectionResult = failure
+      ? { ok: false, error: "connection timeout after 30s" }
+      : { ok: true, latencyMs: 12 + Math.round(Math.random() * 30), serverVersion: "PostgreSQL 16.3" };
+    return ok(result);
+  }),
+
+  http.get("/api/connections/:id/credentials", ({ params }) => {
+    const conn = getMockDb().connections.find((c) => c.id === params.id);
+    if (!conn) return fail("NOT_FOUND", "Connection not found", 404);
+    return ok({ password: CONNECTION_PASSWORDS.get(conn.id) ?? "correcthorsebatterystaple" });
   }),
 ];

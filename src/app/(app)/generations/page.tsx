@@ -2,7 +2,6 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   Activity,
   ChevronLeft,
@@ -12,15 +11,12 @@ import {
   FileCode2,
   FileJson,
   FileSpreadsheet,
-  Layers,
   Loader2,
   Play,
   Search,
   Sparkles,
-  XCircle,
 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
-import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -48,7 +44,7 @@ export default function GenerationsPage(): React.ReactElement {
   const [modalOpen, setModalOpen] = useState(false);
 
   const jobs = useGenerationsList();
-  const rows = jobs.data ?? [];
+  const rows = useMemo(() => jobs.data ?? [], [jobs.data]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();

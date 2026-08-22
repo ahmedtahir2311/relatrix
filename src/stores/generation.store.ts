@@ -8,7 +8,6 @@ import type {
   GenerationEvent,
   ProgressEvent,
   TableCompleteEvent,
-  TableStartedEvent,
 } from "@/types/websocket.types";
 
 export type GenerationStatus =
