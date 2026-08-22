@@ -7,9 +7,12 @@ import {
   WebSocketServer,
 } from '@nestjs/websockets';
 import { JwtService } from '@nestjs/jwt';
+import { and, eq } from 'drizzle-orm';
 import type { Namespace, Server, Socket } from 'socket.io';
 import { env } from '../config/env';
 import { RedisService } from '../redis/redis.service';
+import { DrizzleService } from '../database/drizzle.service';
+import { generationJobs } from '../database/schema';
 import type { JwtPayload } from '../auth/strategies/jwt.strategy';
 
 export interface ProgressPayload {
@@ -35,6 +38,7 @@ export class GenerationGateway implements OnGatewayInit {
   constructor(
     private readonly jwt: JwtService,
     private readonly redis: RedisService,
+    private readonly db: DrizzleService,
   ) {}
 
   afterInit(_server: Server) {
@@ -62,10 +66,22 @@ export class GenerationGateway implements OnGatewayInit {
   }
 
   @SubscribeMessage('subscribe')
-  handleSubscribe(
+  async handleSubscribe(
     @ConnectedSocket() socket: Socket,
     @MessageBody() jobId: string,
   ) {
+    const userId = socket.data.userId as string;
+
+    const [job] = await this.db.db
+      .select({ id: generationJobs.id })
+      .from(generationJobs)
+      .where(and(eq(generationJobs.id, jobId), eq(generationJobs.userId, userId)))
+      .limit(1);
+
+    if (!job) {
+      return { event: 'error', data: { message: 'Job not found' } };
+    }
+
     void socket.join(`job:${jobId}`);
     return { event: 'subscribed', data: { jobId } };
   }

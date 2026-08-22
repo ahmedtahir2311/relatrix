@@ -12,6 +12,7 @@ import {
   relationships,
 } from '../database/schema';
 import { Paginated } from '../common/paginated';
+import { findCircularDependencies } from '../common/topological-sort';
 import type { CreateSchemaDto, UpdateSchemaDto, QuerySchemasDto } from './dto/schema.dto';
 import type { CreateTableDto, UpdateTableDto } from './dto/table.dto';
 import type { CreateColumnDto, UpdateColumnDto } from './dto/column.dto';
@@ -213,36 +214,39 @@ export class SchemasService {
   async validate(id: string, userId: string) {
     await this.assertOwnership(id, userId);
     const schema = await this.buildFullSchema(id);
-    const issues: Array<{ type: 'error' | 'warning'; code: string; message: string; tableId?: string; columnId?: string; relationshipId?: string }> = [];
+    // level/code naming matches the frontend's ValidationIssue type and its
+    // client-side validator (src/hooks/use-schema-validation.ts) exactly, so
+    // the two can't silently disagree on what the same issue is called.
+    const issues: Array<{ level: 'error' | 'warning'; code: string; message: string; tableId?: string; columnId?: string; relationshipId?: string }> = [];
 
     const tableNames = new Set<string>();
 
     for (const table of schema.tables) {
       // Duplicate table names
       if (tableNames.has(table.name)) {
-        issues.push({ type: 'error', code: 'DUPLICATE_TABLE_NAME', message: `Duplicate table name: "${table.name}"`, tableId: table.id });
+        issues.push({ level: 'error', code: 'DUPLICATE_TABLE_NAME', message: `Duplicate table name: "${table.name}"`, tableId: table.id });
       }
       tableNames.add(table.name);
 
       // Empty table
       if (table.columns.length === 0) {
-        issues.push({ type: 'warning', code: 'EMPTY_TABLE', message: `Table "${table.displayName}" has no columns`, tableId: table.id });
+        issues.push({ level: 'warning', code: 'EMPTY_TABLE', message: `Table "${table.displayName}" has no columns`, tableId: table.id });
         continue;
       }
 
       // Primary key check
       const pkCount = table.columns.filter((c) => c.isPrimaryKey).length;
       if (pkCount === 0) {
-        issues.push({ type: 'error', code: 'NO_PRIMARY_KEY', message: `Table "${table.displayName}" has no primary key`, tableId: table.id });
+        issues.push({ level: 'error', code: 'MISSING_PK', message: `Table "${table.displayName}" has no primary key`, tableId: table.id });
       } else if (pkCount > 1) {
-        issues.push({ type: 'warning', code: 'MULTIPLE_PRIMARY_KEYS', message: `Table "${table.displayName}" has ${pkCount} primary key columns`, tableId: table.id });
+        issues.push({ level: 'warning', code: 'COMPOSITE_PK', message: `Table "${table.displayName}" has ${pkCount} primary key columns`, tableId: table.id });
       }
 
       // Duplicate column names
       const colNames = new Set<string>();
       for (const col of table.columns) {
         if (colNames.has(col.name)) {
-          issues.push({ type: 'error', code: 'DUPLICATE_COLUMN_NAME', message: `Duplicate column name "${col.name}" in table "${table.displayName}"`, tableId: table.id, columnId: col.id });
+          issues.push({ level: 'error', code: 'DUPLICATE_COLUMN', message: `Duplicate column name "${col.name}" in table "${table.displayName}"`, tableId: table.id, columnId: col.id });
         }
         colNames.add(col.name);
       }
@@ -254,17 +258,56 @@ export class SchemasService {
       const src = tableIndex.get(rel.sourceTableId);
       const tgt = tableIndex.get(rel.targetTableId);
       if (!src || !tgt) {
-        issues.push({ type: 'error', code: 'INVALID_RELATIONSHIP', message: 'Relationship references a non-existent table', relationshipId: rel.id });
+        issues.push({ level: 'error', code: 'ORPHAN_RELATIONSHIP', message: 'Relationship references a non-existent table', relationshipId: rel.id });
         continue;
       }
-      const srcColExists = src.columns.some((c) => c.id === rel.sourceColumnId);
-      const tgtColExists = tgt.columns.some((c) => c.id === rel.targetColumnId);
-      if (!srcColExists || !tgtColExists) {
-        issues.push({ type: 'error', code: 'INVALID_RELATIONSHIP_COLUMN', message: `Relationship between "${src.displayName}" → "${tgt.displayName}" references a missing column`, relationshipId: rel.id });
+      const srcCol = src.columns.find((c) => c.id === rel.sourceColumnId);
+      const tgtCol = tgt.columns.find((c) => c.id === rel.targetColumnId);
+      if (!srcCol || !tgtCol) {
+        issues.push({ level: 'error', code: 'INVALID_RELATIONSHIP_COLUMN', message: `Relationship between "${src.displayName}" → "${tgt.displayName}" references a missing column`, relationshipId: rel.id });
+        continue;
+      }
+
+      // Generated DDL always does ALTER TABLE <source> ... FOREIGN KEY (srcCol)
+      // REFERENCES <target>(tgtCol) — see sql-builder — so target is the
+      // referenced/parent side and must be the one carrying the primary key.
+      if (srcCol.dataType !== tgtCol.dataType) {
+        issues.push({
+          level: 'error',
+          code: 'FK_TYPE_MISMATCH',
+          message: `FK type mismatch: ${src.displayName}.${srcCol.name} (${srcCol.dataType}) → ${tgt.displayName}.${tgtCol.name} (${tgtCol.dataType})`,
+          relationshipId: rel.id,
+        });
+      }
+      if (!tgtCol.isPrimaryKey) {
+        issues.push({
+          level: 'warning',
+          code: 'FK_NOT_PK',
+          message: `${tgt.displayName}.${tgtCol.name} is referenced as a parent but is not a primary key`,
+          relationshipId: rel.id,
+        });
+      }
+      if (rel.minCardinality > rel.maxCardinality) {
+        issues.push({ level: 'error', code: 'INVALID_CARDINALITY', message: `min (${rel.minCardinality}) > max (${rel.maxCardinality})`, relationshipId: rel.id });
+      }
+      if (rel.minCardinality < 0 || rel.maxCardinality < 0) {
+        issues.push({ level: 'error', code: 'NEGATIVE_CARDINALITY', message: 'Cardinality cannot be negative', relationshipId: rel.id });
+      }
+      if (rel.relationshipType === 'ONE_TO_ONE' && (rel.minCardinality !== 1 || rel.maxCardinality !== 1)) {
+        issues.push({ level: 'warning', code: 'ONE_TO_ONE_CARDINALITY', message: '1:1 relationships should have min=max=1', relationshipId: rel.id });
       }
     }
 
-    return { valid: issues.filter((i) => i.type === 'error').length === 0, issues };
+    for (const cycle of findCircularDependencies(schema.tables, schema.relationships)) {
+      const names = cycle.map((tid) => tableIndex.get(tid)?.displayName ?? tid).join(' → ');
+      issues.push({
+        level: 'warning',
+        code: 'CIRCULAR_DEPENDENCY',
+        message: `Circular dependency: ${names}. Will require deferred FK assignment during generation.`,
+      });
+    }
+
+    return { valid: issues.filter((i) => i.level === 'error').length === 0, issues };
   }
 
   // ── Tables ─────────────────────────────────────────────────────────────────

@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { DrizzleService } from '../database/drizzle.service';
-import { migrationJobs, dbConnections, schemas } from '../database/schema';
+import { migrationJobs, dbConnections } from '../database/schema';
 import type { MigrationExportInfo } from '../database/schema/migration-jobs';
 import { DbDriverFactory } from '../connections/drivers/db-driver.factory';
 import { Paginated } from '../common/paginated';
@@ -86,7 +86,7 @@ export class MigrationService {
 
     try {
       if (dto.format === 'DIRECT_APPLY' && dto.connectionId) {
-        await this.applyToConnection(dto.connectionId, generatedSql);
+        await this.applyToConnection(dto.connectionId, userId, generatedSql);
       }
 
       const ts = new Date().toISOString().replace(/[:.]/g, '-');
@@ -160,16 +160,20 @@ export class MigrationService {
 
   // ── Private helpers ────────────────────────────────────────────────────────
 
-  private async applyToConnection(connectionId: string, generatedSql: string): Promise<void> {
+  private async applyToConnection(
+    connectionId: string,
+    userId: string,
+    generatedSql: string,
+  ): Promise<void> {
     const [conn] = await this.db.db
       .select()
       .from(dbConnections)
-      .where(eq(dbConnections.id, connectionId))
+      .where(and(eq(dbConnections.id, connectionId), eq(dbConnections.userId, userId)))
       .limit(1);
 
     if (!conn) throw new NotFoundException('Connection not found');
 
-    const driver = this.driverFactory.createFromConnection(conn);
+    const driver = await this.driverFactory.createFromConnection(conn);
     try {
       await driver.executeSql(generatedSql);
     } finally {

@@ -7,7 +7,6 @@ import {
   Logger,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
-import { ZodError } from 'zod';
 
 interface ErrorBody {
   code: string;
@@ -37,17 +36,9 @@ export class GlobalExceptionFilter implements ExceptionFilter {
   }
 
   private resolve(exception: unknown): { status: number; body: ErrorBody } {
-    // ── Zod validation error ───────────────────────────────────────────────────
-    if (exception instanceof ZodError) {
-      return {
-        status: HttpStatus.UNPROCESSABLE_ENTITY,
-        body: {
-          code: 'VALIDATION_ERROR',
-          message: 'Validation failed',
-          details: exception.flatten().fieldErrors,
-        },
-      };
-    }
+    // Zod validation failures never reach here as raw ZodErrors — every DTO
+    // goes through ZodValidationPipe, which already converts them into a
+    // BadRequestException (400) with this same VALIDATION_ERROR shape below.
 
     // ── NestJS HttpException (includes BadRequestException, NotFoundException…) ─
     if (exception instanceof HttpException) {

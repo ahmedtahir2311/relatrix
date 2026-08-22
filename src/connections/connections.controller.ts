@@ -2,6 +2,7 @@ import {
   Body, Controller, Delete, Get, HttpCode, HttpStatus,
   Param, Patch, Post,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ConnectionsService } from './connections.service';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -60,6 +61,7 @@ export class ConnectionsController {
   }
 
   @Get(':id/credentials')
+  @Throttle({ sensitive: { ttl: 60_000, limit: 10 } })
   @ApiOperation({ summary: 'Reveal decrypted password for a saved connection' })
   revealCredentials(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
     return this.connections.revealCredentials(id, user.id);

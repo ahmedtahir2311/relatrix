@@ -1,5 +1,5 @@
 import type { ColumnDef, TableDef, RelationshipDef, BuildOptions, DataType } from './types';
-import { topologicalSort } from './topo-sort';
+import { topologicalSortTables } from '../../common/topological-sort';
 
 const MYSQL_TYPE_MAP: Record<DataType, string> = {
   VARCHAR: 'VARCHAR(255)',
@@ -110,7 +110,7 @@ export function buildMysqlSQL(
   relationships: RelationshipDef[],
   options: BuildOptions,
 ): string {
-  const sorted = topologicalSort(tables, relationships);
+  const sorted = topologicalSortTables(tables, relationships);
   const tableMap = new Map(tables.map((t) => [t.id, t]));
   const ifNotExists = options.mode === 'safe';
   const parts: string[] = [

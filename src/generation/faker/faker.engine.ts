@@ -1,5 +1,6 @@
 import { Faker, en } from '@faker-js/faker';
 import { valueFromNamePattern, callFakerProvider } from './provider-map';
+import { topologicalSortTables } from '../../common/topological-sort';
 
 // Mirror of the Drizzle column/table/relationship types (loose — no DB import needed)
 export interface ColumnDef {
@@ -95,7 +96,7 @@ export class FakerEngine {
         }
       }
       // Self-reference or parent not generated yet
-      return col.isNullable ? null : this.fallbackByType(col, rowIndex);
+      return col.isNullable ? null : this.fallbackByType(col);
     }
 
     // 3. Explicit faker provider
@@ -122,10 +123,10 @@ export class FakerEngine {
     }
 
     // 7. Data-type fallback
-    return this.ensureUnique(col, () => this.fallbackByType(col, rowIndex), usedValues);
+    return this.ensureUnique(col, () => this.fallbackByType(col), usedValues);
   }
 
-  private fallbackByType(col: ColumnDef, rowIndex: number): unknown {
+  private fallbackByType(col: ColumnDef): unknown {
     switch (col.dataType) {
       case 'INTEGER':
       case 'BIGINT': return this.faker.number.int({ min: 1, max: 100_000 });
@@ -168,37 +169,7 @@ export function topologicalSort(
   tables: TableDef[],
   relationships: RelationshipDef[],
 ): TableDef[] {
-  const inDegree = new Map<string, number>();
-  const adj = new Map<string, string[]>();
-
-  for (const t of tables) {
-    inDegree.set(t.id, 0);
-    adj.set(t.id, []);
-  }
-
-  for (const rel of relationships) {
-    if (rel.sourceTableId === rel.targetTableId) continue; // skip self-refs
-    adj.get(rel.targetTableId)?.push(rel.sourceTableId);
-    inDegree.set(rel.sourceTableId, (inDegree.get(rel.sourceTableId) ?? 0) + 1);
-  }
-
-  const queue = [...inDegree.entries()].filter(([, d]) => d === 0).map(([id]) => id);
-  const sorted: string[] = [];
-
-  while (queue.length > 0) {
-    const id = queue.shift()!;
-    sorted.push(id);
-    for (const dep of (adj.get(id) ?? [])) {
-      const newDeg = (inDegree.get(dep) ?? 1) - 1;
-      inDegree.set(dep, newDeg);
-      if (newDeg === 0) queue.push(dep);
-    }
-  }
-
-  const tableMap = new Map(tables.map((t) => [t.id, t]));
-  // Append any tables involved in a cycle (shouldn't happen with valid FK schemas)
-  const unsorted = tables.filter((t) => !sorted.includes(t.id));
-  return [...sorted.map((id) => tableMap.get(id)!), ...unsorted];
+  return topologicalSortTables(tables, relationships);
 }
 
 // ── Export formatters ────────────────────────────────────────────────────────
