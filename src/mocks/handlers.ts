@@ -96,6 +96,11 @@ function validateSchemaInternal(schema: Schema): ValidationResult {
   return { valid: issues.filter((i) => i.level === "error").length === 0, issues };
 }
 
+// Passwords aren't part of the public DbConnection shape (mirrors the real
+// backend, which never returns them on list/create), so the mock keeps them
+// in a side map keyed by connection id for the credentials-reveal endpoint.
+const CONNECTION_PASSWORDS = new Map<string, string>();
+
 const DUMMY_USERS = [
   {
     id: "user_001",
@@ -546,7 +551,10 @@ export const handlers = [
   }),
 
   // ── Generations ───────────────────────────────────────────
-  http.get("/api/generations", ({ request }) => {
+  // Paths mirror the real backend's GenerationController: /api/generation/*
+  // (singular, /jobs suffix) — not /api/generations, which is what the
+  // frontend API client actually calls.
+  http.get("/api/generation/jobs", ({ request }) => {
     const url = new URL(request.url);
     const schemaId = url.searchParams.get("schemaId");
     const list = getMockDb().jobs.filter(
@@ -555,13 +563,13 @@ export const handlers = [
     return okPaginated(list);
   }),
 
-  http.get("/api/generations/:id", ({ params }) => {
+  http.get("/api/generation/jobs/:id", ({ params }) => {
     const job = getMockDb().jobs.find((j) => j.id === params.id);
     if (!job) return fail("NOT_FOUND", "Job not found", 404);
     return ok(job);
   }),
 
-  http.post("/api/generations/estimate", async ({ request }) => {
+  http.post("/api/generation/estimate", async ({ request }) => {
     const cfg = (await request.json()) as GenerationConfig;
     const schema = findSchema(cfg.schemaId);
     if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
@@ -585,7 +593,7 @@ export const handlers = [
     return ok(estimate);
   }),
 
-  http.post("/api/generations", async ({ request }) => {
+  http.post("/api/generation/start", async ({ request }) => {
     const cfg = (await request.json()) as GenerationConfig;
     const schema = findSchema(cfg.schemaId);
     if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
@@ -603,14 +611,14 @@ export const handlers = [
     return ok(job, "Job queued");
   }),
 
-  http.post("/api/generations/:id/cancel", ({ params }) => {
+  http.delete("/api/generation/jobs/:id", ({ params }) => {
     const job = getMockDb().jobs.find((j) => j.id === params.id);
     if (!job) return fail("NOT_FOUND", "Job not found", 404);
     job.status = "cancelled";
-    return ok(job);
+    return ok({ id: job.id, status: job.status });
   }),
 
-  http.get("/api/generations/:id/download", ({ params }) => {
+  http.get("/api/generation/jobs/:id/export", ({ params }) => {
     const job = getMockDb().jobs.find((j) => j.id === params.id);
     if (!job) return fail("NOT_FOUND", "Job not found", 404);
     const schema = findSchema(job.schemaId);
@@ -695,6 +703,7 @@ export const handlers = [
       createdAt: new Date().toISOString(),
     };
     getMockDb().connections.push(conn);
+    CONNECTION_PASSWORDS.set(conn.id, body.password);
     return ok(conn);
   }),
 
@@ -727,8 +736,10 @@ export const handlers = [
   }),
 
   // ── Migrations ────────────────────────────────────────────────────────────
+  // Paths mirror the real backend's MigrationController: /api/migration/*
+  // (singular, /jobs suffix) — not /api/migrations.
 
-  http.get("/api/migrations", ({ request }) => {
+  http.get("/api/migration/jobs", ({ request }) => {
     const url = new URL(request.url);
     const schemaId = url.searchParams.get("schemaId");
     const all = getMockDb().migrations;
@@ -736,7 +747,7 @@ export const handlers = [
     return okPaginated(filtered);
   }),
 
-  http.post("/api/migrations/preview", async ({ request }) => {
+  http.post("/api/migration/preview", async ({ request }) => {
     const cfg = (await request.json()) as MigrationConfig;
     const schema = findSchema(cfg.schemaId);
     if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
@@ -795,13 +806,14 @@ export const handlers = [
     return ok(preview);
   }),
 
-  http.post("/api/migrations", async ({ request }) => {
+  http.post("/api/migration/jobs", async ({ request }) => {
     const cfg = (await request.json()) as MigrationConfig;
     const schema = findSchema(cfg.schemaId);
     if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
     const now = new Date().toISOString();
+    const jobId = uid("mig");
     const job: MigrationJob = {
-      id: uid("mig"),
+      id: jobId,
       schemaId: cfg.schemaId,
       schemaName: schema.name,
       status: "completed",
@@ -812,7 +824,7 @@ export const handlers = [
       ...(cfg.format === "SQL_FILE"
         ? {
             exportInfo: {
-              downloadUrl: `/api/migrations/${uid("mig")}/download`,
+              downloadUrl: `/api/migration/jobs/${jobId}/download`,
               fileName: `${schema.name}_migration.sql`,
               fileSizeBytes: schema.tables.length * 512,
             },
@@ -821,5 +833,21 @@ export const handlers = [
     };
     getMockDb().migrations.unshift(job);
     return ok(job, "Migration completed");
+  }),
+
+  // ── Connections: probe & reveal ─────────────────────────────
+  http.post("/api/connections/probe", async ({ request }) => {
+    const body = (await request.json()) as Omit<CreateConnectionRequest, "name">;
+    const failure = body.host.includes("staging") || body.host.includes("prod");
+    const result: TestConnectionResult = failure
+      ? { ok: false, error: "connection timeout after 30s" }
+      : { ok: true, latencyMs: 12 + Math.round(Math.random() * 30), serverVersion: "PostgreSQL 16.3" };
+    return ok(result);
+  }),
+
+  http.get("/api/connections/:id/credentials", ({ params }) => {
+    const conn = getMockDb().connections.find((c) => c.id === params.id);
+    if (!conn) return fail("NOT_FOUND", "Connection not found", 404);
+    return ok({ password: CONNECTION_PASSWORDS.get(conn.id) ?? "correcthorsebatterystaple" });
   }),
 ];

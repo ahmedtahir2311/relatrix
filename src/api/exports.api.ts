@@ -17,7 +17,7 @@ export async function getExportPreview(
 }
 
 export async function downloadExport(jobId: string): Promise<Blob> {
-  const res = await apiClient.get(`/generations/${jobId}/download`, {
+  const res = await apiClient.get(`/generation/jobs/${jobId}/export`, {
     responseType: "blob",
   });
   return res.data;
