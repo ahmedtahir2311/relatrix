@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { CryptoService } from '../../common/crypto.service';
+import { assertPublicHost } from '../../common/ssrf-guard';
 import { PostgresDriver } from './postgres.driver';
 import { MysqlDriver } from './mysql.driver';
 import type { IDbDriver, DriverConfig } from './db-driver.interface';
@@ -9,7 +10,7 @@ import type { DbConnection } from '../../database/schema/connections';
 export class DbDriverFactory {
   constructor(private readonly crypto: CryptoService) {}
 
-  createFromConnection(connection: DbConnection): IDbDriver {
+  async createFromConnection(connection: DbConnection): Promise<IDbDriver> {
     const password = this.crypto.decrypt(connection.passwordEncrypted);
     return this.createFromConfig(connection.dialect, {
       host: connection.host,
@@ -21,7 +22,9 @@ export class DbDriverFactory {
     });
   }
 
-  createFromConfig(dialect: 'postgresql' | 'mysql', config: DriverConfig): IDbDriver {
+  async createFromConfig(dialect: 'postgresql' | 'mysql', config: DriverConfig): Promise<IDbDriver> {
+    await assertPublicHost(config.host);
+
     switch (dialect) {
       case 'postgresql':
         return new PostgresDriver(config);

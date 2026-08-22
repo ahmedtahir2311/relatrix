@@ -14,11 +14,12 @@ const envSchema = z.object({
   JWT_EXPIRES_IN: z.string().default('15m'),
   JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
 
-  // 64 hex chars = 32 bytes for AES-256; relaxed in dev to avoid blocking Phase 1
+  // 64 hex chars = 32 bytes for AES-256, used to encrypt stored DB connection
+  // passwords. No default: a weak/predictable key here defeats the encryption
+  // entirely, so every environment must set its own via `openssl rand -hex 32`.
   ENCRYPTION_KEY: z
     .string()
-    .regex(/^[0-9a-fA-F]{64}$/, 'ENCRYPTION_KEY must be exactly 64 hex characters')
-    .default('0'.repeat(64)),
+    .regex(/^[0-9a-fA-F]{64}$/, 'ENCRYPTION_KEY must be exactly 64 hex characters'),
 
   CORS_ORIGINS: z.string().default('http://localhost:3000'),
 

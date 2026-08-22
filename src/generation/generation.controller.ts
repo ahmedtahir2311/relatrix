@@ -87,9 +87,12 @@ export class GenerationController {
       res.setHeader('Content-Disposition', `attachment; filename="${info.fileName}"`);
       res.json(info.json);
     } else if (info.format === 'CSV' && info.csv) {
-      res.setHeader('Content-Type', 'application/json');
+      const body = Object.entries(info.csv)
+        .map(([tableName, csv]) => `# Table: ${tableName}\n${csv}`)
+        .join('\n\n');
+      res.setHeader('Content-Type', 'text/csv');
       res.setHeader('Content-Disposition', `attachment; filename="${info.fileName}"`);
-      res.json(info.csv);
+      res.send(body);
     } else {
       res.json({ format: info.format, summary: info.directSeed ?? {} });
     }

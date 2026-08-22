@@ -54,6 +54,10 @@ function parseRedisConnection(url: string) {
       { name: 'global', ttl: 60_000, limit: 120 },
       // Auth limit — overridden on sensitive endpoints to 5 req/min
       { name: 'auth', ttl: 60_000, limit: 120 },
+      // Credential-reveal limit — overridden to 10 req/min on
+      // GET /connections/:id/credentials, which returns a decrypted
+      // plaintext password
+      { name: 'sensitive', ttl: 60_000, limit: 120 },
     ]),
     BullModule.forRoot({ connection: parseRedisConnection(env.REDIS_URL) }),
     DrizzleModule,
