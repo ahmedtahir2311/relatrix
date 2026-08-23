@@ -51,8 +51,8 @@ export function AreaChart({
           {ticks
             .slice()
             .reverse()
-            .map((t) => (
-              <span key={t.value}>{formatTickValue(t.value)}</span>
+            .map((t, i) => (
+              <span key={i}>{formatTickValue(t.value)}</span>
             ))}
         </div>
       )}
