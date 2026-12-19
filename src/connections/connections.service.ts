@@ -157,7 +157,7 @@ export class ConnectionsService {
 
   async executeQuery(id: string, userId: string, sql: string) {
     const full = await this.assertOwnership(id, userId);
-    const driver = this.factory.createFromConnection(full);
+    const driver = await this.factory.createFromConnection(full);
     try {
       return await driver.executeQuery(sql);
     } finally {
