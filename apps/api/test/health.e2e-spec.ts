@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { HealthController } from '../src/health/health.controller';
+import { HealthController } from '../src/modules/health/health.controller';
 import { DrizzleService } from '../src/database/drizzle.service';
 import { RedisService } from '../src/redis/redis.service';
 

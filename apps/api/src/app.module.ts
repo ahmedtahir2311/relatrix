@@ -5,13 +5,13 @@ import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
 import { DrizzleModule } from './database/drizzle.module';
 import { RedisModule } from './redis/redis.module';
-import { HealthModule } from './health/health.module';
-import { AuthModule } from './auth/auth.module';
-import { SchemasModule } from './schemas/schemas.module';
-import { ConnectionsModule } from './connections/connections.module';
-import { GenerationModule } from './generation/generation.module';
-import { MigrationModule } from './migration/migration.module';
-import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
+import { HealthModule } from './modules/health/health.module';
+import { AuthModule } from './modules/auth/auth.module';
+import { SchemasModule } from './modules/schemas/schemas.module';
+import { ConnectionsModule } from './modules/connections/connections.module';
+import { GenerationModule } from './modules/generation/generation.module';
+import { MigrationModule } from './modules/migration/migration.module';
+import { JwtAuthGuard } from './common/auth/jwt-auth.guard';
 import { env, isDev } from './config/env';
 
 function parseRedisConnection(url: string) {
