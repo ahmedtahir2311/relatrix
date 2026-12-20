@@ -9,7 +9,7 @@ export const updateSchemaSchema = z.object({
   name: z.string().min(1).max(100).regex(/^[a-z_][a-z0-9_]*$/i).optional(),
   description: z.string().max(500).optional().nullable(),
 }).refine((d) => Object.values(d).some((v) => v !== undefined), {
-  message: 'At least one field must be provided',
+  error: 'At least one field must be provided',
 });
 
 export const querySchemasSchema = z.object({
