@@ -1,0 +1,25 @@
+{
+  "name": "relatrix",
+  "private": true,
+  "packageManager": "pnpm@11.8.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "dev:web": "turbo run dev --filter=@relatrix/web",
+    "dev:api": "turbo run dev --filter=@relatrix/api",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "typecheck": "turbo run typecheck",
+    "services:up": "docker compose -f infra/docker-compose.yml up -d --wait",
+    "services:down": "docker compose -f infra/docker-compose.yml down",
+    "db:migrate": "pnpm --filter @relatrix/api db:migrate",
+    "db:seed": "pnpm --filter @relatrix/api db:seed",
+    "db:studio": "pnpm --filter @relatrix/api db:studio"
+  },
+  "devDependencies": {
+    "turbo": "^2.11.17"
+  }
+}
