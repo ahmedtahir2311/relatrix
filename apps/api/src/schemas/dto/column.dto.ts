@@ -3,7 +3,7 @@ import { z } from 'zod';
 const DATA_TYPES = ['VARCHAR', 'TEXT', 'INTEGER', 'BIGINT', 'DECIMAL', 'BOOLEAN', 'TIMESTAMP', 'DATE', 'UUID', 'SERIAL', 'JSON'] as const;
 
 export const createColumnSchema = z.object({
-  tableId: z.string().uuid('Invalid table ID'),
+  tableId: z.uuid('Invalid table ID'),
   name: z.string().min(1).max(100).regex(/^[a-z_][a-z0-9_]*$/i, 'Must be a valid SQL identifier'),
   dataType: z.enum(DATA_TYPES).default('TEXT'),
   isPrimaryKey: z.boolean().default(false),

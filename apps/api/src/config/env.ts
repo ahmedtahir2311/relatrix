@@ -34,7 +34,7 @@ function validateEnv(): Env {
   const result = envSchema.safeParse(process.env);
 
   if (!result.success) {
-    const formatted = result.error.flatten().fieldErrors;
+    const formatted = z.flattenError(result.error).fieldErrors;
     console.error('\n❌  Invalid environment variables:\n');
     Object.entries(formatted).forEach(([key, errors]) => {
       console.error(`  ${key}: ${errors?.join(', ')}`);
