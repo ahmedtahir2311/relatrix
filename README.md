@@ -1,36 +1,67 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Relatrix
 
-## Getting Started
+Design relational database schemas visually, generate realistic test data, and migrate schemas to real PostgreSQL and MySQL databases.
 
-First, run the development server:
+## Repository layout
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+This is a pnpm + Turborepo monorepo.
+
+```
+relatrix/
+├── apps/
+│   ├── web/     @relatrix/web  Next.js 16 frontend          (http://localhost:3000)
+│   └── api/     @relatrix/api  NestJS API + WebSocket server (http://localhost:3001/api)
+├── packages/    shared code used by both apps (none yet)
+├── infra/       docker-compose for local Postgres and Redis
+└── docs/        project plans and design notes
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The API is a single NestJS process (a modular monolith) backed by one PostgreSQL database and one Redis instance, which also drives the BullMQ job queue.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Getting started
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Requirements: Node 24+, pnpm 11, Docker.
 
-## Learn More
+```bash
+pnpm install
 
-To learn more about Next.js, take a look at the following resources:
+# 1. Start Postgres and Redis (bound to 127.0.0.1 only)
+pnpm services:up
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+# 2. Create local env files from the examples
+cp apps/api/.env.example apps/api/.env
+cp apps/web/.env.example apps/web/.env.local
+#    then set a real ENCRYPTION_KEY in apps/api/.env:  openssl rand -hex 32
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+# 3. Create the database tables (and optionally load demo data)
+pnpm db:migrate
+pnpm db:seed
 
-## Deploy on Vercel
+# 4. Run both apps
+pnpm dev
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Commands
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Run from the repository root. Turborepo runs each task in every app that defines it.
+
+| Command | What it does |
+| --- | --- |
+| `pnpm dev` | Run web and API in watch mode |
+| `pnpm dev:web` / `pnpm dev:api` | Run one app |
+| `pnpm build` | Production build of both apps |
+| `pnpm lint` | Lint both apps |
+| `pnpm typecheck` | Type-check both apps |
+| `pnpm test` | Unit tests for both apps (Vitest for web, Jest for API) |
+| `pnpm services:up` / `services:down` | Start / stop local Postgres and Redis |
+| `pnpm db:migrate` / `db:seed` / `db:studio` | Drizzle commands for the API database |
+
+To run any app script directly: `pnpm --filter @relatrix/api <script>`.
+
+## Environment files
+
+Each app reads its own env file: `apps/api/.env` and `apps/web/.env.local`. Only the `.env.example` files are committed. Never commit real secrets.
+
+## History
+
+`apps/web` was the `relatrix` repo and `apps/api` was the `relatrix-backend` repo. Both histories are preserved. Use `git log --follow <file>` for web files. For API history from before the import, use the file's old path with `--full-history`, for example `git log --full-history -- src/auth/auth.service.ts`.
