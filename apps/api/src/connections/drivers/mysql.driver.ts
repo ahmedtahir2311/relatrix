@@ -1,0 +1,73 @@
+import { createConnection, type Connection, type RowDataPacket, type FieldPacket } from 'mysql2/promise';
+import type { IDbDriver, DriverConfig, TestConnectionResult, QueryResult } from './db-driver.interface';
+
+export class MysqlDriver implements IDbDriver {
+  private connection: Connection | null = null;
+
+  constructor(private readonly config: DriverConfig) {}
+
+  async testConnection(): Promise<TestConnectionResult> {
+    const start = Date.now();
+    try {
+      const conn = await this.getConnection();
+      const [rows] = await conn.query<RowDataPacket[]>('SELECT VERSION() AS version');
+      return {
+        ok: true,
+        latencyMs: Date.now() - start,
+        serverVersion: `MySQL ${rows[0]?.version ?? ''}`,
+      };
+    } catch (err) {
+      return { ok: false, latencyMs: Date.now() - start, error: (err as Error).message };
+    }
+  }
+
+  async executeQuery(sql: string): Promise<QueryResult> {
+    const conn = await this.getConnection();
+    const start = Date.now();
+    const [rows, fieldPackets] = await conn.query<RowDataPacket[]>(sql);
+    const fields = (fieldPackets as FieldPacket[]).map((f) => ({ name: f.name }));
+    const resultRows = Array.isArray(rows)
+      ? (rows as RowDataPacket[]).map((r) => r as Record<string, unknown>)
+      : [];
+    const affectedRows = !Array.isArray(rows) ? ((rows as { affectedRows?: number }).affectedRows ?? 0) : resultRows.length;
+    return {
+      rows: resultRows,
+      fields,
+      rowCount: affectedRows,
+      command: 'OK',
+      executionTimeMs: Date.now() - start,
+    };
+  }
+
+  async executeSql(sql: string): Promise<void> {
+    const conn = await this.getConnection();
+    // multipleStatements (set on the connection below) lets the MySQL server
+    // parse the whole script itself, so semicolons inside string/JSON
+    // literals are handled correctly — a naive JS-side split on ";" cannot
+    // do this safely. Generated INSERT scripts already wrap themselves in
+    // BEGIN/COMMIT; DDL statements auto-commit individually in MySQL
+    // regardless of transaction state, so no extra wrapper is added here.
+    await conn.query(sql);
+  }
+
+  async disconnect(): Promise<void> {
+    await this.connection?.end();
+    this.connection = null;
+  }
+
+  private async getConnection(): Promise<Connection> {
+    if (!this.connection) {
+      this.connection = await createConnection({
+        host: this.config.host,
+        port: this.config.port,
+        database: this.config.database,
+        user: this.config.username,
+        password: this.config.password,
+        ssl: this.config.ssl ? {} : undefined,
+        connectTimeout: 5_000,
+        multipleStatements: true,
+      });
+    }
+    return this.connection;
+  }
+}
