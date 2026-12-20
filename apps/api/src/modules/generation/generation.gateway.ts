@@ -13,7 +13,7 @@ import { env } from '../../config/env';
 import { RedisService } from '../../redis/redis.service';
 import { DrizzleService } from '../../database/drizzle.service';
 import { generationJobs } from '../../database/schema';
-import type { JwtPayload } from '../auth/strategies/jwt.strategy';
+import type { JwtPayload } from '../../common/auth/auth.types';
 
 export interface ProgressPayload {
   jobId: string;

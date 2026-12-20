@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { env } from '../../config/env';
-import { UsersModule } from '../users/users.module';
+import { UsersModule } from '../users';
 import { EmailModule } from '../../integrations/email/email.module';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';

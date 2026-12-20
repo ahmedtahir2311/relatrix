@@ -3,24 +3,8 @@ import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { env } from '../../../config/env';
 import { RedisService } from '../../../redis/redis.service';
-import { UsersService } from '../../users/users.service';
-
-export interface JwtPayload {
-  sub: string;
-  jti: string;
-  email: string;
-  rtjti?: string; // paired refresh token JTI — used to revoke it on sign-out
-  iat?: number;
-  exp?: number;
-}
-
-export interface AuthenticatedUser {
-  id: string;
-  email: string;
-  name: string;
-  jti: string;
-  rtjti?: string;
-}
+import { UsersService } from '../../users';
+import type { AuthenticatedUser, JwtPayload } from '../../../common/auth/auth.types';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {

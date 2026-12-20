@@ -10,7 +10,7 @@ This is a pnpm + Turborepo monorepo.
 relatrix/
 ├── apps/
 │   ├── web/     @relatrix/web  Next.js 16 frontend          (http://localhost:3000)
-│   └── api/     @relatrix/api  NestJS API + WebSocket server (http://localhost:3001/api)
+│   └── api/     @relatrix/api  NestJS API + WebSocket server (http://localhost:3001/api); layout in AGENTS.md
 ├── packages/    shared code used by both apps (none yet)
 ├── infra/       docker-compose for local Postgres and Redis
 └── docs/        project plans and design notes

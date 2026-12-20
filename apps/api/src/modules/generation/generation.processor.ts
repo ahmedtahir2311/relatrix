@@ -7,6 +7,7 @@ import { generationJobs, dbConnections } from '../../database/schema';
 import type { GenerationJobConfig, ExportInfo } from '../../database/schema/generation-jobs';
 import { DbDriverFactory } from '../../integrations/target-db/db-driver.factory';
 import { GenerationGateway } from './generation.gateway';
+import { GENERATION_QUEUE, type GenerationJobData } from './generation.queue';
 import {
   FakerEngine,
   TableDef,
@@ -17,14 +18,7 @@ import {
   formatCSV,
 } from './faker/faker.engine';
 
-export interface GenerationJobData {
-  jobId: string;
-  userId: string;
-  config: GenerationJobConfig;
-  schemaName: string;
-}
-
-@Processor('generation')
+@Processor(GENERATION_QUEUE)
 export class GenerationProcessor extends WorkerHost {
   private readonly logger = new Logger(GenerationProcessor.name);
 

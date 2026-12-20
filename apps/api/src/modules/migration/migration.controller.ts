@@ -7,7 +7,7 @@ import type { Response } from 'express';
 import { z } from 'zod';
 import { MigrationService } from './migration.service';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
-import { AuthenticatedUser } from '../auth/strategies/jwt.strategy';
+import { AuthenticatedUser } from '../../common/auth/auth.types';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import {
   previewMigrationSchema,

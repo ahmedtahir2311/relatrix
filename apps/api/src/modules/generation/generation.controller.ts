@@ -6,7 +6,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { GenerationService } from './generation.service';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
-import { AuthenticatedUser } from '../auth/strategies/jwt.strategy';
+import { AuthenticatedUser } from '../../common/auth/auth.types';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { z } from 'zod';
 import { startGenerationSchema, StartGenerationDto } from './dto/start-generation.dto';

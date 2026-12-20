@@ -17,7 +17,7 @@ import { AuthService } from './auth.service';
 import { Public } from '../../common/auth/public.decorator';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
-import { AuthenticatedUser } from './strategies/jwt.strategy';
+import { AuthenticatedUser } from '../../common/auth/auth.types';
 import { signUpSchema, SignUpDto } from './dto/sign-up.dto';
 import { signInSchema, SignInDto } from './dto/sign-in.dto';
 import { forgotPasswordSchema, ForgotPasswordDto } from './dto/forgot-password.dto';

@@ -12,7 +12,7 @@ import type { GenerationEstimate } from '../../database/schema/generation-jobs';
 import { Paginated } from '../../common/paginated';
 import { topologicalSort } from './faker/faker.engine';
 import type { StartGenerationDto } from './dto/start-generation.dto';
-import type { GenerationJobData } from './generation.processor';
+import { GENERATION_QUEUE, type GenerationJobData } from './generation.queue';
 
 const SAFE_JOB_COLS = {
   id: generationJobs.id,
@@ -34,7 +34,7 @@ const SAFE_JOB_COLS = {
 export class GenerationService {
   constructor(
     private readonly db: DrizzleService,
-    @InjectQueue('generation') private readonly queue: Queue<GenerationJobData>,
+    @InjectQueue(GENERATION_QUEUE) private readonly queue: Queue<GenerationJobData>,
   ) {}
 
   async estimate(userId: string, dto: StartGenerationDto): Promise<GenerationEstimate> {

@@ -6,7 +6,7 @@ import { SkipThrottle } from '@nestjs/throttler';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { SchemasService } from './schemas.service';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
-import { AuthenticatedUser } from '../auth/strategies/jwt.strategy';
+import { AuthenticatedUser } from '../../common/auth/auth.types';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { createSchemaSchema, updateSchemaSchema, querySchemasSchema } from './dto/schema.dto';
 import { createTableSchema, updateTableSchema } from './dto/table.dto';

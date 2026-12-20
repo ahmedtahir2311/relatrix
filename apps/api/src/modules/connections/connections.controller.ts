@@ -6,7 +6,7 @@ import { Throttle } from '@nestjs/throttler';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ConnectionsService } from './connections.service';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
-import { AuthenticatedUser } from '../auth/strategies/jwt.strategy';
+import { AuthenticatedUser } from '../../common/auth/auth.types';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { createConnectionSchema, CreateConnectionDto } from './dto/create-connection.dto';
 import { updateConnectionSchema, UpdateConnectionDto } from './dto/update-connection.dto';
