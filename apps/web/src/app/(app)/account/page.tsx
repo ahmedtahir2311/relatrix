@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useChangePassword, useSignOut, useUpdateProfile } from "@/features/auth/hooks/use-auth";
+import { useChangePassword, useSignOut, useUpdateProfile } from "@/features/auth";
 import { useAuthStore } from "@/stores/auth.store";
 import { cn } from "@/lib/utils";
 import { nameSchema, passwordSchema as passwordRules } from "@relatrix/contracts";

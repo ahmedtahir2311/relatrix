@@ -12,7 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useConnectionsList } from "@/features/connections/hooks/use-connections";
+import { useConnectionsList } from "@/features/connections";
 import { usePreviewMigration, useStartMigration } from "../hooks/use-migrations";
 import { cn } from "@/lib/utils";
 import { PreviewDialog } from "./preview-dialog";

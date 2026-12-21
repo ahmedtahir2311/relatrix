@@ -7,7 +7,7 @@ import { ProgressConsole } from "./progress-console";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useGenerationProgress } from "../hooks/use-generation-progress";
 import { useGenerationStore } from "../stores/generation.store";
-import { useSchema } from "@/features/schemas/hooks/use-schemas";
+import { useSchema } from "@/features/schemas";
 
 interface Props {
   schemaId: string | null;

@@ -3,6 +3,7 @@ import type {
   CreateConnectionRequest,
   DbConnection,
   PaginatedResponse,
+  QueryResult,
   TestConnectionResult,
   UpdateConnectionRequest,
 } from "@relatrix/contracts";
@@ -48,14 +49,6 @@ export async function probeConnection(
 export async function revealCredentials(id: string): Promise<ApiResponse<{ password: string }>> {
   const res = await apiClient.get(`/connections/${id}/credentials`);
   return res.data;
-}
-
-export interface QueryResult {
-  rows: Record<string, unknown>[];
-  fields: { name: string }[];
-  rowCount: number;
-  command: string;
-  executionTimeMs: number;
 }
 
 export async function executeQuery(

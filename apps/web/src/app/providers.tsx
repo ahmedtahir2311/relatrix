@@ -6,7 +6,7 @@ import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
 import { queryClient } from "@/lib/api-client";
-import { setGenerationTransport, realGenerationTransport } from "@/features/generation/api/generation-transport";
+import { realGenerationTransport, setGenerationTransport } from "@/features/generation";
 import { mockGenerationTransport } from "@/mocks/ws-transport";
 
 const ENABLE_MOCKS = process.env.NEXT_PUBLIC_ENABLE_MOCKS !== "false";

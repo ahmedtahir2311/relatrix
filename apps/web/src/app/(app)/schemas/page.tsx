@@ -8,14 +8,13 @@ import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { CreateSchemaDialog } from "@/features/schemas/components/create-schema-dialog";
+import { CreateSchemaDialog, useDeleteSchema, useSchemasList } from "@/features/schemas";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { useDeleteSchema, useSchemasList } from "@/features/schemas/hooks/use-schemas";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 
 export default function SchemasPage(): React.ReactElement {

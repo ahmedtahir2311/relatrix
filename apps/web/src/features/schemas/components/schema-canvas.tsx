@@ -16,7 +16,7 @@ import ReactFlow, {
 import { Database, LayoutGrid } from "lucide-react";
 import { useCreateColumn, useCreateTable, useReplaceSchema, useUpdateTable } from "../hooks/use-schemas";
 import { useSchemaEditorStore } from "../stores/schema.store";
-import { useGenerationStore } from "@/features/generation/stores/generation.store";
+import { useGenerationStore } from "@/features/generation";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { TooltipIconButton } from "@/components/ui/tooltip-icon-button";
 import { cn } from "@/lib/utils";

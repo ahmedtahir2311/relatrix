@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/select";
 import { useUpdateColumn } from "../hooks/use-schemas";
 import { useSchemaEditorStore } from "../stores/schema.store";
-import { FAKER_PROVIDERS_BY_TYPE } from "@/lib/constants";
+import { FAKER_PROVIDERS_BY_TYPE } from "../lib/constants";
 import { cn } from "@/lib/utils";
 import {
   type Column,

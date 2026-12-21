@@ -2,8 +2,7 @@
 
 import { uid } from "@/lib/utils";
 import { getMockDb } from "./db";
-import type { GenerationTransport } from "@/features/generation/api/generation-transport";
-import type { GenerationEvent } from "@/features/generation/types/websocket.types";
+import type { GenerationEvent, GenerationTransport } from "@/features/generation";
 
 /**
  * Mock generation transport. Inspects the queued job in the mock DB and emits

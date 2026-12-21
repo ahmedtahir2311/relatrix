@@ -15,7 +15,7 @@ import {
   useUpdateTable,
 } from "../hooks/use-schemas";
 import { useSchemaEditorStore } from "../stores/schema.store";
-import { TABLE_COLORS } from "@/lib/constants";
+import { TABLE_COLORS } from "../lib/constants";
 import type { Schema } from "@relatrix/contracts";
 
 interface Props {

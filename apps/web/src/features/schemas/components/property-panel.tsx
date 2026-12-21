@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { useSchemaEditorStore } from "../stores/schema.store";
 import { useUpdateRelationship, useUpdateTable, useReplaceSchema } from "../hooks/use-schemas";
 import { useHistoryStore } from "../stores/history.store";
-import { TABLE_COLORS } from "@/lib/constants";
+import { TABLE_COLORS } from "../lib/constants";
 import { cn } from "@/lib/utils";
 import type { Schema } from "@relatrix/contracts";
 

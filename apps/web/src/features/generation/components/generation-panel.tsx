@@ -14,13 +14,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useConnectionsList } from "@/features/connections/hooks/use-connections";
+import { useConnectionsList } from "@/features/connections";
 import {
   useEstimateGeneration,
   useStartGeneration,
 } from "../hooks/use-generations";
 import { useGenerationStore } from "../stores/generation.store";
-import { DEFAULT_BATCH_SIZE, DEFAULT_LOCALES, DEFAULT_SEED } from "@/lib/constants";
+import { DEFAULT_BATCH_SIZE, DEFAULT_LOCALES, DEFAULT_SEED } from "../lib/constants";
 import { formatBytes, formatDuration, formatNumber } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import { EstimateDialog } from "./estimate-dialog";

@@ -7,12 +7,12 @@ import type {
   GenerationEvent,
   ProgressEvent,
   TableCompleteEvent,
-} from "../types/websocket.types";
+  TableStat,
+} from "../types";
 import type {
   GenerationErrorInfo,
   GenerationExportInfo,
 } from "@relatrix/contracts";
-import type { TableStat } from "../types/generation.types";
 
 export type GenerationStatus =
   | "idle"

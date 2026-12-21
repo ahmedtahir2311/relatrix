@@ -38,3 +38,11 @@ export async function cancelGeneration(id: string): Promise<ApiResponse<{ id: st
   const res = await apiClient.delete(`/generation/jobs/${id}`);
   return res.data;
 }
+
+/** The generated file (SQL, CSV or JSON), downloaded with the user's token. */
+export async function downloadExport(jobId: string): Promise<Blob> {
+  const res = await apiClient.get(`/generation/jobs/${jobId}/export`, {
+    responseType: "blob",
+  });
+  return res.data;
+}

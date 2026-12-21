@@ -13,11 +13,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useSchema } from "@/features/schemas/hooks/use-schemas";
+import { useSchema } from "@/features/schemas";
 import { useUiStore } from "@/stores/ui.store";
-import { useGenerationStore } from "@/features/generation/stores/generation.store";
+import { useGenerationStore } from "@/features/generation";
 import { useAuthStore } from "@/stores/auth.store";
-import { useSignOut } from "@/features/auth/hooks/use-auth";
+import { useSignOut } from "@/features/auth";
 
 export function Header(): React.ReactElement {
   const router = useRouter();

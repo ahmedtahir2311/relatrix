@@ -3,7 +3,7 @@
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
-import { GenerationProgressView } from "@/features/generation/components/generation-progress-view";
+import { GenerationProgressView } from "@/features/generation";
 
 function GenerationProgressInner(): React.ReactElement {
   const searchParams = useSearchParams();

@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { useGenerationsList } from "../hooks/use-generations";
-import { downloadExport } from "../api/exports.api";
+import { downloadExport } from "../api/generations.api";
 import { formatBytes, formatNumber } from "@/lib/utils";
 
 interface Props {

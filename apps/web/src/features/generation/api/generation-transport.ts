@@ -1,7 +1,7 @@
 import { AUTH_STORAGE_KEY } from "@/lib/constants";
 import { getGeneration } from "./generations.api";
-import { getSchema } from "@/features/schemas/api/schemas.api";
-import type { GenerationEvent } from "../types/websocket.types";
+import { getSchema } from "@/features/schemas";
+import type { GenerationEvent } from "../types";
 import {
   GENERATION_EVENTS,
   GENERATION_NAMESPACE,

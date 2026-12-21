@@ -20,9 +20,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
-import { useConnectionsList } from "@/features/connections/hooks/use-connections";
-import { useExecuteQuery } from "@/features/connections/hooks/use-connections";
-import type { QueryResult } from "@/features/connections/api/connections.api";
+import { useConnectionsList, useExecuteQuery } from "@/features/connections";
+import type { QueryResult } from "@relatrix/contracts";
 import { cn } from "@/lib/utils";
 
 const PLACEHOLDER = `-- SQL Query Runner

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Boxes, Database, LayoutDashboard, Layers, PlugZap, Sparkles, Terminal } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useSchemasList } from "@/features/schemas/hooks/use-schemas";
+import { useSchemasList } from "@/features/schemas";
 
 const NAV = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },

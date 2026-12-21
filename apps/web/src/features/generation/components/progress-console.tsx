@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useGenerationStore } from "../stores/generation.store";
 import { useCancelGeneration } from "../hooks/use-generations";
-import { downloadExport } from "../api/exports.api";
+import { downloadExport } from "../api/generations.api";
 import { toast } from "sonner";
 import { formatBytes, formatDuration, formatNumber, cn } from "@/lib/utils";
 import { ProgressBar } from "./progress-bar";
