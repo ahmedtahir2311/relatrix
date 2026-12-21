@@ -1,7 +1,7 @@
 "use client";
 
-import { ConnectionForm } from "@/components/connection/connection-form";
-import { ConnectionList } from "@/components/connection/connection-list";
+import { ConnectionForm } from "@/features/connections/components/connection-form";
+import { ConnectionList } from "@/features/connections/components/connection-list";
 
 export default function ConnectionsPage(): React.ReactElement {
   return (

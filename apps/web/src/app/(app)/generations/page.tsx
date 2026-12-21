@@ -28,9 +28,9 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
-import { GenerationPanel } from "@/components/generation/generation-panel";
-import { useGenerationsList } from "@/hooks/queries/use-generations";
-import { useSchemasList, useSchema } from "@/hooks/queries/use-schemas";
+import { GenerationPanel } from "@/features/generation/components/generation-panel";
+import { useGenerationsList } from "@/features/generation/hooks/use-generations";
+import { useSchemasList, useSchema } from "@/features/schemas/hooks/use-schemas";
 import { cn } from "@/lib/utils";
 import { formatNumber } from "@/lib/utils";
 import type {

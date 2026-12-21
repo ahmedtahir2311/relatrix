@@ -12,9 +12,9 @@ import { DonutChart } from "@/components/charts/donut-chart";
 import { AreaChart } from "@/components/charts/area-chart";
 import { HorizontalBarChart } from "@/components/charts/bar-chart";
 import { ActivityHeatmap } from "@/components/charts/heatmap";
-import { useSchemasList } from "@/hooks/queries/use-schemas";
-import { useGenerationsList } from "@/hooks/queries/use-generations";
-import { useConnectionsList } from "@/hooks/queries/use-connections";
+import { useSchemasList } from "@/features/schemas/hooks/use-schemas";
+import { useGenerationsList } from "@/features/generation/hooks/use-generations";
+import { useConnectionsList } from "@/features/connections/hooks/use-connections";
 import { useAuthStore } from "@/stores/auth.store";
 import { formatBytes, formatNumber } from "@/lib/utils";
 

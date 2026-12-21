@@ -6,15 +6,15 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
-import { ColumnForm } from "@/components/schema/column-form";
-import { GenerationDrawer } from "@/components/generation/generation-drawer";
-import { MigrationDrawer } from "@/components/migration/migration-drawer";
-import { SqlDrawer } from "@/components/schema/sql-drawer";
-import { PropertyPanel } from "@/components/schema/property-panel";
-import { SchemaCanvas } from "@/components/schema/schema-canvas";
+import { ColumnForm } from "@/features/schemas/components/column-form";
+import { GenerationDrawer } from "@/features/generation/components/generation-drawer";
+import { MigrationDrawer } from "@/features/migration/components/migration-drawer";
+import { SqlDrawer } from "@/features/schemas/components/sql-drawer";
+import { PropertyPanel } from "@/features/schemas/components/property-panel";
+import { SchemaCanvas } from "@/features/schemas/components/schema-canvas";
 import { ReactFlowProvider } from "reactflow";
-import { TablePanel } from "@/components/schema/table-panel";
-import { ValidationBar } from "@/components/schema/validation-bar";
+import { TablePanel } from "@/features/schemas/components/table-panel";
+import { ValidationBar } from "@/features/schemas/components/validation-bar";
 import {
   useCreateTable,
   useDeleteColumn,
@@ -22,10 +22,10 @@ import {
   useDeleteTable,
   useSchema,
   useValidateSchema,
-} from "@/hooks/queries/use-schemas";
+} from "@/features/schemas/hooks/use-schemas";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
-import { useSchemaHistory } from "@/hooks/use-schema-history";
-import { useSchemaEditorStore } from "@/stores/schema.store";
+import { useSchemaHistory } from "@/features/schemas/hooks/use-schema-history";
+import { useSchemaEditorStore } from "@/features/schemas/stores/schema.store";
 import { TooltipIconButton } from "@/components/ui/tooltip-icon-button";
 
 interface Props {

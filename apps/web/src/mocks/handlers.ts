@@ -3,7 +3,7 @@
 import { http, HttpResponse } from "msw";
 import { z, type ZodType } from "zod";
 import { uid } from "@/lib/utils";
-import { validateSchema } from "@/lib/schema-validation";
+import { validateSchema } from "@/features/schemas/lib/schema-validation";
 import { getMockDb } from "./db";
 import {
   createColumnSchema,

@@ -20,9 +20,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
-import { useConnectionsList } from "@/hooks/queries/use-connections";
-import { useExecuteQuery } from "@/hooks/queries/use-connections";
-import type { QueryResult } from "@/api/connections.api";
+import { useConnectionsList } from "@/features/connections/hooks/use-connections";
+import { useExecuteQuery } from "@/features/connections/hooks/use-connections";
+import type { QueryResult } from "@/features/connections/api/connections.api";
 import { cn } from "@/lib/utils";
 
 const PLACEHOLDER = `-- SQL Query Runner
