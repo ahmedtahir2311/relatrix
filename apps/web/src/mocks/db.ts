@@ -5,11 +5,13 @@
  * page isn't reloaded. Replaces the future real backend with the same shapes.
  */
 
-import type { Schema } from "@/types/schema.types";
-import type { DbConnection } from "@/types/connection.types";
-import type { GenerationJob } from "@/types/generation.types";
-import type { MigrationJob } from "@/types/migration.types";
 import { CONNECTIONS, RECENT_JOBS, SCHEMAS } from "./fixtures";
+import type {
+  DbConnection,
+  GenerationJob,
+  MigrationJob,
+  Schema,
+} from "@relatrix/contracts";
 
 interface MockDb {
   schemas: Schema[];

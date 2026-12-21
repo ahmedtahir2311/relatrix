@@ -29,7 +29,7 @@ import type {
   UpdateColumnRequest,
   UpdateSchemaRequest,
   UpdateTableRequest,
-} from "@/types/schema.types";
+} from "@relatrix/contracts";
 
 export function useSchemasList(search?: string) {
   return useQuery({
@@ -113,7 +113,7 @@ export function useCreateTable(schemaId: string) {
 export function useUpdateTable(schemaId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (data: UpdateTableRequest) => updateTable(schemaId, data).then((r) => r.data),
+    mutationFn: (data: UpdateTableRequest & { id: string }) => updateTable(schemaId, data).then((r) => r.data),
     onMutate: async (data) => {
       await qc.cancelQueries({ queryKey: queryKeys.schema(schemaId) });
       return applyOptimistic(qc, schemaId, (s) => ({
@@ -147,7 +147,7 @@ export function useCreateColumn(schemaId: string) {
 export function useUpdateColumn(schemaId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (data: UpdateColumnRequest) => updateColumn(schemaId, data).then((r) => r.data),
+    mutationFn: (data: UpdateColumnRequest & { id: string }) => updateColumn(schemaId, data).then((r) => r.data),
     onSuccess: (data) => qc.setQueryData(queryKeys.schema(schemaId), data),
   });
 }

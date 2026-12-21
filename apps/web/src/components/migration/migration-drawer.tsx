@@ -3,7 +3,7 @@
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { MigrationPanel } from "./migration-panel";
-import type { Schema } from "@/types/schema.types";
+import type { Schema } from "@relatrix/contracts";
 
 interface Props {
   schema: Schema;

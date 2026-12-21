@@ -4,7 +4,10 @@ import { memo } from "react";
 import { EdgeLabelRenderer, getBezierPath, type EdgeProps } from "reactflow";
 import { useDeleteRelationship, useUpdateRelationship } from "@/hooks/queries/use-schemas";
 import { RELATIONSHIP_LABELS } from "@/lib/constants";
-import type { Relationship, RelationshipType } from "@/types/schema.types";
+import type {
+  Relationship,
+  RelationshipType,
+} from "@relatrix/contracts";
 
 export interface RelationshipEdgeData {
   relationship: Relationship;

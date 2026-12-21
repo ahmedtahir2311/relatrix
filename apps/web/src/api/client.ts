@@ -1,10 +1,13 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
 import { QueryClient } from "@tanstack/react-query";
-import type { ApiError, ApiResponse } from "@/types/api.types";
-import type { AuthSession } from "@/types/auth.types";
 import { useErrorStore } from "@/stores/error.store";
 import { useAuthStore } from "@/stores/auth.store";
 import { AUTH_STORAGE_KEY } from "@/lib/constants";
+import type {
+  ApiError,
+  ApiResponse,
+  AuthSession,
+} from "@relatrix/contracts";
 
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "/api";

@@ -102,7 +102,7 @@ export function ProgressConsole(): React.ReactElement {
               <div>
                 <div className="text-[10px] uppercase text-muted-foreground">Size</div>
                 <div className="font-mono">
-                  {exportInfo.sizeBytes != null ? formatBytes(exportInfo.sizeBytes) : "—"}
+                  {exportInfo.fileSizeBytes != null ? formatBytes(exportInfo.fileSizeBytes) : "—"}
                 </div>
               </div>
             </div>

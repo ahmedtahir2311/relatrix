@@ -1,10 +1,11 @@
-import { apiClient } from "./client";
-import type { ApiResponse, PaginatedResponse } from "@/types/api.types";
 import type {
-  GenerationConfig,
+  ApiResponse,
   GenerationEstimate,
   GenerationJob,
-} from "@/types/generation.types";
+  PaginatedResponse,
+  StartGenerationRequest,
+} from "@relatrix/contracts";
+import { apiClient } from "./client";
 
 export async function listGenerations(params?: {
   schemaId?: string;
@@ -20,14 +21,14 @@ export async function getGeneration(id: string): Promise<ApiResponse<GenerationJ
 }
 
 export async function estimateGeneration(
-  config: GenerationConfig,
+  config: StartGenerationRequest,
 ): Promise<ApiResponse<GenerationEstimate>> {
   const res = await apiClient.post("/generation/estimate", config);
   return res.data;
 }
 
 export async function startGeneration(
-  config: GenerationConfig,
+  config: StartGenerationRequest,
 ): Promise<ApiResponse<GenerationJob>> {
   const res = await apiClient.post("/generation/start", config);
   return res.data;

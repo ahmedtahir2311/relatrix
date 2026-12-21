@@ -14,10 +14,17 @@ import {
 } from "@/components/ui/select";
 import { useConnectionsList } from "@/hooks/queries/use-connections";
 import { usePreviewMigration, useStartMigration } from "@/hooks/queries/use-migrations";
-import type { MigrationFormat, MigrationMode, MigrationPreview } from "@/types/migration.types";
-import type { Schema } from "@/types/schema.types";
 import { cn } from "@/lib/utils";
 import { PreviewDialog } from "./preview-dialog";
+import type {
+  CreateMigrationJobRequest,
+  DbDialect,
+  MigrationFormat,
+  MigrationMode,
+  MigrationPreview,
+  PreviewMigrationRequest,
+  Schema,
+} from "@relatrix/contracts";
 
 interface Props {
   schema: Schema;
@@ -64,16 +71,17 @@ export function MigrationPanel({ schema }: Props): React.ReactElement {
   const previewMut = usePreviewMigration();
   const startMut = useStartMigration();
 
-  const config = {
-    schemaId: schema.id,
-    format,
-    mode,
-    connectionId: format === "DIRECT_APPLY" ? connectionId : undefined,
-  };
+  // A SQL file is written for PostgreSQL (there is no dialect picker yet);
+  // applying to a connection uses that connection's dialect.
+  const dialect: DbDialect =
+    format === "DIRECT_APPLY"
+      ? (connections.data?.find((c) => c.id === connectionId)?.dialect ?? "postgresql")
+      : "postgresql";
+  const previewConfig: PreviewMigrationRequest = { schemaId: schema.id, mode, dialect };
 
   const onPreview = async (): Promise<void> => {
     try {
-      const data = await previewMut.mutateAsync(config);
+      const data = await previewMut.mutateAsync(previewConfig);
       setPreview(data);
       setConfirmOpen(true);
     } catch (err) {
@@ -88,7 +96,7 @@ export function MigrationPanel({ schema }: Props): React.ReactElement {
     }
     setConnError(null);
     try {
-      const data = await previewMut.mutateAsync(config);
+      const data = await previewMut.mutateAsync(previewConfig);
       setPreview(data);
       setConfirmOpen(true);
     } catch (err) {
@@ -98,6 +106,13 @@ export function MigrationPanel({ schema }: Props): React.ReactElement {
 
   const onConfirmStart = async (): Promise<void> => {
     try {
+      let config: CreateMigrationJobRequest;
+      if (format === "DIRECT_APPLY") {
+        if (!connectionId) return; // onMigrate already asked for one
+        config = { format, schemaId: schema.id, mode, connectionId };
+      } else {
+        config = { format, schemaId: schema.id, mode, dialect };
+      }
       const job = await startMut.mutateAsync(config);
       setConfirmOpen(false);
       if (job.exportInfo) {

@@ -17,7 +17,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useCreateSchema } from "@/hooks/queries/use-schemas";
-import { createSchemaSchema } from "@/lib/validators";
+import { createSchemaSchema } from "@relatrix/contracts";
 import { cn } from "@/lib/utils";
 
 type FieldErrors = Partial<Record<"name" | "description", string>>;

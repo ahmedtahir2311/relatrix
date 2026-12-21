@@ -15,7 +15,7 @@ import {
 import type {
   CreateConnectionRequest,
   UpdateConnectionRequest,
-} from "@/types/connection.types";
+} from "@relatrix/contracts";
 
 type ProbeRequest = Omit<CreateConnectionRequest, 'name'>;
 
@@ -37,7 +37,7 @@ export function useCreateConnection() {
 export function useUpdateConnection() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (data: UpdateConnectionRequest) => updateConnection(data).then((r) => r.data),
+    mutationFn: (data: UpdateConnectionRequest & { id: string }) => updateConnection(data).then((r) => r.data),
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.connections() }),
   });
 }

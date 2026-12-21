@@ -13,7 +13,7 @@ import { useUpdateRelationship, useUpdateTable, useReplaceSchema } from "@/hooks
 import { useHistoryStore } from "@/stores/history.store";
 import { TABLE_COLORS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
-import type { Schema } from "@/types/schema.types";
+import type { Schema } from "@relatrix/contracts";
 
 const EMPTY_SNAPSHOTS: Schema[] = [];
 

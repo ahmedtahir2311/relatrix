@@ -87,7 +87,7 @@ export const mockGenerationTransport: GenerationTransport = {
             exportInfo: {
               format: job.config.exportFormat,
               fileName: `${schema.name}_seed_${uid("dl").replace("dl_", "")}.${job.config.exportFormat.toLowerCase()}`,
-              sizeBytes: totalRows * 240,
+              fileSizeBytes: totalRows * 240,
               downloadUrl: "#mock-download",
             },
             at: Date.now(),

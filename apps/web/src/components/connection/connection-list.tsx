@@ -43,8 +43,11 @@ import {
 } from "@/hooks/queries/use-connections";
 import { ConnectionForm } from "./connection-form";
 import { TooltipIconButton } from "@/components/ui/tooltip-icon-button";
-import type { DbConnection, TestConnectionResult } from "@/types/connection.types";
 import { cn } from "@/lib/utils";
+import type {
+  DbConnection,
+  TestConnectionResult,
+} from "@relatrix/contracts";
 
 const PAGE_SIZE = 10;
 
@@ -413,7 +416,7 @@ function ConnectionDetailModal({ connection: c, open, onOpenChange, onEdit }: De
             )}
           </div>
           <div className="flex flex-1 items-center gap-2.5 px-5 py-3.5">
-            <StatusDetail status={c.status} lastError={c.lastError} />
+            <StatusDetail status={c.status} lastError={c.lastError ?? undefined} />
           </div>
         </div>
 

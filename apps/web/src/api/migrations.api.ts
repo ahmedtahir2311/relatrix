@@ -1,16 +1,22 @@
+import type {
+  ApiResponse,
+  CreateMigrationJobRequest,
+  MigrationJob,
+  MigrationPreview,
+  PaginatedResponse,
+  PreviewMigrationRequest,
+} from "@relatrix/contracts";
 import { apiClient } from "./client";
-import type { ApiResponse, PaginatedResponse } from "@/types/api.types";
-import type { MigrationConfig, MigrationJob, MigrationPreview } from "@/types/migration.types";
 
 export async function previewMigration(
-  config: MigrationConfig,
+  config: PreviewMigrationRequest,
 ): Promise<ApiResponse<MigrationPreview>> {
   const res = await apiClient.post("/migration/preview", config);
   return res.data;
 }
 
 export async function startMigration(
-  config: MigrationConfig,
+  config: CreateMigrationJobRequest,
 ): Promise<ApiResponse<MigrationJob>> {
   const res = await apiClient.post("/migration/jobs", config);
   return res.data;

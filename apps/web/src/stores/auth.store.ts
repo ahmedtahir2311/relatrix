@@ -2,7 +2,10 @@
 
 import { create } from "zustand";
 import { AUTH_STORAGE_KEY } from "@/lib/constants";
-import type { AuthSession, User } from "@/types/auth.types";
+import type {
+  AuthSession,
+  User,
+} from "@relatrix/contracts";
 
 const STORAGE_KEY = AUTH_STORAGE_KEY;
 

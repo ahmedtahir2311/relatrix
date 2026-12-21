@@ -1,4 +1,4 @@
-import type { DataType } from "@/types/schema.types";
+import type { DataType } from "@relatrix/contracts";
 
 export const APP_NAME = "Relatrix";
 export const APP_TAGLINE = "Cross-Referenced Database Generator";

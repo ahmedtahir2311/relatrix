@@ -31,10 +31,13 @@ import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { GenerationPanel } from "@/components/generation/generation-panel";
 import { useGenerationsList } from "@/hooks/queries/use-generations";
 import { useSchemasList, useSchema } from "@/hooks/queries/use-schemas";
-import type { GenerationJob, JobStatus } from "@/types/generation.types";
-import type { SchemaSummary } from "@/types/schema.types";
 import { cn } from "@/lib/utils";
 import { formatNumber } from "@/lib/utils";
+import type {
+  GenerationJob,
+  GenerationJobStatus,
+  SchemaSummary,
+} from "@relatrix/contracts";
 
 const PAGE_SIZE = 10;
 
@@ -361,8 +364,8 @@ function ModalGenerationPanel({
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-function StatusBadge({ status }: { status: JobStatus }): React.ReactElement {
-  const map: Record<JobStatus, { label: string; className: string }> = {
+function StatusBadge({ status }: { status: GenerationJobStatus }): React.ReactElement {
+  const map: Record<GenerationJobStatus, { label: string; className: string }> = {
     pending:   { label: "Pending",   className: "bg-muted/40 text-muted-foreground" },
     running:   { label: "Running",   className: "bg-blue-500/15 text-blue-400" },
     completed: { label: "Completed", className: "bg-emerald-500/15 text-emerald-400" },

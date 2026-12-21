@@ -1,11 +1,12 @@
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { useSchemaValidation } from "./use-schema-validation";
-import type { Schema } from "@/types/schema.types";
+import type { Schema } from "@relatrix/contracts";
 
 const baseSchema = (): Schema => ({
   id: "s",
   name: "test",
+  description: null,
   version: 1,
   createdAt: "2026-04-30T00:00:00Z",
   updatedAt: "2026-04-30T00:00:00Z",
@@ -19,7 +20,7 @@ const baseSchema = (): Schema => ({
       positionX: 0,
       positionY: 0,
       columns: [
-        { id: "c1", tableId: "t1", name: "id", dataType: "UUID", isPrimaryKey: true, isNullable: false, isUnique: true, isForeignKey: false, position: 0 },
+        { id: "c1", tableId: "t1", name: "id", dataType: "UUID", isPrimaryKey: true, isNullable: false, isUnique: true, isForeignKey: false, defaultValue: null, fakerProvider: null, position: 0 },
       ],
     },
     {
@@ -31,8 +32,8 @@ const baseSchema = (): Schema => ({
       positionX: 200,
       positionY: 0,
       columns: [
-        { id: "c2", tableId: "t2", name: "id", dataType: "UUID", isPrimaryKey: true, isNullable: false, isUnique: true, isForeignKey: false, position: 0 },
-        { id: "c3", tableId: "t2", name: "user_id", dataType: "UUID", isPrimaryKey: false, isNullable: false, isUnique: false, isForeignKey: true, position: 1 },
+        { id: "c2", tableId: "t2", name: "id", dataType: "UUID", isPrimaryKey: true, isNullable: false, isUnique: true, isForeignKey: false, defaultValue: null, fakerProvider: null, position: 0 },
+        { id: "c3", tableId: "t2", name: "user_id", dataType: "UUID", isPrimaryKey: false, isNullable: false, isUnique: false, isForeignKey: true, defaultValue: null, fakerProvider: null, position: 1 },
       ],
     },
   ],

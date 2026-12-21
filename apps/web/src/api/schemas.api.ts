@@ -1,17 +1,19 @@
-import { apiClient } from "./client";
-import type { ApiResponse, PaginatedResponse } from "@/types/api.types";
 import type {
+  ApiResponse,
   CreateColumnRequest,
   CreateRelationshipRequest,
   CreateSchemaRequest,
   CreateTableRequest,
+  PaginatedResponse,
   Schema,
   SchemaSummary,
   UpdateColumnRequest,
   UpdateSchemaRequest,
+  UpdateRelationshipRequest,
   UpdateTableRequest,
   ValidationResult,
-} from "@/types/schema.types";
+} from "@relatrix/contracts";
+import { apiClient } from "./client";
 
 export async function listSchemas(params?: {
   offset?: number;
@@ -62,9 +64,9 @@ export async function createTable(
 
 export async function updateTable(
   schemaId: string,
-  data: UpdateTableRequest,
+  { id, ...patch }: UpdateTableRequest & { id: string },
 ): Promise<ApiResponse<Schema>> {
-  const res = await apiClient.patch(`/schemas/${schemaId}/tables/${data.id}`, data);
+  const res = await apiClient.patch(`/schemas/${schemaId}/tables/${id}`, patch);
   return res.data;
 }
 
@@ -83,9 +85,9 @@ export async function createColumn(
 
 export async function updateColumn(
   schemaId: string,
-  data: UpdateColumnRequest,
+  { id, ...patch }: UpdateColumnRequest & { id: string },
 ): Promise<ApiResponse<Schema>> {
-  const res = await apiClient.patch(`/schemas/${schemaId}/columns/${data.id}`, data);
+  const res = await apiClient.patch(`/schemas/${schemaId}/columns/${id}`, patch);
   return res.data;
 }
 
@@ -113,7 +115,7 @@ export async function deleteRelationship(
 export async function updateRelationship(
   schemaId: string,
   relationshipId: string,
-  data: Partial<CreateRelationshipRequest>,
+  data: UpdateRelationshipRequest,
 ): Promise<ApiResponse<Schema>> {
   const res = await apiClient.patch(`/schemas/${schemaId}/relationships/${relationshipId}`, data);
   return res.data;

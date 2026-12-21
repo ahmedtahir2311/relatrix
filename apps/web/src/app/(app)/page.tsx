@@ -327,9 +327,9 @@ export default function DashboardPage(): React.ReactElement {
                           {formatDistanceToNow(new Date(j.createdAt), { addSuffix: true })}
                         </div>
                       </div>
-                      {j.exportInfo?.sizeBytes && (
+                      {j.exportInfo?.fileSizeBytes && (
                         <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
-                          {formatBytes(j.exportInfo.sizeBytes)}
+                          {formatBytes(j.exportInfo.fileSizeBytes)}
                         </span>
                       )}
                     </li>

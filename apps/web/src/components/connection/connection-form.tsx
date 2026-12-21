@@ -30,10 +30,18 @@ import {
   useTestConnection,
   useUpdateConnection,
 } from "@/hooks/queries/use-connections";
-import { createConnectionSchema } from "@/lib/validators";
-import type { DbConnection, DbDialect, TestConnectionResult } from "@/types/connection.types";
-import type { ApiError } from "@/types/api.types";
+import { createConnectionSchema } from "@relatrix/contracts";
+import { z } from "zod";
+
+// When editing, an empty password keeps the saved one
+const editConnectionSchema = createConnectionSchema.extend({ password: z.string() });
 import { cn } from "@/lib/utils";
+import type {
+  ApiError,
+  DbConnection,
+  DbDialect,
+  TestConnectionResult,
+} from "@relatrix/contracts";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -215,16 +223,13 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
 
   const runValidation = (): FieldErrors => {
     const errors: FieldErrors = {};
-    const result = createConnectionSchema.safeParse({ name, dialect, host, port, database, username, password, ssl });
+    const schema = edit ? editConnectionSchema : createConnectionSchema;
+    const result = schema.safeParse({ name, dialect, host, port, database, username, password, ssl });
     if (!result.success) {
       for (const issue of result.error.issues) {
         const field = issue.path[0] as FieldKey;
         if (field && !errors[field]) errors[field] = issue.message;
       }
-    }
-    // Password required for new connections (schema allows empty for edit)
-    if (!edit && !password && !errors.password) {
-      errors.password = "Password is required";
     }
     return errors;
   };
@@ -276,15 +281,28 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
     setFieldErrors({});
     setFormError(null);
 
-    const parsed = createConnectionSchema.safeParse({ name, dialect, host, port, database, username, password, ssl });
-    if (!parsed.success) return null; // shouldn't happen, but guard
-
+    const values = { name, dialect, host, port, database, username, password, ssl };
     try {
       if (edit) {
-        const updated = await update.mutateAsync({ id: edit.id, ...parsed.data });
+        const parsed = editConnectionSchema.safeParse(values);
+        if (!parsed.success) return null; // runValidation already reported it
+        // The dialect of a saved connection can't change; an empty password keeps the saved one
+        const d = parsed.data;
+        const updated = await update.mutateAsync({
+          id: edit.id,
+          name: d.name,
+          host: d.host,
+          port: d.port,
+          database: d.database,
+          username: d.username,
+          ssl: d.ssl,
+          ...(d.password ? { password: d.password } : {}),
+        });
         toast.success("Connection saved");
         return updated.id;
       } else {
+        const parsed = createConnectionSchema.safeParse(values);
+        if (!parsed.success) return null; // runValidation already reported it
         const created = await create.mutateAsync(parsed.data);
         toast.success("Connection saved");
         return created.id;

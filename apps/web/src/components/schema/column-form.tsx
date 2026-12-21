@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { XCircle } from "lucide-react";
-import { z } from "zod";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -17,18 +16,18 @@ import {
 } from "@/components/ui/select";
 import { useUpdateColumn } from "@/hooks/queries/use-schemas";
 import { useSchemaEditorStore } from "@/stores/schema.store";
-import { DATA_TYPES, type Column, type DataType, type Schema } from "@/types/schema.types";
 import { FAKER_PROVIDERS_BY_TYPE } from "@/lib/constants";
 import { cn } from "@/lib/utils";
+import {
+  type Column,
+  createColumnSchema,
+  DATA_TYPES,
+  type DataType,
+  type Schema,
+} from "@relatrix/contracts";
 
-const columnSchema = z.object({
-  name: z
-    .string()
-    .min(1, "Column name is required")
-    .max(64, "Max 64 characters")
-    .regex(/^[a-zA-Z_][a-zA-Z0-9_]*$/, "Use letters, digits, underscores; must not start with a digit"),
-  defaultValue: z.string().max(255, "Max 255 characters").optional(),
-});
+// The same rules the API applies to these two fields
+const columnSchema = createColumnSchema.pick({ name: true, defaultValue: true });
 
 interface Props {
   schema: Schema;
@@ -152,7 +151,7 @@ export function ColumnForm({ schema }: Props): React.ReactElement | null {
               id="col-default"
               value={draft.defaultValue ?? ""}
               placeholder="e.g. now() · 'pending' · 0"
-              onChange={(e) => { setField("defaultValue", e.target.value || undefined); setDefaultError(null); }}
+              onChange={(e) => { setField("defaultValue", e.target.value || null); setDefaultError(null); }}
               className={cn("font-mono", defaultError && "border-danger/60 focus-visible:ring-danger/40")}
             />
           </FieldWrapper>
@@ -162,7 +161,7 @@ export function ColumnForm({ schema }: Props): React.ReactElement | null {
               <Label>Faker Provider</Label>
               <Select
                 value={draft.fakerProvider ?? "auto"}
-                onValueChange={(v) => setField("fakerProvider", v === "auto" ? undefined : v)}
+                onValueChange={(v) => setField("fakerProvider", v === "auto" ? null : v)}
               >
                 <SelectTrigger className="font-mono">
                   <SelectValue />

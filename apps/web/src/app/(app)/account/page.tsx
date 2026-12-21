@@ -12,16 +12,17 @@ import { Label } from "@/components/ui/label";
 import { useChangePassword, useSignOut, useUpdateProfile } from "@/hooks/queries/use-auth";
 import { useAuthStore } from "@/stores/auth.store";
 import { cn } from "@/lib/utils";
+import { nameSchema, passwordSchema as passwordRules } from "@relatrix/contracts";
 
 const profileSchema = z.object({
-  name: z.string().min(2, "Name must be at least 2 characters"),
+  name: nameSchema,
   email: z.string().min(1, "Email is required").email("Enter a valid email address"),
 });
 
 const passwordSchema = z
   .object({
     currentPassword: z.string().min(1, "Current password is required"),
-    newPassword: z.string().min(8, "New password must be at least 8 characters"),
+    newPassword: passwordRules,
     confirmPassword: z.string().min(1, "Please confirm your new password"),
   })
   .refine((d) => d.newPassword === d.confirmPassword, {

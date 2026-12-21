@@ -1,7 +1,7 @@
 "use client";
 
 import { create } from "zustand";
-import type { ApiError } from "@/types/api.types";
+import type { ApiError } from "@relatrix/contracts";
 
 interface ErrorEntry {
   id: string;

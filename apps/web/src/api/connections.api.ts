@@ -1,11 +1,12 @@
-import { apiClient } from "./client";
-import type { ApiResponse, PaginatedResponse } from "@/types/api.types";
 import type {
+  ApiResponse,
   CreateConnectionRequest,
   DbConnection,
+  PaginatedResponse,
   TestConnectionResult,
   UpdateConnectionRequest,
-} from "@/types/connection.types";
+} from "@relatrix/contracts";
+import { apiClient } from "./client";
 
 export async function listConnections(): Promise<PaginatedResponse<DbConnection>> {
   const res = await apiClient.get("/connections");
@@ -19,10 +20,11 @@ export async function createConnection(
   return res.data;
 }
 
-export async function updateConnection(
-  data: UpdateConnectionRequest,
-): Promise<ApiResponse<DbConnection>> {
-  const res = await apiClient.patch(`/connections/${data.id}`, data);
+export async function updateConnection({
+  id,
+  ...patch
+}: UpdateConnectionRequest & { id: string }): Promise<ApiResponse<DbConnection>> {
+  const res = await apiClient.patch(`/connections/${id}`, patch);
   return res.data;
 }
 
