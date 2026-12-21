@@ -1,4 +1,4 @@
-import type { GenerationJobConfig } from '../../database/schema/generation-jobs';
+import type { GenerationJobConfig } from '@relatrix/contracts';
 
 /** BullMQ queue that GenerationService enqueues to and GenerationProcessor consumes. */
 export const GENERATION_QUEUE = 'generation';

@@ -13,10 +13,21 @@ import {
 } from '../../database/schema';
 import { Paginated } from '../../common/paginated';
 import { findCircularDependencies } from '../../common/utils/topological-sort';
-import type { CreateSchemaDto, UpdateSchemaDto, QuerySchemasDto } from './dto/schema.dto';
-import type { CreateTableDto, UpdateTableDto } from './dto/table.dto';
-import type { CreateColumnDto, UpdateColumnDto } from './dto/column.dto';
-import type { CreateRelationshipDto, UpdateRelationshipDto, ReplaceSchemaBodyDto } from './dto/relationship.dto';
+import {
+  type CreateColumnDto,
+  type CreateRelationshipDto,
+  type CreateSchemaDto,
+  type CreateTableDto,
+  type QuerySchemasDto,
+  type ReplaceSchemaDto,
+  type UpdateColumnDto,
+  type UpdateRelationshipDto,
+  type UpdateSchemaDto,
+  type UpdateTableDto,
+  type ValidationIssue,
+  type ValidationResult,
+} from '@relatrix/contracts';
+import type { FullSchemaRow, SchemaSummaryRow } from './schema.presenter';
 
 @Injectable()
 export class SchemasService {
@@ -24,7 +35,7 @@ export class SchemasService {
 
   // ── Schema CRUD ────────────────────────────────────────────────────────────
 
-  async list(userId: string, query: QuerySchemasDto) {
+  async list(userId: string, query: QuerySchemasDto): Promise<Paginated<SchemaSummaryRow>> {
     const { offset, limit, search } = query;
 
     const conditions = [eq(schemas.userId, userId)];
@@ -35,14 +46,18 @@ export class SchemasService {
       this.db.db
         .select({
           id: schemas.id,
-          userId: schemas.userId,
           name: schemas.name,
           description: schemas.description,
           version: schemas.version,
           createdAt: schemas.createdAt,
           updatedAt: schemas.updatedAt,
+          // Written out in full: Drizzle renders ${schemas.id} as a bare "id",
+          // which inside these subqueries would mean the inner table's id.
           tableCount: sql<number>`(
-            SELECT COUNT(*)::int FROM tables WHERE tables.schema_id = ${schemas.id}
+            SELECT COUNT(*)::int FROM tables t WHERE t.schema_id = "schemas"."id"
+          )`,
+          relationshipCount: sql<number>`(
+            SELECT COUNT(*)::int FROM relationships r WHERE r.schema_id = "schemas"."id"
           )`,
         })
         .from(schemas)
@@ -89,7 +104,7 @@ export class SchemasService {
     return this.buildFullSchema(id);
   }
 
-  async replace(id: string, userId: string, dto: ReplaceSchemaBodyDto) {
+  async replace(id: string, userId: string, dto: ReplaceSchemaDto) {
     await this.assertOwnership(id, userId);
 
     await this.db.db.transaction(async (tx) => {
@@ -211,13 +226,13 @@ export class SchemasService {
     return { id };
   }
 
-  async validate(id: string, userId: string) {
+  async validate(id: string, userId: string): Promise<ValidationResult> {
     await this.assertOwnership(id, userId);
     const schema = await this.buildFullSchema(id);
-    // level/code naming matches the frontend's ValidationIssue type and its
-    // client-side validator (src/hooks/use-schema-validation.ts) exactly, so
-    // the two can't silently disagree on what the same issue is called.
-    const issues: Array<{ level: 'error' | 'warning'; code: string; message: string; tableId?: string; columnId?: string; relationshipId?: string }> = [];
+    // Issue codes match the web app's client-side validator
+    // (apps/web/src/hooks/use-schema-validation.ts), so the two can't
+    // disagree on what the same issue is called.
+    const issues: ValidationIssue[] = [];
 
     const tableNames = new Set<string>();
 
@@ -431,7 +446,7 @@ export class SchemasService {
       .where(eq(schemas.id, schemaId));
   }
 
-  private async buildFullSchema(schemaId: string) {
+  private async buildFullSchema(schemaId: string): Promise<FullSchemaRow> {
     const schema = await this.db.db.query.schemas.findFirst({
       where: (s, { eq: e }) => e(s.id, schemaId),
       with: {

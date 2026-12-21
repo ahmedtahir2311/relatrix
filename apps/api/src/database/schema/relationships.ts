@@ -1,20 +1,12 @@
 import { pgTable, uuid, integer, timestamp, pgEnum } from 'drizzle-orm/pg-core';
+import { ON_DELETE_ACTIONS, RELATIONSHIP_TYPES } from '@relatrix/contracts';
 import { schemas } from './schemas';
 import { tables } from './tables';
 import { columns } from './columns';
 
-export const relationshipTypeEnum = pgEnum('relationship_type', [
-  'ONE_TO_ONE',
-  'ONE_TO_MANY',
-  'MANY_TO_MANY',
-]);
+export const relationshipTypeEnum = pgEnum('relationship_type', RELATIONSHIP_TYPES);
 
-export const onDeleteActionEnum = pgEnum('on_delete_action', [
-  'CASCADE',
-  'SET_NULL',
-  'RESTRICT',
-  'NO_ACTION',
-]);
+export const onDeleteActionEnum = pgEnum('on_delete_action', ON_DELETE_ACTIONS);
 
 export const relationships = pgTable('relationships', {
   id: uuid('id').primaryKey().defaultRandom(),

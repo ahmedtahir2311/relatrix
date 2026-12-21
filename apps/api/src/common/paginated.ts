@@ -1,8 +1,4 @@
-export interface PaginationMeta {
-  total: number;
-  offset: number;
-  limit: number;
-}
+import type { PaginationMeta } from '@relatrix/contracts';
 
 /**
  * Wrap paginated results so TransformInterceptor can spread `meta`
@@ -13,4 +9,9 @@ export class Paginated<T> {
     public readonly data: T[],
     public readonly meta: PaginationMeta,
   ) {}
+
+  /** Map each item, typically through a presenter, keeping `meta`. */
+  map<U>(fn: (item: T) => U): Paginated<U> {
+    return new Paginated(this.data.map(fn), this.meta);
+  }
 }

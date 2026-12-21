@@ -8,10 +8,34 @@ import { SchemasService } from './schemas.service';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { AuthenticatedUser } from '../../common/auth/auth.types';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
-import { createSchemaSchema, updateSchemaSchema, querySchemasSchema } from './dto/schema.dto';
-import { createTableSchema, updateTableSchema } from './dto/table.dto';
-import { createColumnSchema, updateColumnSchema } from './dto/column.dto';
-import { createRelationshipSchema, updateRelationshipSchema, replaceSchemaBodySchema } from './dto/relationship.dto';
+import {
+  createColumnSchema,
+  createRelationshipSchema,
+  createSchemaSchema,
+  createTableSchema,
+  querySchemasSchema,
+  replaceSchemaSchema,
+  updateColumnSchema,
+  updateRelationshipSchema,
+  updateSchemaSchema,
+  updateTableSchema,
+  type CreateColumnDto,
+  type CreateRelationshipDto,
+  type CreateSchemaDto,
+  type CreateTableDto,
+  type DeletedResponse,
+  type QuerySchemasDto,
+  type ReplaceSchemaDto,
+  type Schema,
+  type SchemaSummary,
+  type UpdateColumnDto,
+  type UpdateRelationshipDto,
+  type UpdateSchemaDto,
+  type UpdateTableDto,
+  type ValidationResult,
+} from '@relatrix/contracts';
+import { Paginated } from '../../common/paginated';
+import { toSchema, toSchemaSummary } from './schema.presenter';
 
 @SkipThrottle()
 @ApiTags('schemas')
@@ -24,59 +48,59 @@ export class SchemasController {
 
   @Get()
   @ApiOperation({ summary: 'List schemas (paginated)' })
-  list(
+  async list(
     @CurrentUser() user: AuthenticatedUser,
-    @Query(new ZodValidationPipe(querySchemasSchema)) query: { offset: number; limit: number; search?: string },
-  ) {
-    return this.schemas.list(user.id, query);
+    @Query(new ZodValidationPipe(querySchemasSchema)) query: QuerySchemasDto,
+  ): Promise<Paginated<SchemaSummary>> {
+    return (await this.schemas.list(user.id, query)).map(toSchemaSummary);
   }
 
   @Post()
   @ApiOperation({ summary: 'Create a new schema' })
-  create(
+  async create(
     @CurrentUser() user: AuthenticatedUser,
-    @Body(new ZodValidationPipe(createSchemaSchema)) dto: { name: string; description?: string | null },
-  ) {
-    return this.schemas.create(user.id, dto);
+    @Body(new ZodValidationPipe(createSchemaSchema)) dto: CreateSchemaDto,
+  ): Promise<Schema> {
+    return toSchema(await this.schemas.create(user.id, dto));
   }
 
   @Get(':id')
   @ApiOperation({ summary: 'Get a full schema with tables, columns, and relationships' })
-  getOne(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
-    return this.schemas.getFullSchema(id, user.id);
+  async getOne(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string): Promise<Schema> {
+    return toSchema(await this.schemas.getFullSchema(id, user.id));
   }
 
   @Patch(':id')
   @ApiOperation({ summary: 'Partially update a schema (name, description)' })
-  update(
+  async update(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
-    @Body(new ZodValidationPipe(updateSchemaSchema)) dto: { name?: string; description?: string | null },
-  ) {
-    return this.schemas.update(id, user.id, dto);
+    @Body(new ZodValidationPipe(updateSchemaSchema)) dto: UpdateSchemaDto,
+  ): Promise<Schema> {
+    return toSchema(await this.schemas.update(id, user.id, dto));
   }
 
   @Put(':id')
   @ApiOperation({ summary: 'Full replace — used by auto-save to sync entire schema state' })
-  replace(
+  async replace(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
-    @Body(new ZodValidationPipe(replaceSchemaBodySchema)) dto: Parameters<SchemasService['replace']>[2],
-  ) {
-    return this.schemas.replace(id, user.id, dto);
+    @Body(new ZodValidationPipe(replaceSchemaSchema)) dto: ReplaceSchemaDto,
+  ): Promise<Schema> {
+    return toSchema(await this.schemas.replace(id, user.id, dto));
   }
 
   @Delete(':id')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Delete a schema' })
-  remove(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+  remove(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string): Promise<DeletedResponse> {
     return this.schemas.delete(id, user.id);
   }
 
   @Post(':id/validate')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Validate schema structure and return issues' })
-  validate(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+  validate(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string): Promise<ValidationResult> {
     return this.schemas.validate(id, user.id);
   }
 
@@ -84,101 +108,101 @@ export class SchemasController {
 
   @Post(':id/tables')
   @ApiOperation({ summary: 'Add a table to a schema' })
-  addTable(
+  async addTable(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') schemaId: string,
-    @Body(new ZodValidationPipe(createTableSchema)) dto: Parameters<SchemasService['addTable']>[2],
-  ) {
-    return this.schemas.addTable(schemaId, user.id, dto);
+    @Body(new ZodValidationPipe(createTableSchema)) dto: CreateTableDto,
+  ): Promise<Schema> {
+    return toSchema(await this.schemas.addTable(schemaId, user.id, dto));
   }
 
   @Patch(':id/tables/:tableId')
   @ApiOperation({ summary: 'Update a table' })
-  updateTable(
+  async updateTable(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') schemaId: string,
     @Param('tableId') tableId: string,
-    @Body(new ZodValidationPipe(updateTableSchema)) dto: Parameters<SchemasService['updateTable']>[3],
-  ) {
-    return this.schemas.updateTable(schemaId, tableId, user.id, dto);
+    @Body(new ZodValidationPipe(updateTableSchema)) dto: UpdateTableDto,
+  ): Promise<Schema> {
+    return toSchema(await this.schemas.updateTable(schemaId, tableId, user.id, dto));
   }
 
   @Delete(':id/tables/:tableId')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Delete a table (cascades columns and relationships)' })
-  deleteTable(
+  async deleteTable(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') schemaId: string,
     @Param('tableId') tableId: string,
-  ) {
-    return this.schemas.deleteTable(schemaId, tableId, user.id);
+  ): Promise<Schema> {
+    return toSchema(await this.schemas.deleteTable(schemaId, tableId, user.id));
   }
 
   // ── Columns ────────────────────────────────────────────────────────────────
 
   @Post(':id/columns')
   @ApiOperation({ summary: 'Add a column to a table' })
-  addColumn(
+  async addColumn(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') schemaId: string,
-    @Body(new ZodValidationPipe(createColumnSchema)) dto: Parameters<SchemasService['addColumn']>[2],
-  ) {
-    return this.schemas.addColumn(schemaId, user.id, dto);
+    @Body(new ZodValidationPipe(createColumnSchema)) dto: CreateColumnDto,
+  ): Promise<Schema> {
+    return toSchema(await this.schemas.addColumn(schemaId, user.id, dto));
   }
 
   @Patch(':id/columns/:columnId')
   @ApiOperation({ summary: 'Update a column' })
-  updateColumn(
+  async updateColumn(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') schemaId: string,
     @Param('columnId') columnId: string,
-    @Body(new ZodValidationPipe(updateColumnSchema)) dto: Parameters<SchemasService['updateColumn']>[3],
-  ) {
-    return this.schemas.updateColumn(schemaId, columnId, user.id, dto);
+    @Body(new ZodValidationPipe(updateColumnSchema)) dto: UpdateColumnDto,
+  ): Promise<Schema> {
+    return toSchema(await this.schemas.updateColumn(schemaId, columnId, user.id, dto));
   }
 
   @Delete(':id/columns/:columnId')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Delete a column' })
-  deleteColumn(
+  async deleteColumn(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') schemaId: string,
     @Param('columnId') columnId: string,
-  ) {
-    return this.schemas.deleteColumn(schemaId, columnId, user.id);
+  ): Promise<Schema> {
+    return toSchema(await this.schemas.deleteColumn(schemaId, columnId, user.id));
   }
 
   // ── Relationships ──────────────────────────────────────────────────────────
 
   @Post(':id/relationships')
   @ApiOperation({ summary: 'Add a relationship between tables' })
-  addRelationship(
+  async addRelationship(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') schemaId: string,
-    @Body(new ZodValidationPipe(createRelationshipSchema)) dto: Parameters<SchemasService['addRelationship']>[2],
-  ) {
-    return this.schemas.addRelationship(schemaId, user.id, dto);
+    @Body(new ZodValidationPipe(createRelationshipSchema)) dto: CreateRelationshipDto,
+  ): Promise<Schema> {
+    return toSchema(await this.schemas.addRelationship(schemaId, user.id, dto));
   }
 
   @Patch(':id/relationships/:relId')
   @ApiOperation({ summary: 'Update a relationship' })
-  updateRelationship(
+  async updateRelationship(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') schemaId: string,
     @Param('relId') relId: string,
-    @Body(new ZodValidationPipe(updateRelationshipSchema)) dto: Parameters<SchemasService['updateRelationship']>[3],
-  ) {
-    return this.schemas.updateRelationship(schemaId, relId, user.id, dto);
+    @Body(new ZodValidationPipe(updateRelationshipSchema)) dto: UpdateRelationshipDto,
+  ): Promise<Schema> {
+    return toSchema(await this.schemas.updateRelationship(schemaId, relId, user.id, dto));
   }
 
   @Delete(':id/relationships/:relId')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Delete a relationship' })
-  deleteRelationship(
+  async deleteRelationship(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') schemaId: string,
     @Param('relId') relId: string,
-  ) {
-    return this.schemas.deleteRelationship(schemaId, relId, user.id);
+  ): Promise<Schema> {
+    return toSchema(await this.schemas.deleteRelationship(schemaId, relId, user.id));
   }
 }

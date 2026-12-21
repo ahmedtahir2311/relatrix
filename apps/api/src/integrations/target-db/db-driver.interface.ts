@@ -1,21 +1,8 @@
-export interface TestConnectionResult {
-  ok: boolean;
-  latencyMs: number;
-  serverVersion?: string;
-  error?: string;
-}
+import type { QueryResult, TestConnectionResult } from '@relatrix/contracts';
 
-export interface QueryField {
-  name: string;
-}
-
-export interface QueryResult {
-  rows: Record<string, unknown>[];
-  fields: QueryField[];
-  rowCount: number;
-  command: string;
-  executionTimeMs: number;
-}
+// The drivers return these shapes straight to API clients, so they are the
+// contract types.
+export type { QueryField, QueryResult, TestConnectionResult } from '@relatrix/contracts';
 
 export interface IDbDriver {
   testConnection(): Promise<TestConnectionResult>;

@@ -14,26 +14,31 @@ import { RedisService } from '../../redis/redis.service';
 import { DrizzleService } from '../../database/drizzle.service';
 import { generationJobs } from '../../database/schema';
 import type { JwtPayload } from '../../common/auth/auth.types';
+import {
+  GENERATION_EVENTS,
+  GENERATION_NAMESPACE,
+  jobSubscriptionSchema,
+  type GenerationClientEvents,
+  type GenerationCompletedPayload,
+  type GenerationErrorPayload,
+  type GenerationProgressPayload,
+  type GenerationServerEvents,
+  type GenerationSubscribedPayload,
+} from '@relatrix/contracts';
 
-export interface ProgressPayload {
-  jobId: string;
-  stage: 'generating' | 'formatting' | 'seeding';
-  tableId?: string;
-  tableName?: string;
-  totalRowsGenerated: number;
-  totalRowsEstimated: number;
-  percentComplete: number;
-}
+type WsReply =
+  | { event: typeof GENERATION_EVENTS.subscribed; data: GenerationSubscribedPayload }
+  | { event: typeof GENERATION_EVENTS.error; data: GenerationErrorPayload };
 
 @WebSocketGateway({
-  namespace: 'generation',
+  namespace: GENERATION_NAMESPACE,
   cors: {
     origin: env.CORS_ORIGINS.split(',').map((o) => o.trim()),
     credentials: true,
   },
 })
 export class GenerationGateway implements OnGatewayInit {
-  @WebSocketServer() server!: Namespace;
+  @WebSocketServer() server!: Namespace<GenerationClientEvents, GenerationServerEvents>;
 
   constructor(
     private readonly jwt: JwtService,
@@ -65,11 +70,17 @@ export class GenerationGateway implements OnGatewayInit {
     });
   }
 
-  @SubscribeMessage('subscribe')
+  @SubscribeMessage(GENERATION_EVENTS.subscribe)
   async handleSubscribe(
     @ConnectedSocket() socket: Socket,
-    @MessageBody() jobId: string,
-  ) {
+    @MessageBody() body: unknown,
+  ): Promise<WsReply> {
+    // The body comes straight from the client: check it before it reaches SQL
+    const parsed = jobSubscriptionSchema.safeParse(body);
+    if (!parsed.success) {
+      return { event: GENERATION_EVENTS.error, data: { message: 'Invalid job ID' } };
+    }
+    const jobId = parsed.data;
     const userId = socket.data.userId as string;
 
     const [job] = await this.db.db
@@ -79,30 +90,31 @@ export class GenerationGateway implements OnGatewayInit {
       .limit(1);
 
     if (!job) {
-      return { event: 'error', data: { message: 'Job not found' } };
+      return { event: GENERATION_EVENTS.error, data: { message: 'Job not found' } };
     }
 
     void socket.join(`job:${jobId}`);
-    return { event: 'subscribed', data: { jobId } };
+    return { event: GENERATION_EVENTS.subscribed, data: { jobId } };
   }
 
-  @SubscribeMessage('unsubscribe')
+  @SubscribeMessage(GENERATION_EVENTS.unsubscribe)
   handleUnsubscribe(
     @ConnectedSocket() socket: Socket,
-    @MessageBody() jobId: string,
+    @MessageBody() body: unknown,
   ) {
-    void socket.leave(`job:${jobId}`);
+    const parsed = jobSubscriptionSchema.safeParse(body);
+    if (parsed.success) void socket.leave(`job:${parsed.data}`);
   }
 
-  emitProgress(jobId: string, payload: Omit<ProgressPayload, 'jobId'>) {
-    this.server.to(`job:${jobId}`).emit('progress', { jobId, ...payload });
+  emitProgress(jobId: string, payload: Omit<GenerationProgressPayload, 'jobId'>) {
+    this.server.to(`job:${jobId}`).emit(GENERATION_EVENTS.progress, { jobId, ...payload });
   }
 
-  emitCompleted(jobId: string, data: { rowsGenerated: number }) {
-    this.server.to(`job:${jobId}`).emit('completed', { jobId, ...data });
+  emitCompleted(jobId: string, data: Omit<GenerationCompletedPayload, 'jobId'>) {
+    this.server.to(`job:${jobId}`).emit(GENERATION_EVENTS.completed, { jobId, ...data });
   }
 
   emitFailed(jobId: string, error: string) {
-    this.server.to(`job:${jobId}`).emit('failed', { jobId, error });
+    this.server.to(`job:${jobId}`).emit(GENERATION_EVENTS.failed, { jobId, error });
   }
 }

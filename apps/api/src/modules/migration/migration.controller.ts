@@ -4,22 +4,22 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
-import { z } from 'zod';
 import { MigrationService } from './migration.service';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { AuthenticatedUser } from '../../common/auth/auth.types';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import {
-  previewMigrationSchema,
   createMigrationJobSchema,
-  PreviewMigrationDto,
-  CreateMigrationJobDto,
-} from './dto/migration.dto';
-
-const listJobsQuerySchema = z.object({
-  offset: z.coerce.number().int().min(0).default(0),
-  limit: z.coerce.number().int().min(1).max(100).default(20),
-});
+  listMigrationJobsQuerySchema,
+  previewMigrationSchema,
+  type CreateMigrationJobDto,
+  type MigrationJob,
+  type MigrationPreview,
+  type PaginationQueryDto,
+  type PreviewMigrationDto,
+} from '@relatrix/contracts';
+import { Paginated } from '../../common/paginated';
+import { toMigrationJob } from './migration.presenter';
 
 @ApiTags('migration')
 @ApiBearerAuth('access-token')
@@ -33,32 +33,32 @@ export class MigrationController {
   preview(
     @CurrentUser() user: AuthenticatedUser,
     @Body(new ZodValidationPipe(previewMigrationSchema)) dto: PreviewMigrationDto,
-  ) {
+  ): Promise<MigrationPreview> {
     return this.migration.preview(user.id, dto);
   }
 
   @Post('jobs')
   @ApiOperation({ summary: 'Create a migration job — SQL_FILE stores the DDL, DIRECT_APPLY also executes it' })
-  create(
+  async create(
     @CurrentUser() user: AuthenticatedUser,
     @Body(new ZodValidationPipe(createMigrationJobSchema)) dto: CreateMigrationJobDto,
-  ) {
-    return this.migration.create(user.id, dto);
+  ): Promise<MigrationJob> {
+    return toMigrationJob(await this.migration.create(user.id, dto));
   }
 
   @Get('jobs')
   @ApiOperation({ summary: 'List migration jobs (paginated, newest first)' })
-  list(
+  async list(
     @CurrentUser() user: AuthenticatedUser,
-    @Query(new ZodValidationPipe(listJobsQuerySchema)) query: { offset: number; limit: number },
-  ) {
-    return this.migration.list(user.id, query.offset, query.limit);
+    @Query(new ZodValidationPipe(listMigrationJobsQuerySchema)) query: PaginationQueryDto,
+  ): Promise<Paginated<MigrationJob>> {
+    return (await this.migration.list(user.id, query.offset, query.limit)).map(toMigrationJob);
   }
 
   @Get('jobs/:id')
-  @ApiOperation({ summary: 'Get a migration job including the generated SQL' })
-  getOne(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
-    return this.migration.getOne(id, user.id);
+  @ApiOperation({ summary: 'Get a migration job (download the SQL from exportInfo.downloadUrl)' })
+  async getOne(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string): Promise<MigrationJob> {
+    return toMigrationJob(await this.migration.getOne(id, user.id));
   }
 
   @Get('jobs/:id/download')
@@ -69,8 +69,7 @@ export class MigrationController {
     @Param('id') id: string,
     @Res() res: Response,
   ) {
-    const job = await this.migration.getOne(id, user.id);
-    const info = job.exportInfo;
+    const info = await this.migration.getExport(id, user.id);
     if (!info?.sql) {
       res.status(404).json({ success: false, error: { code: 'NOT_READY', message: 'SQL not available' } });
       return;

@@ -7,16 +7,26 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { DrizzleService } from '../../database/drizzle.service';
-import { generationJobs } from '../../database/schema';
-import type { GenerationEstimate } from '../../database/schema/generation-jobs';
+import { EXPORT_CONTENT_KEYS, generationJobs, type StoredExportInfo } from '../../database/schema';
 import { Paginated } from '../../common/paginated';
 import { topologicalSort } from './faker/faker.engine';
-import type { StartGenerationDto } from './dto/start-generation.dto';
 import { GENERATION_QUEUE, type GenerationJobData } from './generation.queue';
+import {
+  type CancelGenerationResponse,
+  type GenerationEstimate,
+  type GenerationExportInfo,
+  type StartGenerationDto,
+} from '@relatrix/contracts';
+import type { GenerationJobSummaryRow } from './generation.presenter';
+
+// Never select the owner or the export's file content for job responses:
+// the content can be megabytes and job status is polled.
+const exportInfoWithoutContent = sql<GenerationExportInfo | null>`(${generationJobs.exportInfo} ${sql.raw(
+  EXPORT_CONTENT_KEYS.map((k) => `- '${k}'`).join(' '),
+)})`;
 
 const SAFE_JOB_COLS = {
   id: generationJobs.id,
-  userId: generationJobs.userId,
   schemaId: generationJobs.schemaId,
   schemaName: generationJobs.schemaName,
   status: generationJobs.status,
@@ -24,6 +34,7 @@ const SAFE_JOB_COLS = {
   estimate: generationJobs.estimate,
   rowsGenerated: generationJobs.rowsGenerated,
   rowsEstimated: generationJobs.rowsEstimated,
+  exportInfo: exportInfoWithoutContent,
   errorInfo: generationJobs.errorInfo,
   createdAt: generationJobs.createdAt,
   startedAt: generationJobs.startedAt,
@@ -73,7 +84,7 @@ export class GenerationService {
     };
   }
 
-  async start(userId: string, dto: StartGenerationDto) {
+  async start(userId: string, dto: StartGenerationDto): Promise<GenerationJobSummaryRow> {
     const schema = await this.loadSchema(dto.schemaId, userId);
     const estimate = await this.estimate(userId, dto);
 
@@ -108,7 +119,7 @@ export class GenerationService {
     return job;
   }
 
-  async list(userId: string, offset: number, limit: number) {
+  async list(userId: string, offset: number, limit: number): Promise<Paginated<GenerationJobSummaryRow>> {
     const where = eq(generationJobs.userId, userId);
 
     const [rows, [{ total }]] = await Promise.all([
@@ -128,9 +139,9 @@ export class GenerationService {
     return new Paginated(rows, { total, offset, limit });
   }
 
-  async getOne(id: string, userId: string) {
+  async getOne(id: string, userId: string): Promise<GenerationJobSummaryRow> {
     const [job] = await this.db.db
-      .select()
+      .select(SAFE_JOB_COLS)
       .from(generationJobs)
       .where(and(eq(generationJobs.id, id), eq(generationJobs.userId, userId)))
       .limit(1);
@@ -139,7 +150,19 @@ export class GenerationService {
     return job;
   }
 
-  async cancel(id: string, userId: string): Promise<{ id: string; status: string }> {
+  /** The export including its file content, for the download endpoint. */
+  async getExport(id: string, userId: string): Promise<StoredExportInfo | null> {
+    const [job] = await this.db.db
+      .select({ exportInfo: generationJobs.exportInfo })
+      .from(generationJobs)
+      .where(and(eq(generationJobs.id, id), eq(generationJobs.userId, userId)))
+      .limit(1);
+
+    if (!job) throw new NotFoundException('Generation job not found');
+    return job.exportInfo;
+  }
+
+  async cancel(id: string, userId: string): Promise<CancelGenerationResponse> {
     const job = await this.getOne(id, userId);
 
     if (job.status === 'completed' || job.status === 'failed' || job.status === 'cancelled') {

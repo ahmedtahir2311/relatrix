@@ -4,7 +4,8 @@ import { Job } from 'bullmq';
 import { and, eq } from 'drizzle-orm';
 import { DrizzleService } from '../../database/drizzle.service';
 import { generationJobs, dbConnections } from '../../database/schema';
-import type { GenerationJobConfig, ExportInfo } from '../../database/schema/generation-jobs';
+import type { GenerationJobConfig } from '@relatrix/contracts';
+import type { StoredExportInfo } from '../../database/schema/generation-jobs';
 import { DbDriverFactory } from '../../integrations/target-db/db-driver.factory';
 import { GenerationGateway } from './generation.gateway';
 import { GENERATION_QUEUE, type GenerationJobData } from './generation.queue';
@@ -149,7 +150,7 @@ export class GenerationProcessor extends WorkerHost {
     schemaName: string,
     jobId: string,
     userId: string,
-  ): Promise<ExportInfo> {
+  ): Promise<StoredExportInfo> {
     const ts = new Date().toISOString().replace(/[:.]/g, '-');
     const baseName = `${schemaName.replace(/\s+/g, '_')}_${ts}`;
     const downloadUrl = `/api/generation/jobs/${jobId}/export`;

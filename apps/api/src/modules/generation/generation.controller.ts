@@ -8,13 +8,17 @@ import { GenerationService } from './generation.service';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { AuthenticatedUser } from '../../common/auth/auth.types';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
-import { z } from 'zod';
-import { startGenerationSchema, StartGenerationDto } from './dto/start-generation.dto';
-
-const listJobsQuerySchema = z.object({
-  offset: z.coerce.number().int().min(0).default(0),
-  limit: z.coerce.number().int().min(1).max(100).default(20),
-});
+import {
+  listGenerationJobsQuerySchema,
+  startGenerationSchema,
+  type CancelGenerationResponse,
+  type GenerationEstimate,
+  type GenerationJob,
+  type PaginationQueryDto,
+  type StartGenerationDto,
+} from '@relatrix/contracts';
+import { Paginated } from '../../common/paginated';
+import { toGenerationJob } from './generation.presenter';
 
 @ApiTags('generation')
 @ApiBearerAuth('access-token')
@@ -28,38 +32,38 @@ export class GenerationController {
   estimate(
     @CurrentUser() user: AuthenticatedUser,
     @Body(new ZodValidationPipe(startGenerationSchema)) dto: StartGenerationDto,
-  ) {
+  ): Promise<GenerationEstimate> {
     return this.generation.estimate(user.id, dto);
   }
 
   @Post('start')
   @ApiOperation({ summary: 'Create and enqueue a generation job' })
-  start(
+  async start(
     @CurrentUser() user: AuthenticatedUser,
     @Body(new ZodValidationPipe(startGenerationSchema)) dto: StartGenerationDto,
-  ) {
-    return this.generation.start(user.id, dto);
+  ): Promise<GenerationJob> {
+    return toGenerationJob(await this.generation.start(user.id, dto));
   }
 
   @Get('jobs')
   @ApiOperation({ summary: 'List generation jobs (paginated, newest first)' })
-  list(
+  async list(
     @CurrentUser() user: AuthenticatedUser,
-    @Query(new ZodValidationPipe(listJobsQuerySchema)) query: { offset: number; limit: number },
-  ) {
-    return this.generation.list(user.id, query.offset, query.limit);
+    @Query(new ZodValidationPipe(listGenerationJobsQuerySchema)) query: PaginationQueryDto,
+  ): Promise<Paginated<GenerationJob>> {
+    return (await this.generation.list(user.id, query.offset, query.limit)).map(toGenerationJob);
   }
 
   @Get('jobs/:id')
-  @ApiOperation({ summary: 'Get a generation job including export content' })
-  getOne(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
-    return this.generation.getOne(id, user.id);
+  @ApiOperation({ summary: 'Get a generation job (download the export from exportInfo.downloadUrl)' })
+  async getOne(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string): Promise<GenerationJob> {
+    return toGenerationJob(await this.generation.getOne(id, user.id));
   }
 
   @Delete('jobs/:id')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Cancel a pending job or acknowledge a completed/failed one' })
-  cancel(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+  cancel(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string): Promise<CancelGenerationResponse> {
     return this.generation.cancel(id, user.id);
   }
 
@@ -71,8 +75,7 @@ export class GenerationController {
     @Param('id') id: string,
     @Res() res: Response,
   ) {
-    const job = await this.generation.getOne(id, user.id);
-    const info = job.exportInfo;
+    const info = await this.generation.getExport(id, user.id);
     if (!info) {
       res.status(404).json({ success: false, error: { code: 'NOT_READY', message: 'Export not ready' } });
       return;

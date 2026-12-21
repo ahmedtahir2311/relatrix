@@ -1,19 +1,8 @@
 import { pgTable, uuid, text, boolean, integer, timestamp, pgEnum } from 'drizzle-orm/pg-core';
+import { DATA_TYPES } from '@relatrix/contracts';
 import { tables } from './tables';
 
-export const dataTypeEnum = pgEnum('data_type', [
-  'VARCHAR',
-  'TEXT',
-  'INTEGER',
-  'BIGINT',
-  'DECIMAL',
-  'BOOLEAN',
-  'TIMESTAMP',
-  'DATE',
-  'UUID',
-  'SERIAL',
-  'JSON',
-]);
+export const dataTypeEnum = pgEnum('data_type', DATA_TYPES);
 
 export const columns = pgTable('columns', {
   id: uuid('id').primaryKey().defaultRandom(),

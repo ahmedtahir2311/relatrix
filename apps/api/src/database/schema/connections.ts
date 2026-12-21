@@ -1,9 +1,10 @@
 import { pgTable, uuid, text, integer, boolean, timestamp, pgEnum } from 'drizzle-orm/pg-core';
+import { CONNECTION_STATUSES, DB_DIALECTS } from '@relatrix/contracts';
 import { users } from './users';
 
-export const dbDialectEnum = pgEnum('db_dialect', ['postgresql', 'mysql']);
+export const dbDialectEnum = pgEnum('db_dialect', DB_DIALECTS);
 
-export const connectionStatusEnum = pgEnum('connection_status', ['untested', 'ok', 'failed']);
+export const connectionStatusEnum = pgEnum('connection_status', CONNECTION_STATUSES);
 
 export const dbConnections = pgTable('db_connections', {
   id: uuid('id').primaryKey().defaultRandom(),

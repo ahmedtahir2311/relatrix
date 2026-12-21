@@ -32,6 +32,7 @@
     "@nestjs/swagger": "^11.4.8",
     "@nestjs/throttler": "^6.8.0",
     "@nestjs/websockets": "^11.2.14",
+    "@relatrix/contracts": "workspace:*",
     "bcryptjs": "^3.0.3",
     "bullmq": "^5.81.6",
     "compression": "^1.8.2",

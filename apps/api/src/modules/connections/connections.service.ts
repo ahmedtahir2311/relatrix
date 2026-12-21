@@ -10,9 +10,11 @@ import { dbConnections } from '../../database/schema';
 import { CryptoService } from '../../common/security/crypto.service';
 import { DbDriverFactory } from '../../integrations/target-db/db-driver.factory';
 import { Paginated } from '../../common/paginated';
-import type { CreateConnectionDto } from './dto/create-connection.dto';
-import type { UpdateConnectionDto } from './dto/update-connection.dto';
-import type { ProbeConnectionDto } from './dto/probe-connection.dto';
+import {
+  type CreateConnectionDto,
+  type ProbeConnectionDto,
+  type UpdateConnectionDto,
+} from '@relatrix/contracts';
 
 // Never expose passwordEncrypted to the API consumer
 const SAFE_COLUMNS = {

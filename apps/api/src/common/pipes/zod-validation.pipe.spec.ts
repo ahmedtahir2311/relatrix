@@ -2,12 +2,15 @@ import { BadRequestException } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { z } from 'zod';
 import { ZodValidationPipe } from './zod-validation.pipe';
-import { createColumnSchema, updateColumnSchema } from '../../modules/schemas/dto/column.dto';
-import { updateTableSchema } from '../../modules/schemas/dto/table.dto';
-import { updateRelationshipSchema } from '../../modules/schemas/dto/relationship.dto';
-import { updateConnectionSchema } from '../../modules/connections/dto/update-connection.dto';
-import { updateSchemaSchema } from '../../modules/schemas/dto/schema.dto';
-import { startGenerationSchema } from '../../modules/generation/dto/start-generation.dto';
+import {
+  createColumnSchema,
+  startGenerationSchema,
+  updateColumnSchema,
+  updateConnectionSchema,
+  updateRelationshipSchema,
+  updateSchemaSchema,
+  updateTableSchema,
+} from '@relatrix/contracts';
 
 function validationError(fn: () => unknown): { code: string; message: string; details: unknown } {
   try {
@@ -45,7 +48,7 @@ describe('ZodValidationPipe', () => {
     expect(body.message).toBe('Validation failed');
     expect(body.details).toEqual({
       tableId: ['Invalid table ID'],
-      name: ['Must be a valid SQL identifier'],
+      name: ['Use letters, digits and underscores, and do not start with a digit'],
     });
   });
 

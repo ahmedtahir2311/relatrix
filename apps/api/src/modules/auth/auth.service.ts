@@ -13,17 +13,21 @@ import { eq, and, gt, isNull } from 'drizzle-orm';
 import { DrizzleService } from '../../database/drizzle.service';
 import { passwordResetTokens } from '../../database/schema';
 import { RedisService } from '../../redis/redis.service';
-import { UsersService } from '../users';
+import { UsersService, toUser } from '../users';
 import { EmailService } from '../../integrations/email/email.service';
 import { env } from '../../config/env';
 import type { JwtPayload } from '../../common/auth/auth.types';
-import type { SignUpDto } from './dto/sign-up.dto';
-import type { SignInDto } from './dto/sign-in.dto';
-import type { UpdateProfileDto } from './dto/update-profile.dto';
-import type { ForgotPasswordDto } from './dto/forgot-password.dto';
-import type { ResetPasswordDto } from './dto/reset-password.dto';
-import type { ChangePasswordDto } from './dto/change-password.dto';
-import type { RefreshTokenDto } from './dto/refresh-token.dto';
+import {
+  type ChangePasswordDto,
+  type ForgotPasswordDto,
+  type RefreshTokenDto,
+  type ResetPasswordDto,
+  type SignInDto,
+  type SignUpDto,
+  type UpdateProfileDto,
+  type AuthSession,
+  type User,
+} from '@relatrix/contracts';
 
 const BCRYPT_ROUNDS = 12;
 const RESET_TOKEN_EXPIRES_MINUTES = 60;
@@ -42,7 +46,7 @@ export class AuthService {
 
   // ── Sign-up ────────────────────────────────────────────────────────────────
 
-  async signUp(dto: SignUpDto) {
+  async signUp(dto: SignUpDto): Promise<AuthSession> {
     const existing = await this.users.findByEmail(dto.email);
     if (existing) throw new ConflictException('An account with this email already exists');
 
@@ -52,12 +56,12 @@ export class AuthService {
     await this.email.sendWelcome(user.email, user.name);
 
     const tokens = await this.signTokenPair(user.id, user.email);
-    return { user: this.users.toProfile(user), ...tokens };
+    return { user: toUser(user), ...tokens };
   }
 
   // ── Sign-in ────────────────────────────────────────────────────────────────
 
-  async signIn(dto: SignInDto) {
+  async signIn(dto: SignInDto): Promise<AuthSession> {
     const user = await this.users.findByEmail(dto.email);
 
     // Always run bcrypt to prevent timing attacks even when user not found
@@ -69,7 +73,7 @@ export class AuthService {
     }
 
     const tokens = await this.signTokenPair(user.id, user.email);
-    return { user: this.users.toProfile(user), ...tokens };
+    return { user: toUser(user), ...tokens };
   }
 
   // ── Sign-out ───────────────────────────────────────────────────────────────
@@ -83,7 +87,7 @@ export class AuthService {
 
   // ── Refresh ────────────────────────────────────────────────────────────────
 
-  async refresh(dto: RefreshTokenDto) {
+  async refresh(dto: RefreshTokenDto): Promise<AuthSession> {
     let payload: { sub: string; jti: string; email: string; type?: string };
     try {
       payload = this.jwt.verify(dto.refreshToken) as typeof payload;
@@ -105,18 +109,18 @@ export class AuthService {
     if (!user) throw new UnauthorizedException('User no longer exists');
 
     const tokens = await this.signTokenPair(user.id, user.email);
-    return { user: this.users.toProfile(user), ...tokens };
+    return { user: toUser(user), ...tokens };
   }
 
   // ── Profile ────────────────────────────────────────────────────────────────
 
-  async getMe(userId: string) {
+  async getMe(userId: string): Promise<User> {
     const user = await this.users.findById(userId);
     if (!user) throw new NotFoundException('User not found');
-    return this.users.toProfile(user);
+    return toUser(user);
   }
 
-  async updateMe(userId: string, dto: UpdateProfileDto) {
+  async updateMe(userId: string, dto: UpdateProfileDto): Promise<User> {
     if (dto.email) {
       const existing = await this.users.findByEmail(dto.email);
       if (existing && existing.id !== userId) {
@@ -130,7 +134,7 @@ export class AuthService {
       ...(dto.avatarUrl !== undefined && { avatarUrl: dto.avatarUrl }),
     });
 
-    return this.users.toProfile(updated);
+    return toUser(updated);
   }
 
   // ── Forgot password ────────────────────────────────────────────────────────
@@ -213,7 +217,10 @@ export class AuthService {
 
   // ── Helpers ────────────────────────────────────────────────────────────────
 
-  private async signTokenPair(userId: string, userEmail: string) {
+  private async signTokenPair(
+    userId: string,
+    userEmail: string,
+  ): Promise<Omit<AuthSession, 'user'>> {
     const jti = crypto.randomUUID();
     const rtjti = crypto.randomUUID();
 

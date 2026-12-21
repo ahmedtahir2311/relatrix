@@ -39,11 +39,4 @@ export class UsersService {
     if (!updated) throw new NotFoundException('User not found');
     return updated;
   }
-
-  /** Strip password hash before returning to client */
-  toProfile(user: User) {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { passwordHash, ...profile } = user;
-    return profile;
-  }
 }

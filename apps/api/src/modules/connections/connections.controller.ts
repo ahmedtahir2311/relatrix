@@ -8,10 +8,23 @@ import { ConnectionsService } from './connections.service';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { AuthenticatedUser } from '../../common/auth/auth.types';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
-import { createConnectionSchema, CreateConnectionDto } from './dto/create-connection.dto';
-import { updateConnectionSchema, UpdateConnectionDto } from './dto/update-connection.dto';
-import { probeConnectionSchema, ProbeConnectionDto } from './dto/probe-connection.dto';
-import { executeQuerySchema, ExecuteQueryDto } from './dto/execute-query.dto';
+import {
+  createConnectionSchema,
+  executeQuerySchema,
+  probeConnectionSchema,
+  updateConnectionSchema,
+  type CreateConnectionDto,
+  type ExecuteQueryDto,
+  type ProbeConnectionDto,
+  type UpdateConnectionDto,
+  type ConnectionCredentials,
+  type DbConnection,
+  type DeletedResponse,
+  type QueryResult,
+  type TestConnectionResult,
+} from '@relatrix/contracts';
+import { Paginated } from '../../common/paginated';
+import { toDbConnection } from './connection.presenter';
 
 @ApiTags('connections')
 @ApiBearerAuth('access-token')
@@ -21,17 +34,17 @@ export class ConnectionsController {
 
   @Get()
   @ApiOperation({ summary: 'List all saved DB connections for the current user' })
-  list(@CurrentUser() user: AuthenticatedUser) {
-    return this.connections.list(user.id);
+  async list(@CurrentUser() user: AuthenticatedUser): Promise<Paginated<DbConnection>> {
+    return (await this.connections.list(user.id)).map(toDbConnection);
   }
 
   @Post()
   @ApiOperation({ summary: 'Save a new DB connection (password is encrypted at rest)' })
-  create(
+  async create(
     @CurrentUser() user: AuthenticatedUser,
     @Body(new ZodValidationPipe(createConnectionSchema)) dto: CreateConnectionDto,
-  ) {
-    return this.connections.create(user.id, dto);
+  ): Promise<DbConnection> {
+    return toDbConnection(await this.connections.create(user.id, dto));
   }
 
   @Post('probe')
@@ -40,24 +53,24 @@ export class ConnectionsController {
   probe(
     @CurrentUser() _user: AuthenticatedUser,
     @Body(new ZodValidationPipe(probeConnectionSchema)) dto: ProbeConnectionDto,
-  ) {
+  ): Promise<TestConnectionResult> {
     return this.connections.probe(dto);
   }
 
   @Patch(':id')
   @ApiOperation({ summary: 'Update a DB connection; any credential change resets status to untested' })
-  update(
+  async update(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
     @Body(new ZodValidationPipe(updateConnectionSchema)) dto: UpdateConnectionDto,
-  ) {
-    return this.connections.update(id, user.id, dto);
+  ): Promise<DbConnection> {
+    return toDbConnection(await this.connections.update(id, user.id, dto));
   }
 
   @Delete(':id')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Delete a DB connection' })
-  remove(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+  remove(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string): Promise<DeletedResponse> {
     return this.connections.delete(id, user.id);
   }
 
@@ -68,21 +81,24 @@ export class ConnectionsController {
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
     @Body(new ZodValidationPipe(executeQuerySchema)) dto: ExecuteQueryDto,
-  ) {
+  ): Promise<QueryResult> {
     return this.connections.executeQuery(id, user.id, dto.sql);
   }
 
   @Get(':id/credentials')
   @Throttle({ sensitive: { ttl: 60_000, limit: 10 } })
   @ApiOperation({ summary: 'Reveal decrypted password for a saved connection' })
-  revealCredentials(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+  revealCredentials(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+  ): Promise<ConnectionCredentials> {
     return this.connections.revealCredentials(id, user.id);
   }
 
   @Post(':id/test')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Test a DB connection (5s timeout); persists status in DB' })
-  test(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+  test(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string): Promise<TestConnectionResult> {
     return this.connections.test(id, user.id);
   }
 }

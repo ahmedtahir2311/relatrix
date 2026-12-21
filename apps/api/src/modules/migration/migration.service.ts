@@ -6,12 +6,33 @@ import {
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { DrizzleService } from '../../database/drizzle.service';
 import { migrationJobs, dbConnections } from '../../database/schema';
-import type { MigrationExportInfo } from '../../database/schema/migration-jobs';
+import type { StoredMigrationExportInfo } from '../../database/schema/migration-jobs';
 import { DbDriverFactory } from '../../integrations/target-db/db-driver.factory';
 import { Paginated } from '../../common/paginated';
 import { buildSQL, buildTableSql } from './sql-builder';
 import type { TableDef, RelationshipDef } from './sql-builder';
-import type { PreviewMigrationDto, CreateMigrationJobDto } from './dto/migration.dto';
+import {
+  type CreateMigrationJobDto,
+  type PreviewMigrationDto,
+  type DbDialect,
+  type MigrationExportInfo,
+  type MigrationPreview,
+} from '@relatrix/contracts';
+import type { MigrationJobSummaryRow } from './migration.presenter';
+
+// Job responses leave out the stored SQL; only the download endpoint reads it.
+const SUMMARY_COLS = {
+  id: migrationJobs.id,
+  schemaId: migrationJobs.schemaId,
+  schemaName: migrationJobs.schemaName,
+  status: migrationJobs.status,
+  config: migrationJobs.config,
+  tablesApplied: migrationJobs.tablesApplied,
+  errorInfo: migrationJobs.errorInfo,
+  exportInfo: sql<MigrationExportInfo | null>`(${migrationJobs.exportInfo} - 'sql')`,
+  createdAt: migrationJobs.createdAt,
+  completedAt: migrationJobs.completedAt,
+} as const;
 
 @Injectable()
 export class MigrationService {
@@ -22,7 +43,7 @@ export class MigrationService {
 
   // ── Preview (no job record) ────────────────────────────────────────────────
 
-  async preview(userId: string, dto: PreviewMigrationDto) {
+  async preview(userId: string, dto: PreviewMigrationDto): Promise<MigrationPreview> {
     const schema = await this.loadSchema(dto.schemaId, userId);
     const { tables, relationships } = this.extractDefs(schema);
 
@@ -53,12 +74,16 @@ export class MigrationService {
 
   // ── Create + run migration job ─────────────────────────────────────────────
 
-  async create(userId: string, dto: CreateMigrationJobDto) {
+  async create(userId: string, dto: CreateMigrationJobDto): Promise<MigrationJobSummaryRow> {
     const schema = await this.loadSchema(dto.schemaId, userId);
 
-    // For DIRECT_APPLY, infer dialect from the connection
-    let dialect = dto.dialect as 'postgresql' | 'mysql';
-    if (dto.format === 'DIRECT_APPLY' && dto.connectionId) {
+    // SQL_FILE names its dialect; DIRECT_APPLY uses the connection's
+    let dialect: DbDialect;
+    let connectionId: string | undefined;
+    if (dto.format === 'SQL_FILE') {
+      dialect = dto.dialect;
+    } else {
+      connectionId = dto.connectionId;
       const [conn] = await this.db.db
         .select({ dialect: dbConnections.dialect })
         .from(dbConnections)
@@ -80,7 +105,7 @@ export class MigrationService {
       format: dto.format,
       mode: dto.mode,
       dialect,
-      connectionId: dto.connectionId,
+      connectionId,
     };
 
     // Create job record
@@ -96,13 +121,13 @@ export class MigrationService {
       .returning();
 
     try {
-      if (dto.format === 'DIRECT_APPLY' && dto.connectionId) {
-        await this.applyToConnection(dto.connectionId, userId, generatedSql);
+      if (connectionId) {
+        await this.applyToConnection(connectionId, userId, generatedSql);
       }
 
       const ts = new Date().toISOString().replace(/[:.]/g, '-');
       const fileName = `${schema.name.replace(/\s+/g, '_')}_${ts}.sql`;
-      const exportInfo: MigrationExportInfo = {
+      const exportInfo: StoredMigrationExportInfo = {
         downloadUrl: `/api/migration/jobs/${job.id}/download`,
         fileName,
         fileSizeBytes: Buffer.byteLength(generatedSql, 'utf8'),
@@ -138,12 +163,12 @@ export class MigrationService {
 
   // ── Job management ─────────────────────────────────────────────────────────
 
-  async list(userId: string, offset: number, limit: number) {
+  async list(userId: string, offset: number, limit: number): Promise<Paginated<MigrationJobSummaryRow>> {
     const where = eq(migrationJobs.userId, userId);
 
     const [rows, [{ total }]] = await Promise.all([
       this.db.db
-        .select()
+        .select(SUMMARY_COLS)
         .from(migrationJobs)
         .where(where)
         .orderBy(desc(migrationJobs.createdAt))
@@ -158,15 +183,27 @@ export class MigrationService {
     return new Paginated(rows, { total, offset, limit });
   }
 
-  async getOne(id: string, userId: string) {
+  async getOne(id: string, userId: string): Promise<MigrationJobSummaryRow> {
     const [job] = await this.db.db
-      .select()
+      .select(SUMMARY_COLS)
       .from(migrationJobs)
       .where(and(eq(migrationJobs.id, id), eq(migrationJobs.userId, userId)))
       .limit(1);
 
     if (!job) throw new NotFoundException('Migration job not found');
     return job;
+  }
+
+  /** The export including its SQL, for the download endpoint. */
+  async getExport(id: string, userId: string): Promise<StoredMigrationExportInfo | null> {
+    const [job] = await this.db.db
+      .select({ exportInfo: migrationJobs.exportInfo })
+      .from(migrationJobs)
+      .where(and(eq(migrationJobs.id, id), eq(migrationJobs.userId, userId)))
+      .limit(1);
+
+    if (!job) throw new NotFoundException('Migration job not found');
+    return job.exportInfo;
   }
 
   // ── Private helpers ────────────────────────────────────────────────────────
