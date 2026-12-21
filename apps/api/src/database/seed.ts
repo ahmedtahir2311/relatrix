@@ -10,7 +10,7 @@ import { Pool } from 'pg';
 import * as bcrypt from 'bcryptjs';
 import * as schema from './schema';
 import { env } from '../config/env';
-import { CryptoService } from '../common/crypto.service';
+import { CryptoService } from '../common/security/crypto.service';
 
 async function seed() {
   const pool = new Pool({ connectionString: env.DATABASE_URL });

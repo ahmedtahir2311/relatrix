@@ -6,7 +6,10 @@ import { useSchemaValidation } from "@/hooks/use-schema-validation";
 import { useSchemaEditorStore } from "@/stores/schema.store";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import type { Schema, ValidationIssue } from "@/types/schema.types";
+import type {
+  Schema,
+  ValidationIssue,
+} from "@relatrix/contracts";
 
 interface Props {
   schema: Schema;

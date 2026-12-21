@@ -1,5 +1,5 @@
+import type { ApiResponse } from "@relatrix/contracts";
 import { apiClient } from "./client";
-import type { ApiResponse } from "@/types/api.types";
 
 export interface ExportPreviewRow {
   [column: string]: string | number | boolean | null;

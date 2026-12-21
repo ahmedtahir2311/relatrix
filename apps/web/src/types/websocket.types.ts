@@ -1,7 +1,9 @@
+import type { GenerationExportInfo } from "@relatrix/contracts";
+
 /**
- * WebSocket event protocol for live generation progress.
- * The server emits one of these events at most ~2 times/sec.
- * Frontend mock and future real backend must conform to this shape.
+ * The events the live generation view consumes. This is the app's own model:
+ * api/ws.ts builds it from the server's Socket.IO events (their shapes are in
+ * @relatrix/contracts), and mocks/ws-transport.ts simulates it.
  */
 
 export type GenerationEvent =
@@ -59,12 +61,7 @@ export interface CompletedEvent {
   jobId: string;
   totalRows: number;
   durationMs: number;
-  exportInfo?: {
-    format: string;
-    downloadUrl?: string;
-    fileName?: string;
-    sizeBytes?: number;
-  };
+  exportInfo?: GenerationExportInfo;
   at: number;
 }
 

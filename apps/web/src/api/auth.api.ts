@@ -1,6 +1,5 @@
-import { apiClient } from "./client";
-import type { ApiResponse } from "@/types/api.types";
 import type {
+  ApiResponse,
   AuthSession,
   ChangePasswordRequest,
   ForgotPasswordRequest,
@@ -10,7 +9,8 @@ import type {
   SignUpRequest,
   UpdateProfileRequest,
   User,
-} from "@/types/auth.types";
+} from "@relatrix/contracts";
+import { apiClient } from "./client";
 
 export async function signIn(body: SignInRequest): Promise<ApiResponse<AuthSession>> {
   const res = await apiClient.post("/auth/sign-in", body);

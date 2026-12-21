@@ -16,7 +16,7 @@ import {
 } from "@/hooks/queries/use-schemas";
 import { useSchemaEditorStore } from "@/stores/schema.store";
 import { TABLE_COLORS } from "@/lib/constants";
-import type { Schema } from "@/types/schema.types";
+import type { Schema } from "@relatrix/contracts";
 
 interface Props {
   schema: Schema;

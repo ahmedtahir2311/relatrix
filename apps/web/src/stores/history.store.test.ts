@@ -1,10 +1,11 @@
 import { describe, expect, it, beforeEach } from "vitest";
 import { useHistoryStore } from "./history.store";
-import type { Schema } from "@/types/schema.types";
+import type { Schema } from "@relatrix/contracts";
 
 const baseSchema = (overrides: Partial<Schema> = {}): Schema => ({
   id: "s",
   name: "test",
+  description: null,
   version: 1,
   createdAt: "2026-04-30T00:00:00Z",
   updatedAt: "2026-04-30T00:00:00Z",

@@ -20,10 +20,14 @@ import { useGenerationStore } from "@/stores/generation.store";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { TooltipIconButton } from "@/components/ui/tooltip-icon-button";
 import { cn } from "@/lib/utils";
-import type { Relationship, Schema, Table } from "@/types/schema.types";
 import { TableNode, type TableNodeData } from "./table-node";
 import { RelationshipEdge, type RelationshipEdgeData } from "./relationship-edge";
 import { RelationshipDialog, type RelationshipDraft } from "./relationship-dialog";
+import type {
+  Relationship,
+  Schema,
+  Table,
+} from "@relatrix/contracts";
 
 const nodeTypes = { table: TableNode };
 const edgeTypes = { relationship: RelationshipEdge };

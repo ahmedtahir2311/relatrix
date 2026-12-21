@@ -19,7 +19,7 @@ import type {
   SignUpRequest,
   UpdateProfileRequest,
   User,
-} from "@/types/auth.types";
+} from "@relatrix/contracts";
 
 export function useSignIn() {
   const setSession = useAuthStore((s) => s.setSession);

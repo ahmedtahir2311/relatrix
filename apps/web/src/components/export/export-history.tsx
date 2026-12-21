@@ -83,8 +83,8 @@ export function ExportHistory({ schemaId, limit }: Props): React.ReactElement {
                 </div>
                 <div className="text-[10px] text-muted-foreground">
                   {formatNumber(j.rowsGenerated)} rows ·{" "}
-                  {j.exportInfo?.sizeBytes != null
-                    ? `${formatBytes(j.exportInfo.sizeBytes)} · `
+                  {j.exportInfo?.fileSizeBytes != null
+                    ? `${formatBytes(j.exportInfo.fileSizeBytes)} · `
                     : ""}
                   {formatDistanceToNow(new Date(j.createdAt), { addSuffix: true })}
                 </div>

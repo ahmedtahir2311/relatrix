@@ -1,7 +1,6 @@
 "use client";
 
 import { create } from "zustand";
-import type { ErrorInfo, ExportInfo, TableStat } from "@/types/generation.types";
 import type {
   CompletedEvent,
   FailedEvent,
@@ -9,6 +8,11 @@ import type {
   ProgressEvent,
   TableCompleteEvent,
 } from "@/types/websocket.types";
+import type {
+  GenerationErrorInfo,
+  GenerationExportInfo,
+} from "@relatrix/contracts";
+import type { TableStat } from "@/types/generation.types";
 
 export type GenerationStatus =
   | "idle"
@@ -39,8 +43,8 @@ interface GenerationState {
   };
   tableStats: Record<string, TableStat>;
   insertOrder: string[];
-  exportInfo: ExportInfo | null;
-  errorInfo: ErrorInfo | null;
+  exportInfo: GenerationExportInfo | null;
+  errorInfo: GenerationErrorInfo | null;
   log: Array<{ ts: number; level: "info" | "warn" | "error"; message: string }>;
 
   setMode: (mode: "websocket" | "polling") => void;
@@ -230,14 +234,7 @@ export const useGenerationStore = create<GenerationState>((set, get) => ({
           currentTable: null,
           tableStats,
           overall: { ...s.overall, rowsGenerated: ev.totalRows, percent: 100 },
-          exportInfo: ev.exportInfo
-            ? {
-                format: ev.exportInfo.format as ExportInfo["format"],
-                downloadUrl: ev.exportInfo.downloadUrl,
-                fileName: ev.exportInfo.fileName,
-                sizeBytes: ev.exportInfo.sizeBytes,
-              }
-            : null,
+          exportInfo: ev.exportInfo ?? null,
           log: [
             ...s.log,
             {

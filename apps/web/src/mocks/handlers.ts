@@ -1,35 +1,35 @@
 "use client";
 
 import { http, HttpResponse } from "msw";
+import { z, type ZodType } from "zod";
 import { uid } from "@/lib/utils";
 import { validateSchema } from "@/lib/schema-validation";
 import { getMockDb } from "./db";
-import type {
-  CreateColumnRequest,
-  CreateRelationshipRequest,
-  CreateSchemaRequest,
-  CreateTableRequest,
-  Schema,
-} from "@/types/schema.types";
-import type {
-  CreateConnectionRequest,
-  TestConnectionResult,
-} from "@/types/connection.types";
-import type {
-  GenerationConfig,
-  GenerationEstimate,
-  GenerationJob,
-} from "@/types/generation.types";
-import type { MigrationConfig, MigrationJob, MigrationPreview, MigrationTablePreview } from "@/types/migration.types";
-import type {
-  AuthSession,
-  ChangePasswordRequest,
-  ForgotPasswordRequest,
-  ResetPasswordRequest,
-  SignInRequest,
-  SignUpRequest,
-  UpdateProfileRequest,
-} from "@/types/auth.types";
+import {
+  createColumnSchema,
+  createConnectionSchema,
+  createMigrationJobSchema,
+  createRelationshipSchema,
+  createSchemaSchema,
+  createTableSchema,
+  previewMigrationSchema,
+  probeConnectionSchema,
+  startGenerationSchema,
+  type AuthSession,
+  type ChangePasswordRequest,
+  type ForgotPasswordRequest,
+  type GenerationEstimate,
+  type GenerationJob,
+  type MigrationJob,
+  type MigrationPreview,
+  type MigrationTablePreview,
+  type ResetPasswordRequest,
+  type Schema,
+  type SignInRequest,
+  type SignUpRequest,
+  type TestConnectionResult,
+  type UpdateProfileRequest,
+} from "@relatrix/contracts";
 
 const ok = <T,>(data: T, message = "OK"): Response =>
   HttpResponse.json({ success: true, message, data });
@@ -47,6 +47,26 @@ const fail = (code: string, message: string, status = 400): Response =>
     { success: false, error: { code, message, details: { status } } },
     { status },
   );
+
+/**
+ * Validate a body with the schema the real API uses, so the mock applies the
+ * same defaults and rejects the same input. Returns a 400 Response on failure.
+ */
+async function parseBody<T extends ZodType>(request: Request, schema: T): Promise<z.output<T> | Response> {
+  const result = schema.safeParse(await request.json());
+  if (result.success) return result.data;
+  return HttpResponse.json(
+    {
+      success: false,
+      error: {
+        code: "VALIDATION_ERROR",
+        message: "Validation failed",
+        details: z.flattenError(result.error).fieldErrors,
+      },
+    },
+    { status: 400 },
+  );
+}
 
 function findSchema(id: string): Schema | undefined {
   return getMockDb().schemas.find((s) => s.id === id);
@@ -71,7 +91,7 @@ const DUMMY_USERS = [
     email: "demo@relatrix.dev",
     password: "demo1234",
     name: "Demo User",
-    avatarUrl: undefined as string | undefined,
+    avatarUrl: null as string | null,
     createdAt: "2026-01-15T10:00:00Z",
   },
 ];
@@ -85,6 +105,7 @@ function makeSession(user: (typeof DUMMY_USERS)[number]): AuthSession {
       name: user.name,
       avatarUrl: user.avatarUrl,
       createdAt: user.createdAt,
+      updatedAt: user.createdAt,
     },
     token: `mock_${user.id}_${Date.now()}`,
     refreshToken: `mock_refresh_${user.id}_${Date.now()}`,
@@ -114,7 +135,7 @@ export const handlers = [
       email: body.email,
       password: body.password,
       name: body.name,
-      avatarUrl: undefined as string | undefined,
+      avatarUrl: null as string | null,
       createdAt: new Date().toISOString(),
     };
     DUMMY_USERS.push(newUser);
@@ -148,6 +169,7 @@ export const handlers = [
       name: found.name,
       avatarUrl: found.avatarUrl,
       createdAt: found.createdAt,
+      updatedAt: found.createdAt,
     });
   }),
 
@@ -173,6 +195,7 @@ export const handlers = [
       name: found.name,
       avatarUrl: found.avatarUrl,
       createdAt: found.createdAt,
+      updatedAt: found.createdAt,
     });
   }),
 
@@ -197,10 +220,13 @@ export const handlers = [
   http.post("/api/auth/forgot-password", async ({ request }) => {
     const body = (await request.json()) as ForgotPasswordRequest;
     const found = DUMMY_USERS.find((u) => u.email.toLowerCase() === body.email.toLowerCase());
-    // Always return success to avoid leaking which emails are registered.
-    // For the mock, only generate a usable token if the user exists.
-    const resetToken = found ? `reset_${found.id}_${Date.now()}` : `reset_unknown_${Date.now()}`;
-    return ok({ resetToken, email: body.email }, "Reset email sent (mock)");
+    // Same answer either way, so the response doesn't reveal which emails
+    // are registered. There is no email in mock mode: the link goes to the
+    // browser console instead.
+    if (found) {
+      console.info(`[mock] Reset link for ${body.email}: /reset-password?token=reset_${found.id}_${Date.now()}`);
+    }
+    return ok({ message: "If an account exists for this email, a reset link has been sent" });
   }),
 
   http.post("/api/auth/reset-password", async ({ request }) => {
@@ -246,12 +272,13 @@ export const handlers = [
   }),
 
   http.post("/api/schemas", async ({ request }) => {
-    const body = (await request.json()) as CreateSchemaRequest;
+    const body = await parseBody(request, createSchemaSchema);
+    if (body instanceof Response) return body;
     const now = new Date().toISOString();
     const schema: Schema = {
       id: uid("sch"),
       name: body.name,
-      description: body.description,
+      description: body.description ?? null,
       version: 1,
       createdAt: now,
       updatedAt: now,
@@ -302,7 +329,8 @@ export const handlers = [
   http.post("/api/schemas/:id/tables", async ({ params, request }) => {
     const schema = findSchema(params.id as string);
     if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
-    const body = (await request.json()) as CreateTableRequest;
+    const body = await parseBody(request, createTableSchema);
+    if (body instanceof Response) return body;
     const tableId = uid("t");
     schema.tables.push({
       id: tableId,
@@ -322,6 +350,8 @@ export const handlers = [
           isNullable: false,
           isUnique: true,
           isForeignKey: false,
+          defaultValue: null,
+          fakerProvider: null,
           position: 0,
         },
       ],
@@ -356,7 +386,8 @@ export const handlers = [
   http.post("/api/schemas/:id/columns", async ({ params, request }) => {
     const schema = findSchema(params.id as string);
     if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
-    const body = (await request.json()) as CreateColumnRequest;
+    const body = await parseBody(request, createColumnSchema);
+    if (body instanceof Response) return body;
     const table = schema.tables.find((t) => t.id === body.tableId);
     if (!table) return fail("NOT_FOUND", "Table not found", 404);
     table.columns.push({
@@ -368,8 +399,8 @@ export const handlers = [
       isNullable: body.isNullable ?? true,
       isUnique: body.isUnique ?? false,
       isForeignKey: false,
-      defaultValue: body.defaultValue,
-      fakerProvider: body.fakerProvider,
+      defaultValue: body.defaultValue ?? null,
+      fakerProvider: body.fakerProvider ?? null,
       position: table.columns.length,
     });
     schema.updatedAt = new Date().toISOString();
@@ -406,7 +437,8 @@ export const handlers = [
   http.post("/api/schemas/:id/relationships", async ({ params, request }) => {
     const schema = findSchema(params.id as string);
     if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
-    const body = (await request.json()) as CreateRelationshipRequest;
+    const body = await parseBody(request, createRelationshipSchema);
+    if (body instanceof Response) return body;
 
     if (body.relationshipType === "MANY_TO_MANY") {
       const sourceTable = schema.tables.find((t) => t.id === body.sourceTableId);
@@ -437,6 +469,8 @@ export const handlers = [
             isNullable: false,
             isUnique: false,
             isForeignKey: true,
+            defaultValue: null,
+            fakerProvider: null,
             position: 0,
           },
           {
@@ -448,6 +482,8 @@ export const handlers = [
             isNullable: false,
             isUnique: false,
             isForeignKey: true,
+            defaultValue: null,
+            fakerProvider: null,
             position: 1,
           },
         ],
@@ -554,7 +590,8 @@ export const handlers = [
   }),
 
   http.post("/api/generation/estimate", async ({ request }) => {
-    const cfg = (await request.json()) as GenerationConfig;
+    const cfg = await parseBody(request, startGenerationSchema);
+    if (cfg instanceof Response) return cfg;
     const schema = findSchema(cfg.schemaId);
     if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
 
@@ -578,7 +615,8 @@ export const handlers = [
   }),
 
   http.post("/api/generation/start", async ({ request }) => {
-    const cfg = (await request.json()) as GenerationConfig;
+    const cfg = await parseBody(request, startGenerationSchema);
+    if (cfg instanceof Response) return cfg;
     const schema = findSchema(cfg.schemaId);
     if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
     const job: GenerationJob = {
@@ -586,8 +624,13 @@ export const handlers = [
       schemaId: cfg.schemaId,
       schemaName: schema.name,
       status: "pending",
-      config: cfg,
+      config: { ...cfg, seed: cfg.seed ?? Math.floor(Math.random() * 2 ** 32) },
+      estimate: null,
+      exportInfo: null,
+      errorInfo: null,
       createdAt: new Date().toISOString(),
+      startedAt: null,
+      completedAt: null,
       rowsGenerated: 0,
       rowsEstimated: 0,
     };
@@ -605,7 +648,7 @@ export const handlers = [
   http.get("/api/generation/jobs/:id/export", ({ params }) => {
     const job = getMockDb().jobs.find((j) => j.id === params.id);
     if (!job) return fail("NOT_FOUND", "Job not found", 404);
-    const schema = findSchema(job.schemaId);
+    const schema = job.schemaId ? findSchema(job.schemaId) : undefined;
     if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
     const fmt = job.config.exportFormat;
     let body = "";
@@ -673,7 +716,8 @@ export const handlers = [
   http.get("/api/connections", () => okPaginated(getMockDb().connections)),
 
   http.post("/api/connections", async ({ request }) => {
-    const body = (await request.json()) as CreateConnectionRequest;
+    const body = await parseBody(request, createConnectionSchema);
+    if (body instanceof Response) return body;
     const conn = {
       id: uid("conn"),
       name: body.name,
@@ -682,9 +726,12 @@ export const handlers = [
       port: body.port,
       database: body.database,
       username: body.username,
-      ssl: body.ssl ?? false,
+      ssl: body.ssl,
       status: "untested" as const,
+      lastTestedAt: null,
+      lastError: null,
       createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
     };
     getMockDb().connections.push(conn);
     CONNECTION_PASSWORDS.set(conn.id, body.password);
@@ -711,11 +758,11 @@ export const handlers = [
     if (!conn) return fail("NOT_FOUND", "Connection not found", 404);
     const failure = conn.host.includes("staging") || conn.host.includes("prod");
     const result: TestConnectionResult = failure
-      ? { ok: false, error: "connection timeout after 30s" }
+      ? { ok: false, latencyMs: 30_000, error: "connection timeout after 30s" }
       : { ok: true, latencyMs: 12 + Math.round(Math.random() * 30), serverVersion: "PostgreSQL 16.3" };
     conn.status = result.ok ? "ok" : "failed";
     conn.lastTestedAt = new Date().toISOString();
-    conn.lastError = result.error;
+    conn.lastError = result.error ?? null;
     return ok(result);
   }),
 
@@ -732,7 +779,8 @@ export const handlers = [
   }),
 
   http.post("/api/migration/preview", async ({ request }) => {
-    const cfg = (await request.json()) as MigrationConfig;
+    const cfg = await parseBody(request, previewMigrationSchema);
+    if (cfg instanceof Response) return cfg;
     const schema = findSchema(cfg.schemaId);
     if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
 
@@ -791,7 +839,8 @@ export const handlers = [
   }),
 
   http.post("/api/migration/jobs", async ({ request }) => {
-    const cfg = (await request.json()) as MigrationConfig;
+    const cfg = await parseBody(request, createMigrationJobSchema);
+    if (cfg instanceof Response) return cfg;
     const schema = findSchema(cfg.schemaId);
     if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
     const now = new Date().toISOString();
@@ -801,19 +850,25 @@ export const handlers = [
       schemaId: cfg.schemaId,
       schemaName: schema.name,
       status: "completed",
-      config: cfg,
+      config: {
+        schemaId: cfg.schemaId,
+        format: cfg.format,
+        mode: cfg.mode,
+        // the mock has no real connections to read a dialect from
+        dialect: cfg.format === "SQL_FILE" ? cfg.dialect : "postgresql",
+        connectionId: cfg.format === "DIRECT_APPLY" ? cfg.connectionId : undefined,
+      },
       createdAt: now,
       completedAt: now,
       tablesApplied: schema.tables.length,
-      ...(cfg.format === "SQL_FILE"
-        ? {
-            exportInfo: {
-              downloadUrl: `/api/migration/jobs/${jobId}/download`,
-              fileName: `${schema.name}_migration.sql`,
-              fileSizeBytes: schema.tables.length * 512,
-            },
-          }
-        : {}),
+      errorInfo: null,
+      exportInfo: {
+        downloadUrl: `/api/migration/jobs/${jobId}/download`,
+        fileName: `${schema.name}_migration.sql`,
+        fileSizeBytes: schema.tables.length * 512,
+        dialect: cfg.format === "SQL_FILE" ? cfg.dialect : "postgresql",
+        tablesApplied: schema.tables.map((t) => t.name),
+      },
     };
     getMockDb().migrations.unshift(job);
     return ok(job, "Migration completed");
@@ -821,10 +876,11 @@ export const handlers = [
 
   // ── Connections: probe & reveal ─────────────────────────────
   http.post("/api/connections/probe", async ({ request }) => {
-    const body = (await request.json()) as Omit<CreateConnectionRequest, "name">;
+    const body = await parseBody(request, probeConnectionSchema);
+    if (body instanceof Response) return body;
     const failure = body.host.includes("staging") || body.host.includes("prod");
     const result: TestConnectionResult = failure
-      ? { ok: false, error: "connection timeout after 30s" }
+      ? { ok: false, latencyMs: 30_000, error: "connection timeout after 30s" }
       : { ok: true, latencyMs: 12 + Math.round(Math.random() * 30), serverVersion: "PostgreSQL 16.3" };
     return ok(result);
   }),

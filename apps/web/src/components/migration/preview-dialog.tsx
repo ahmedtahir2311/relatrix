@@ -10,7 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import type { MigrationPreview } from "@/types/migration.types";
+import type { MigrationPreview } from "@relatrix/contracts";
 
 interface Props {
   open: boolean;

@@ -16,13 +16,6 @@
     "strict": true,
     "types": ["jest", "node"],
     "noUnusedLocals": false,
-    "noUnusedParameters": false,
-    "paths": {
-      "@/config/*": ["src/config/*"],
-      "@/database/*": ["src/database/*"],
-      "@/common/*": ["src/common/*"],
-      "@/redis/*": ["src/redis/*"],
-      "@/health/*": ["src/health/*"]
-    }
+    "noUnusedParameters": false
   }
 }

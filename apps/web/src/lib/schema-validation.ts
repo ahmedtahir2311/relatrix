@@ -1,4 +1,8 @@
-import type { Schema, ValidationIssue, ValidationResult } from "@/types/schema.types";
+import type {
+  Schema,
+  ValidationIssue,
+  ValidationResult,
+} from "@relatrix/contracts";
 
 function detectCycles(schema: Schema): string[][] {
   const adj = new Map<string, string[]>();

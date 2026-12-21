@@ -17,8 +17,11 @@ import {
   useDeleteColumn,
   useCreateRelationship,
 } from "@/hooks/queries/use-schemas";
-import type { DataType, Schema } from "@/types/schema.types";
 import { cn } from "@/lib/utils";
+import type {
+  DataType,
+  Schema,
+} from "@relatrix/contracts";
 
 // ── Tokeniser ─────────────────────────────────────────────────────────────────
 // Splits a column definition on whitespace, keeping (…) groups attached to

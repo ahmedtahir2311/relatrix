@@ -1,0 +1,103 @@
+import {
+  Body, Controller, Delete, Get, HttpCode, HttpStatus,
+  Param, Post, Query, Res,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
+import { GenerationService } from './generation.service';
+import { CurrentUser } from '../../common/auth/current-user.decorator';
+import { AuthenticatedUser } from '../../common/auth/auth.types';
+import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
+import {
+  listGenerationJobsQuerySchema,
+  startGenerationSchema,
+  type CancelGenerationResponse,
+  type GenerationEstimate,
+  type GenerationJob,
+  type PaginationQueryDto,
+  type StartGenerationDto,
+} from '@relatrix/contracts';
+import { Paginated } from '../../common/paginated';
+import { toGenerationJob } from './generation.presenter';
+
+@ApiTags('generation')
+@ApiBearerAuth('access-token')
+@Controller('generation')
+export class GenerationController {
+  constructor(private readonly generation: GenerationService) {}
+
+  @Post('estimate')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Estimate row count and duration without running a job' })
+  estimate(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(startGenerationSchema)) dto: StartGenerationDto,
+  ): Promise<GenerationEstimate> {
+    return this.generation.estimate(user.id, dto);
+  }
+
+  @Post('start')
+  @ApiOperation({ summary: 'Create and enqueue a generation job' })
+  async start(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(startGenerationSchema)) dto: StartGenerationDto,
+  ): Promise<GenerationJob> {
+    return toGenerationJob(await this.generation.start(user.id, dto));
+  }
+
+  @Get('jobs')
+  @ApiOperation({ summary: 'List generation jobs (paginated, newest first)' })
+  async list(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query(new ZodValidationPipe(listGenerationJobsQuerySchema)) query: PaginationQueryDto,
+  ): Promise<Paginated<GenerationJob>> {
+    return (await this.generation.list(user.id, query.offset, query.limit)).map(toGenerationJob);
+  }
+
+  @Get('jobs/:id')
+  @ApiOperation({ summary: 'Get a generation job (download the export from exportInfo.downloadUrl)' })
+  async getOne(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string): Promise<GenerationJob> {
+    return toGenerationJob(await this.generation.getOne(id, user.id));
+  }
+
+  @Delete('jobs/:id')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Cancel a pending job or acknowledge a completed/failed one' })
+  cancel(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string): Promise<CancelGenerationResponse> {
+    return this.generation.cancel(id, user.id);
+  }
+
+  @Get('jobs/:id/export')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Download the generated export file' })
+  async export(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Res() res: Response,
+  ) {
+    const info = await this.generation.getExport(id, user.id);
+    if (!info) {
+      res.status(404).json({ success: false, error: { code: 'NOT_READY', message: 'Export not ready' } });
+      return;
+    }
+
+    if (info.format === 'SQL' && info.sql) {
+      res.setHeader('Content-Type', 'application/sql');
+      res.setHeader('Content-Disposition', `attachment; filename="${info.fileName}"`);
+      res.send(info.sql);
+    } else if (info.format === 'JSON' && info.json) {
+      res.setHeader('Content-Type', 'application/json');
+      res.setHeader('Content-Disposition', `attachment; filename="${info.fileName}"`);
+      res.json(info.json);
+    } else if (info.format === 'CSV' && info.csv) {
+      const body = Object.entries(info.csv)
+        .map(([tableName, csv]) => `# Table: ${tableName}\n${csv}`)
+        .join('\n\n');
+      res.setHeader('Content-Type', 'text/csv');
+      res.setHeader('Content-Disposition', `attachment; filename="${info.fileName}"`);
+      res.send(body);
+    } else {
+      res.json({ format: info.format, summary: info.directSeed ?? {} });
+    }
+  }
+}

@@ -21,13 +21,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useCreateRelationship } from "@/hooks/queries/use-schemas";
+import { cn } from "@/lib/utils";
+import { toast } from "sonner";
 import type {
   OnDeleteAction,
   RelationshipType,
   Schema,
-} from "@/types/schema.types";
-import { cn } from "@/lib/utils";
-import { toast } from "sonner";
+} from "@relatrix/contracts";
 
 export interface RelationshipDraft {
   sourceTableId: string;

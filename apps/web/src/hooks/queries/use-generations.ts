@@ -9,7 +9,7 @@ import {
   listGenerations,
   startGeneration,
 } from "@/api/generations.api";
-import type { GenerationConfig } from "@/types/generation.types";
+import type { StartGenerationRequest } from "@relatrix/contracts";
 
 export function useGenerationsList(schemaId?: string) {
   return useQuery({
@@ -28,14 +28,14 @@ export function useGeneration(id: string | undefined) {
 
 export function useEstimateGeneration() {
   return useMutation({
-    mutationFn: (cfg: GenerationConfig) => estimateGeneration(cfg).then((r) => r.data),
+    mutationFn: (cfg: StartGenerationRequest) => estimateGeneration(cfg).then((r) => r.data),
   });
 }
 
 export function useStartGeneration() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (cfg: GenerationConfig) => startGeneration(cfg).then((r) => r.data),
+    mutationFn: (cfg: StartGenerationRequest) => startGeneration(cfg).then((r) => r.data),
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.generations() }),
   });
 }

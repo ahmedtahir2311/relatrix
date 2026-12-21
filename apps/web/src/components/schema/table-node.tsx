@@ -4,8 +4,11 @@ import { memo, useState } from "react";
 import { Handle, Position, type NodeProps } from "reactflow";
 import { KeyRound, Link2, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { DataType, Table } from "@/types/schema.types";
 import { useSchemaEditorStore } from "@/stores/schema.store";
+import type {
+  DataType,
+  Table,
+} from "@relatrix/contracts";
 
 const QUICK_TYPES: DataType[] = ["VARCHAR", "INTEGER", "BOOLEAN", "UUID", "TIMESTAMP", "TEXT", "BIGINT", "DECIMAL"];
 

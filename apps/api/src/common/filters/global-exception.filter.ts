@@ -6,13 +6,8 @@ import {
   HttpStatus,
   Logger,
 } from '@nestjs/common';
+import type { ApiError, ApiErrorCode, ApiErrorResponse } from '@relatrix/contracts';
 import { Request, Response } from 'express';
-
-interface ErrorBody {
-  code: string;
-  message: string;
-  details?: unknown;
-}
 
 @Catch()
 export class GlobalExceptionFilter implements ExceptionFilter {
@@ -32,10 +27,11 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       );
     }
 
-    res.status(status).json({ success: false, error: body });
+    const payload: ApiErrorResponse = { success: false, error: body };
+    res.status(status).json(payload);
   }
 
-  private resolve(exception: unknown): { status: number; body: ErrorBody } {
+  private resolve(exception: unknown): { status: number; body: ApiError } {
     // Zod validation failures never reach here as raw ZodErrors — every DTO
     // goes through ZodValidationPipe, which already converts them into a
     // BadRequestException (400) with this same VALIDATION_ERROR shape below.
@@ -74,8 +70,8 @@ export class GlobalExceptionFilter implements ExceptionFilter {
   }
 }
 
-function toCode(httpStatus: number): string {
-  const map: Record<number, string> = {
+function toCode(httpStatus: number): ApiErrorCode {
+  const map: Record<number, ApiErrorCode> = {
     400: 'BAD_REQUEST',
     401: 'UNAUTHORIZED',
     403: 'FORBIDDEN',

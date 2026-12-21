@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/api/client";
 import { listMigrations, previewMigration, startMigration } from "@/api/migrations.api";
-import type { MigrationConfig } from "@/types/migration.types";
+import type { CreateMigrationJobRequest, PreviewMigrationRequest } from "@relatrix/contracts";
 
 export function useMigrationsList(schemaId?: string) {
   return useQuery({
@@ -14,14 +14,14 @@ export function useMigrationsList(schemaId?: string) {
 
 export function usePreviewMigration() {
   return useMutation({
-    mutationFn: (cfg: MigrationConfig) => previewMigration(cfg).then((r) => r.data),
+    mutationFn: (cfg: PreviewMigrationRequest) => previewMigration(cfg).then((r) => r.data),
   });
 }
 
 export function useStartMigration() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (cfg: MigrationConfig) => startMigration(cfg).then((r) => r.data),
+    mutationFn: (cfg: CreateMigrationJobRequest) => startMigration(cfg).then((r) => r.data),
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.migrations() }),
   });
 }

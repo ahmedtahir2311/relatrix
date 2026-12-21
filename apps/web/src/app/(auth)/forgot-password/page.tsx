@@ -19,7 +19,6 @@ export default function ForgotPasswordPage(): React.ReactElement {
   const [email, setEmail] = useState("");
   const [emailError, setEmailError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
-  const [resetToken, setResetToken] = useState<string | null>(null);
   const forgot = useForgotPassword();
 
   const onSubmit = async (e: React.FormEvent): Promise<void> => {
@@ -31,9 +30,8 @@ export default function ForgotPasswordPage(): React.ReactElement {
     }
     setEmailError(null);
     try {
-      const data = await forgot.mutateAsync({ email });
+      await forgot.mutateAsync({ email });
       setSent(true);
-      setResetToken(data.resetToken);
     } catch (err) {
       const message = String((err as { message?: string })?.message ?? err);
       setEmailError(message);
@@ -55,21 +53,8 @@ export default function ForgotPasswordPage(): React.ReactElement {
           </p>
         </div>
 
-        {resetToken && (
-          <div className="rounded-md border border-warn/40 bg-warn/10 p-3 text-[11px] text-warn">
-            <p className="font-semibold">Demo mode</p>
-            <p className="mt-1 text-muted-foreground">In production this would be emailed. For the demo:</p>
-            <Link
-              href={`/reset-password?token=${encodeURIComponent(resetToken)}`}
-              className="mt-2 block break-all font-mono text-[10px] text-primary hover:underline"
-            >
-              /reset-password?token={resetToken}
-            </Link>
-          </div>
-        )}
-
         <div className="space-y-2">
-          <Button variant="secondary" className="w-full" onClick={() => { setSent(false); setResetToken(null); }}>
+          <Button variant="secondary" className="w-full" onClick={() => setSent(false)}>
             <Mail className="mr-2 h-3.5 w-3.5" />
             Use a different email
           </Button>

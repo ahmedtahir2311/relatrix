@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useHistoryStore } from "@/stores/history.store";
 import { useReplaceSchema } from "@/hooks/queries/use-schemas";
-import type { Schema } from "@/types/schema.types";
+import type { Schema } from "@relatrix/contracts";
 
 interface Api {
   canUndo: boolean;

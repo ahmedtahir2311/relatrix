@@ -4,7 +4,38 @@ pnpm workspaces + Turborepo. Run commands from the repo root; see README.md for 
 
 - `apps/web`: Next.js 16 frontend. Read `apps/web/AGENTS.md` before changing it: this Next.js version has breaking changes, and its docs are in `apps/web/node_modules/next/dist/docs/`.
 - `apps/api`: NestJS API (Drizzle, PostgreSQL, Redis, BullMQ, Socket.io).
-- `packages/*`: shared workspace packages.
+- `packages/contracts` (`@relatrix/contracts`): what the API and the web app agree on. Request schemas (Zod), response types, the response envelope and the WebSocket events.
+
+## packages/contracts
+
+- Change an endpoint's request or response here first, then make both apps compile. Don't redeclare these types in an app.
+- Each request has `xxxSchema`, `XxxRequest` (what a client sends, `z.input`) and `XxxDto` (what the API gets after validation, `z.output`). Response types describe the JSON: dates are ISO strings, empty fields are `null`.
+- The API validates bodies with these schemas through `ZodValidationPipe`. Every controller method declares its response type from this package and builds it with a presenter (`modules/*/*.presenter.ts`), so only listed fields leave the server.
+- The database enums in `apps/api/src/database/schema` are built from the lists here (`DATA_TYPES`, ...). Changing one needs a migration.
+- The apps use the built `dist/`. Turborepo builds it before `dev`, `build`, `typecheck`, `lint` and `test`; `pnpm dev` also rebuilds it on change. If you run one app's script directly, run `pnpm --filter @relatrix/contracts build` first.
+
+## apps/api layout
+
+```
+src/
+├── modules/        one folder per feature: controller, service, dto, module
+├── common/         shared building blocks
+│   ├── auth/       JwtAuthGuard, @CurrentUser, @Public, token types
+│   ├── security/   CryptoService (encrypts saved DB passwords), rate limits
+│   └── filters/ interceptors/ pipes/ utils/
+├── integrations/   external systems
+│   ├── target-db/  drivers for users' own databases, behind the SSRF guard
+│   └── email/
+├── database/       Drizzle schema, migrations, seed
+├── redis/          Redis client
+└── config/         env, validated once at startup
+```
+
+Import rules, enforced by `pnpm lint` (`import/no-restricted-paths` in `apps/api/.eslintrc.js`):
+- A module imports another module only through its `index.ts`. To share something, export it there.
+- `common/`, `config/`, `database/`, `redis/` and `integrations/` never import from `modules/`.
+- `common/`, `config/`, `database/` and `redis/` never import from `integrations/`.
+- Open connections to a user's database only through `DbDriverFactory` (`TargetDbModule`). It decrypts the credentials and runs the SSRF check.
 
 Rules:
 - Add a dependency to the app that uses it (`pnpm --filter @relatrix/<app> add <pkg>`), not to the root.

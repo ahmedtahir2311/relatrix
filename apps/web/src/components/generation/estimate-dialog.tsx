@@ -11,8 +11,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { formatBytes, formatDuration, formatNumber } from "@/lib/utils";
-import type { GenerationEstimate } from "@/types/generation.types";
-import type { Schema } from "@/types/schema.types";
+import type {
+  GenerationEstimate,
+  Schema,
+} from "@relatrix/contracts";
 
 interface Props {
   open: boolean;

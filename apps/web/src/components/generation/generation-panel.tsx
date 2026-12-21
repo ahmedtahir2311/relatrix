@@ -22,10 +22,14 @@ import {
 import { useGenerationStore } from "@/stores/generation.store";
 import { DEFAULT_BATCH_SIZE, DEFAULT_LOCALES, DEFAULT_SEED } from "@/lib/constants";
 import { formatBytes, formatDuration, formatNumber } from "@/lib/utils";
-import type { ExportFormat, GenerationConfig, GenerationEstimate } from "@/types/generation.types";
-import type { Schema } from "@/types/schema.types";
 import { cn } from "@/lib/utils";
 import { EstimateDialog } from "./estimate-dialog";
+import type {
+  ExportFormat,
+  GenerationEstimate,
+  Schema,
+  StartGenerationRequest,
+} from "@relatrix/contracts";
 
 interface Props {
   schema: Schema;
@@ -64,7 +68,7 @@ export function GenerationPanel({ schema, onJobStarted }: Props): React.ReactEle
     schema.tables.map((t) => [t.id, rowCounts[t.id] ?? 100]),
   );
 
-  const config: GenerationConfig = {
+  const config: StartGenerationRequest = {
     schemaId: schema.id,
     tableRowCounts,
     seed,

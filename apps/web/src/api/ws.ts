@@ -2,7 +2,14 @@ import { AUTH_STORAGE_KEY } from "@/lib/constants";
 import { getGeneration } from "./generations.api";
 import { getSchema } from "./schemas.api";
 import type { GenerationEvent } from "@/types/websocket.types";
-import type { GenerationJob } from "@/types/generation.types";
+import {
+  GENERATION_EVENTS,
+  GENERATION_NAMESPACE,
+  type GenerationClientEvents,
+  type GenerationJob,
+  type GenerationServerEvents,
+} from "@relatrix/contracts";
+import type { Socket } from "socket.io-client";
 
 /**
  * Abstract transport for live generation events.
@@ -42,28 +49,6 @@ function getToken(): string | null {
   } catch {
     return null;
   }
-}
-
-// ── Backend event shapes (what the NestJS gateway actually emits) ─────────────
-
-interface BackendProgressPayload {
-  jobId: string;
-  stage: "generating" | "formatting" | "seeding";
-  tableId?: string;
-  tableName?: string;
-  totalRowsGenerated: number;
-  totalRowsEstimated: number;
-  percentComplete: number;
-}
-
-interface BackendCompletedPayload {
-  jobId: string;
-  rowsGenerated: number;
-}
-
-interface BackendFailedPayload {
-  jobId: string;
-  error: string;
 }
 
 // ── REST reconciliation ─────────────────────────────────────────────────────
@@ -107,14 +92,7 @@ function emitFromJob(
       totalRows: job.rowsGenerated,
       durationMs: 0,
       at: job.completedAt ? new Date(job.completedAt).getTime() : Date.now(),
-      exportInfo: job.exportInfo
-        ? {
-            format: job.exportInfo.format,
-            downloadUrl: job.exportInfo.downloadUrl,
-            fileName: job.exportInfo.fileName,
-            sizeBytes: job.exportInfo.sizeBytes,
-          }
-        : undefined,
+      exportInfo: job.exportInfo ?? undefined,
     });
   } else if (job.status === "failed") {
     onEvent({
@@ -150,7 +128,8 @@ export const realGenerationTransport: GenerationTransport = {
         if (cancelled || terminal) return;
         // Best-effort: real table names for the reconciled event below. If
         // this fails, emitFromJob falls back to raw table IDs.
-        const schemaRes = await getSchema(jobRes.data.schemaId).catch(() => null);
+        const { schemaId } = jobRes.data;
+        const schemaRes = schemaId ? await getSchema(schemaId).catch(() => null) : null;
         if (cancelled || terminal) return;
         const tableNames = Object.fromEntries(
           (schemaRes?.data.tables ?? []).map((t) => [t.id, t.name]),
@@ -161,18 +140,20 @@ export const realGenerationTransport: GenerationTransport = {
 
     void import("socket.io-client").then(({ io }) => {
       if (cancelled || terminal) return;
-      // Connect to the /generation namespace on the backend
-      const socket = io(`${WS_URL}/generation`, {
-        auth: { token: getToken() },
-        transports: ["websocket"],
-        reconnectionAttempts: 5,
-      });
+      const socket: Socket<GenerationServerEvents, GenerationClientEvents> = io(
+        `${WS_URL}/${GENERATION_NAMESPACE}`,
+        {
+          auth: { token: getToken() },
+          transports: ["websocket"],
+          reconnectionAttempts: 5,
+        },
+      );
 
       socket.on("connect", () => {
-        socket.emit("subscribe", jobId);
+        socket.emit(GENERATION_EVENTS.subscribe, jobId);
       });
 
-      socket.on("progress", (p: BackendProgressPayload) => {
+      socket.on(GENERATION_EVENTS.progress, (p) => {
         if (cancelled || terminal) return;
         // Emit a synthetic job.started on the first progress event so the store
         // transitions out of "connecting" state
@@ -205,19 +186,29 @@ export const realGenerationTransport: GenerationTransport = {
         });
       });
 
-      socket.on("completed", (p: BackendCompletedPayload) => {
+      socket.on(GENERATION_EVENTS.completed, (p) => {
         if (cancelled || terminal) return;
         terminal = true;
-        onEvent({
-          type: "job.completed",
-          jobId: p.jobId,
-          totalRows: p.rowsGenerated,
-          durationMs: 0,
-          at: Date.now(),
-        });
+        const at = Date.now();
+        // The event carries no export details; the job does (download link,
+        // file name, size). Fall back to the event alone if that read fails.
+        void getGeneration(p.jobId)
+          .then((res) => res.data.exportInfo ?? undefined)
+          .catch(() => undefined)
+          .then((exportInfo) => {
+            if (cancelled) return;
+            onEvent({
+              type: "job.completed",
+              jobId: p.jobId,
+              totalRows: p.rowsGenerated,
+              durationMs: 0,
+              at,
+              exportInfo,
+            });
+          });
       });
 
-      socket.on("failed", (p: BackendFailedPayload) => {
+      socket.on(GENERATION_EVENTS.failed, (p) => {
         if (cancelled || terminal) return;
         terminal = true;
         onEvent({
@@ -239,7 +230,7 @@ export const realGenerationTransport: GenerationTransport = {
       });
 
       cleanup = () => {
-        socket.emit("unsubscribe", jobId);
+        socket.emit(GENERATION_EVENTS.unsubscribe, jobId);
         socket.disconnect();
       };
     });
