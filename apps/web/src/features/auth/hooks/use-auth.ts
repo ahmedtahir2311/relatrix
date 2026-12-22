@@ -82,5 +82,7 @@ export function useUpdateProfile() {
 export function useChangePassword() {
   return useMutation({
     mutationFn: (body: ChangePasswordRequest) => changePassword(body).then((r) => r.data),
+    // The API ended every session, this one too, and sent a new one back
+    onSuccess: (session) => useAuthStore.getState().setSession(session),
   });
 }

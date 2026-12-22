@@ -15,6 +15,8 @@ import {
 import { useConnectionsList } from "@/features/connections";
 import { usePreviewMigration, useStartMigration } from "../hooks/use-migrations";
 import { cn } from "@/lib/utils";
+import { saveBlob } from "@/lib/save-blob";
+import { downloadMigrationSql } from "../api/migrations.api";
 import { PreviewDialog } from "./preview-dialog";
 import type {
   CreateMigrationJobRequest,
@@ -120,7 +122,13 @@ export function MigrationPanel({ schema }: Props): React.ReactElement {
           description: job.exportInfo.fileName,
           action: {
             label: "Download",
-            onClick: () => window.open(job.exportInfo!.downloadUrl, "_blank"),
+            // Fetched with the session token: opening the API URL in a new
+            // tab would send none and get 401
+            onClick: () => {
+              downloadMigrationSql(job.id)
+                .then((blob) => saveBlob(blob, job.exportInfo!.fileName))
+                .catch((err: Error) => toast.error("Download failed", { description: err.message }));
+            },
           },
         });
       } else {

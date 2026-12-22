@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { useGenerationsList } from "../hooks/use-generations";
-import { downloadExport } from "../api/generations.api";
+import { saveJobExport } from "../lib/save-job-export";
 import { formatBytes, formatNumber } from "@/lib/utils";
 
 interface Props {
@@ -41,13 +41,7 @@ export function ExportHistory({ schemaId, limit }: Props): React.ReactElement {
 
   const onDownload = async (jobId: string, fileName?: string, format?: string): Promise<void> => {
     try {
-      const blob = await downloadExport(jobId);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = fileName ?? `export-${jobId}.${(format ?? "txt").toLowerCase()}`;
-      a.click();
-      URL.revokeObjectURL(url);
+      await saveJobExport(jobId, fileName ?? `export-${jobId}.${(format ?? "txt").toLowerCase()}`);
     } catch (err) {
       toast.error("Download failed", { description: String((err as Error).message ?? err) });
     }

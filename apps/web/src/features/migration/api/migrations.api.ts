@@ -28,3 +28,11 @@ export async function listMigrations(params?: {
   const res = await apiClient.get("/migration/jobs", { params });
   return res.data;
 }
+
+/** The job's SQL file, fetched with the session token. */
+export async function downloadMigrationSql(jobId: string): Promise<Blob> {
+  const res = await apiClient.get(`/migration/jobs/${jobId}/download`, {
+    responseType: "blob",
+  });
+  return res.data;
+}

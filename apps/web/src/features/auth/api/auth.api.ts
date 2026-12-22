@@ -51,9 +51,10 @@ export async function updateProfile(body: UpdateProfileRequest): Promise<ApiResp
   return res.data;
 }
 
+/** Ends every session, this one included, and returns a new session for this tab. */
 export async function changePassword(
   body: ChangePasswordRequest,
-): Promise<ApiResponse<{ ok: true }>> {
+): Promise<ApiResponse<AuthSession>> {
   const res = await apiClient.post("/auth/change-password", body);
   return res.data;
 }

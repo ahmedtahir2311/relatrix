@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useGenerationStore } from "../stores/generation.store";
 import { useCancelGeneration } from "../hooks/use-generations";
-import { downloadExport } from "../api/generations.api";
+import { saveJobExport } from "../lib/save-job-export";
 import { toast } from "sonner";
 import { formatBytes, formatDuration, formatNumber, cn } from "@/lib/utils";
 import { ProgressBar } from "./progress-bar";
@@ -109,13 +109,7 @@ export function ProgressConsole(): React.ReactElement {
             <Button className="mt-3" size="sm" onClick={async () => {
               if (!jobId) return;
               try {
-                const blob = await downloadExport(jobId);
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement("a");
-                a.href = url;
-                a.download = exportInfo.fileName ?? `export-${jobId}.${(exportInfo.format ?? "txt").toLowerCase()}`;
-                a.click();
-                URL.revokeObjectURL(url);
+                await saveJobExport(jobId, exportInfo.fileName ?? `export-${jobId}.${(exportInfo.format ?? "txt").toLowerCase()}`);
               } catch (err) {
                 toast.error("Download failed", { description: String((err as Error).message ?? err) });
               }

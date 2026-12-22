@@ -8,3 +8,4 @@ export { GenerationDrawer } from "./components/generation-drawer";
 export { GenerationPanel } from "./components/generation-panel";
 export { GenerationProgressView } from "./components/generation-progress-view";
 export type { GenerationEvent } from "./types";
+export { saveJobExport } from "./lib/save-job-export";
