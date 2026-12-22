@@ -1,5 +1,8 @@
-# Local development services for Relatrix.
+# Local development services for Relatrix: PostgreSQL and Redis.
 # Usage (from repo root): pnpm services:up / pnpm services:down
+#
+# The project name is fixed ("relatrix"), so the data volumes stay the same
+# whichever folder this file lives in.
 #
 # Ports are bound to 127.0.0.1 only, so these dev databases are not reachable
 # from other machines on your network. Credentials match apps/api/.env.example;

@@ -1,0 +1,12 @@
+{
+  "name": "@relatrix/design",
+  "private": true,
+  "description": "Brand and design sources for Relatrix, and the script that exports them",
+  "type": "module",
+  "scripts": {
+    "export": "node export.mjs"
+  },
+  "devDependencies": {
+    "sharp": "^0.35.6"
+  }
+}

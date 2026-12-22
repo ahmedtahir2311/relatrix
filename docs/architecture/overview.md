@@ -1,0 +1,101 @@
+# Architecture overview
+
+Relatrix lets people design relational schemas on a canvas, generate
+realistic data for them, and create those tables in their own PostgreSQL or
+MySQL databases.
+
+## Parts
+
+```
+browser ──HTTP──▶ apps/web (Next.js 16)
+   │
+   ├──HTTPS /api/*──▶ apps/api (NestJS 11) ──▶ PostgreSQL   Relatrix's own data
+   │                       │      │
+   └──Socket.IO ──────────▶│      └──────▶ Redis        refresh tokens, sign-out list,
+      /generation           │                            BullMQ queue
+                            └──▶ users' databases (PostgreSQL / MySQL)
+                                 only through DbDriverFactory
+```
+
+| Part | Where | What it does |
+| --- | --- | --- |
+| Web app | `apps/web` | The UI. Talks to the API over HTTP and, for generation progress, Socket.IO. Can run against an in-browser mock API (MSW) with `NEXT_PUBLIC_ENABLE_MOCKS=true`. |
+| API | `apps/api` | One NestJS process (a modular monolith): REST under `/api`, a Socket.IO namespace, and the BullMQ worker. Swagger at `/api/docs` in development and staging. |
+| Contracts | `packages/contracts` | Request schemas (Zod), response types, the response envelope and the WebSocket events. Both apps import it, so they can't disagree about the API. |
+| Design | `design` | Logo, icons and social images, and the script that exports them. |
+| Infra | `infra` | Local Postgres and Redis, and helper scripts. |
+
+## API modules
+
+Each folder in `apps/api/src/modules` is a feature with its controller,
+service and presenter, and an `index.ts` that is its only public entry.
+
+| Module | Responsibility |
+| --- | --- |
+| `auth` | Sign-up, sign-in, refresh, sign-out, password change and reset. Issues and checks tokens (`AccessTokenVerifier`). |
+| `users` | The user record. Used by `auth`; no routes of its own. |
+| `schemas` | Schemas, tables, columns and relationships, plus validation. |
+| `connections` | Saved connections to users' databases: test, query, reveal credentials. |
+| `generation` | Data generation jobs: queued in BullMQ, progress over Socket.IO, exports (SQL, JSON, CSV). |
+| `migration` | Builds `CREATE TABLE` SQL from a schema and either returns it as a file or applies it to a saved connection. Runs inside the request. |
+| `health` | `GET /api/health`: database and Redis status. Public. |
+
+Shared code sits beside the modules: `common/` (auth guard, crypto, filters,
+pipes), `integrations/` (users' databases, email), `database/` (Drizzle
+schema and migrations), `redis/`, `config/` (environment, validated at
+startup). The import rules between them are in [AGENTS.md](../../AGENTS.md)
+and enforced by `pnpm lint`.
+
+## Web features
+
+`apps/web/src/features/<name>` mirrors the API modules: `auth`, `schemas`,
+`connections`, `generation`, `migration`. Each has `api/` (calls typed with
+`@relatrix/contracts`), `hooks/` (TanStack Query), `components/`, `stores/`
+(zustand) and `lib/`, and exports its public pieces from `index.ts`. Routes
+in `src/app` only compose features.
+
+## A request, end to end
+
+Saving a column, for example:
+
+1. The column form validates its input with `createColumnSchema` from
+   `@relatrix/contracts`, the same schema the API uses.
+2. `features/schemas/api` sends `POST /api/schemas/:id/columns` with the
+   access token. `lib/api-client.ts` refreshes the token on a 401 and retries
+   once.
+3. In the API, the global `ThrottlerGuard` and `JwtAuthGuard` run first.
+   `ParseUUIDPipe` checks the id and `ZodValidationPipe` the body.
+4. `SchemasService` checks that the schema belongs to the user and that the
+   table belongs to the schema, then writes with Drizzle.
+5. The controller returns the contract type, built field by field by
+   `schema.presenter.ts`, and `TransformInterceptor` wraps it as
+   `{ success, message, data }`. Errors come back as
+   `{ success: false, error: { code, message, details } }`.
+
+## Generation, end to end
+
+1. `POST /api/generation/start` stores a job and queues it in BullMQ.
+2. `GenerationProcessor` builds rows with Faker in dependency order (parents
+   before children), then writes the export or, for direct seeding, inserts
+   into the user's database.
+3. Progress goes out on the `generation` Socket.IO namespace to the job's
+   room. Clients join it with `subscribe`; the gateway checks that the job is
+   theirs.
+4. The export is stored with the job and downloaded from
+   `GET /api/generation/jobs/:id/export` with the access token.
+
+## Data stores
+
+- **PostgreSQL** (Drizzle, `apps/api/src/database`): users, schemas, tables,
+  columns, relationships, saved connections (passwords encrypted with
+  AES-256-GCM), generation and migration jobs, reset tokens.
+- **Redis**: refresh-token records (`rt:<id>`), signed-out access tokens
+  (`bl:<id>`) and the BullMQ queue. Losing Redis signs everyone out and drops
+  queued jobs; nothing else is lost.
+- **Process memory**: rate-limit counters (`@nestjs/throttler`'s default
+  store). Each API process counts on its own.
+
+## Further reading
+
+- [Security model](../security/security-model.md)
+- [Decisions](../decisions/README.md)

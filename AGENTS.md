@@ -5,6 +5,9 @@ pnpm workspaces + Turborepo. Run commands from the repo root; see README.md for 
 - `apps/web`: Next.js 16 frontend. Read `apps/web/AGENTS.md` before changing it: this Next.js version has breaking changes, and its docs are in `apps/web/node_modules/next/dist/docs/`.
 - `apps/api`: NestJS API (Drizzle, PostgreSQL, Redis, BullMQ, Socket.io).
 - `packages/contracts` (`@relatrix/contracts`): what the API and the web app agree on. Request schemas (Zod), response types, the response envelope and the WebSocket events.
+- `design/`: brand sources (SVG). `pnpm design:export` renders them and copies the icons into `apps/web`; edit the sources, never the copies.
+- `infra/`: `compose/dev.yml` (local Postgres and Redis) and `scripts/`.
+- `docs/`: `architecture/`, `security/` (read `security-model.md` and its checklist before adding an endpoint), `guides/`, `decisions/` (ADRs: add one for a decision that shapes the codebase), `plans/`.
 
 ## packages/contracts
 

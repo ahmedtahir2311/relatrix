@@ -13,11 +13,14 @@
     "lint": "turbo run lint",
     "test": "turbo run test",
     "typecheck": "turbo run typecheck",
-    "services:up": "docker compose -f infra/docker-compose.yml up -d --wait",
-    "services:down": "docker compose -f infra/docker-compose.yml down",
+    "services:up": "docker compose -f infra/compose/dev.yml up -d --wait",
+    "services:down": "docker compose -f infra/compose/dev.yml down",
+    "services:logs": "docker compose -f infra/compose/dev.yml logs -f",
+    "secrets:gen": "sh infra/scripts/gen-secrets.sh",
     "db:migrate": "pnpm --filter @relatrix/api db:migrate",
     "db:seed": "pnpm --filter @relatrix/api db:seed",
-    "db:studio": "pnpm --filter @relatrix/api db:studio"
+    "db:studio": "pnpm --filter @relatrix/api db:studio",
+    "design:export": "pnpm --filter @relatrix/design export"
   },
   "devDependencies": {
     "turbo": "^2.11.17"
