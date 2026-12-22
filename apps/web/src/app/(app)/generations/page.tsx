@@ -28,9 +28,9 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
-import { GenerationPanel } from "@/components/generation/generation-panel";
-import { useGenerationsList } from "@/hooks/queries/use-generations";
-import { useSchemasList, useSchema } from "@/hooks/queries/use-schemas";
+import { GenerationPanel, saveJobExport, useGenerationsList } from "@/features/generation";
+import { toast } from "sonner";
+import { useSchema, useSchemasList } from "@/features/schemas";
 import { cn } from "@/lib/utils";
 import { formatNumber } from "@/lib/utils";
 import type {
@@ -195,12 +195,22 @@ function JobRow({ job }: { job: GenerationJob }): React.ReactElement {
       </td>
       <td className="px-4 py-3 text-right">
         <div className="flex items-center justify-end gap-1">
-          {job.exportInfo?.downloadUrl && (
-            <a href={job.exportInfo.downloadUrl} target="_blank" rel="noreferrer">
-              <Button size="sm" variant="ghost" className="h-7 w-7 p-0">
-                <Download className="h-3.5 w-3.5" />
-              </Button>
-            </a>
+          {job.exportInfo && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 w-7 p-0"
+              aria-label={`Download ${job.exportInfo.fileName}`}
+              onClick={() => {
+                // Fetched with the session token: a plain link to the API
+                // would send none and get 401
+                saveJobExport(job.id, job.exportInfo!.fileName).catch((err: Error) =>
+                  toast.error("Download failed", { description: err.message }),
+                );
+              }}
+            >
+              <Download className="h-3.5 w-3.5" />
+            </Button>
           )}
           {(job.status === "running" || job.status === "pending") && (
             <Link href={href}>

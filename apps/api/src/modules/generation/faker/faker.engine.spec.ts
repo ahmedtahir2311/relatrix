@@ -234,3 +234,24 @@ describe('formatCSV', () => {
     expect(lastField).toBe('');
   });
 });
+
+describe('formatSQL — untrusted names', () => {
+  it('skips tables with no columns instead of writing INSERT INTO t () VALUES ()', () => {
+    const empty: TableDef = { ...USERS_TABLE, id: 'tbl-empty', name: 'empty', columns: [] };
+    const sql = formatSQL([empty], new Map([['tbl-empty', [{}, {}]]]));
+    expect(sql).not.toContain('INSERT INTO');
+  });
+
+  it('doubles quotes in names and keeps display names inside the comment', () => {
+    const evil: TableDef = {
+      ...USERS_TABLE,
+      name: 'a"b',
+      displayName: 'Users\nDROP TABLE users;',
+      columns: [makeCol({ id: 'c1', name: 'x"y', dataType: 'TEXT' })],
+    };
+    const sql = formatSQL([evil], new Map([[evil.id, [{ 'x"y': 'v' }]]]));
+    expect(sql).toContain('INSERT INTO "a""b" ("x""y") VALUES');
+    expect(sql).toContain('-- Users DROP TABLE users;');
+    expect(sql).not.toMatch(/^DROP TABLE/m);
+  });
+});

@@ -49,7 +49,8 @@ describe('/health (e2e)', () => {
 
     expect(body.status).toBe('degraded');
     expect(body.checks.database.status).toBe('error');
-    expect(body.checks.database.error).toBe('connection refused');
+    // public route: the error text goes to the log, not the response
+    expect(body.checks.database).not.toHaveProperty('error');
     expect(body.checks.redis.status).toBe('ok');
   });
 
@@ -60,7 +61,7 @@ describe('/health (e2e)', () => {
 
     expect(body.status).toBe('degraded');
     expect(body.checks.redis.status).toBe('error');
-    expect(body.checks.redis.error).toBe('redis timeout');
+    expect(body.checks.redis).not.toHaveProperty('error');
     expect(body.checks.database.status).toBe('ok');
   });
 

@@ -7,6 +7,8 @@ import { EmailModule } from '../../integrations/email/email.module';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { JwtStrategy } from './strategies/jwt.strategy';
+import { AccessTokenVerifier } from './access-token.verifier';
+import { JWT_ALGORITHM } from '../../common/auth/auth.types';
 
 @Module({
   imports: [
@@ -14,13 +16,14 @@ import { JwtStrategy } from './strategies/jwt.strategy';
     JwtModule.register({
       secret: env.JWT_SECRET,
       // Cast needed: @nestjs/jwt v11 uses ms.StringValue; string is compatible at runtime
-      signOptions: { expiresIn: env.JWT_EXPIRES_IN as unknown as number },
+      signOptions: { algorithm: JWT_ALGORITHM, expiresIn: env.JWT_EXPIRES_IN as unknown as number },
+      verifyOptions: { algorithms: [JWT_ALGORITHM] },
     }),
     UsersModule,
     EmailModule,
   ],
-  providers: [AuthService, JwtStrategy],
+  providers: [AuthService, JwtStrategy, AccessTokenVerifier],
   controllers: [AuthController],
-  exports: [JwtStrategy, PassportModule, JwtModule],
+  exports: [JwtStrategy, PassportModule, JwtModule, AccessTokenVerifier],
 })
 export class AuthModule {}

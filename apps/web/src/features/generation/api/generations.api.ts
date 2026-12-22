@@ -1,0 +1,48 @@
+import type {
+  ApiResponse,
+  GenerationEstimate,
+  GenerationJob,
+  PaginatedResponse,
+  StartGenerationRequest,
+} from "@relatrix/contracts";
+import { apiClient } from "@/lib/api-client";
+
+export async function listGenerations(params?: {
+  schemaId?: string;
+  limit?: number;
+}): Promise<PaginatedResponse<GenerationJob>> {
+  const res = await apiClient.get("/generation/jobs", { params });
+  return res.data;
+}
+
+export async function getGeneration(id: string): Promise<ApiResponse<GenerationJob>> {
+  const res = await apiClient.get(`/generation/jobs/${id}`);
+  return res.data;
+}
+
+export async function estimateGeneration(
+  config: StartGenerationRequest,
+): Promise<ApiResponse<GenerationEstimate>> {
+  const res = await apiClient.post("/generation/estimate", config);
+  return res.data;
+}
+
+export async function startGeneration(
+  config: StartGenerationRequest,
+): Promise<ApiResponse<GenerationJob>> {
+  const res = await apiClient.post("/generation/start", config);
+  return res.data;
+}
+
+export async function cancelGeneration(id: string): Promise<ApiResponse<{ id: string; status: string }>> {
+  const res = await apiClient.delete(`/generation/jobs/${id}`);
+  return res.data;
+}
+
+/** The generated file (SQL, CSV or JSON), downloaded with the user's token. */
+export async function downloadExport(jobId: string): Promise<Blob> {
+  const res = await apiClient.get(`/generation/jobs/${jobId}/export`, {
+    responseType: "blob",
+  });
+  return res.data;
+}

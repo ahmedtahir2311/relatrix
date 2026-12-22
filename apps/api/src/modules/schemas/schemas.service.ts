@@ -1,10 +1,11 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, asc, eq, ilike, notInArray, sql } from 'drizzle-orm';
-import { DrizzleService } from '../../database/drizzle.service';
+import { and, asc, eq, ilike, inArray, ne, notInArray, sql } from 'drizzle-orm';
+import { DrizzleService, type DbTransaction } from '../../database/drizzle.service';
 import {
   schemas,
   tables,
@@ -124,6 +125,12 @@ export class SchemasService {
         t.columns.map((c) => ({ ...c, tableId: t.id })),
       );
       const incomingRelIds = dto.relationships.map((r) => r.id);
+
+      // The upserts below match rows by id alone, so an id that already
+      // belongs to another schema would overwrite that schema's row. Refuse
+      // the whole save if any id is someone else's, and check that every
+      // relationship points at tables and columns in this payload.
+      await this.assertReplaceIdsBelongTo(tx, id, dto);
 
       // 2 — upsert tables
       if (dto.tables.length > 0) {
@@ -343,19 +350,23 @@ export class SchemasService {
 
   async updateTable(schemaId: string, tableId: string, userId: string, dto: UpdateTableDto) {
     await this.assertOwnership(schemaId, userId);
-    await this.db.db
+    const updated = await this.db.db
       .update(tables)
       .set({ ...dto, updatedAt: new Date() })
-      .where(and(eq(tables.id, tableId), eq(tables.schemaId, schemaId)));
+      .where(and(eq(tables.id, tableId), eq(tables.schemaId, schemaId)))
+      .returning({ id: tables.id });
+    if (updated.length === 0) throw new NotFoundException('Table not found');
     await this.bumpVersion(schemaId);
     return this.buildFullSchema(schemaId);
   }
 
   async deleteTable(schemaId: string, tableId: string, userId: string) {
     await this.assertOwnership(schemaId, userId);
-    await this.db.db
+    const deleted = await this.db.db
       .delete(tables)
-      .where(and(eq(tables.id, tableId), eq(tables.schemaId, schemaId)));
+      .where(and(eq(tables.id, tableId), eq(tables.schemaId, schemaId)))
+      .returning({ id: tables.id });
+    if (deleted.length === 0) throw new NotFoundException('Table not found');
     await this.bumpVersion(schemaId);
     return this.buildFullSchema(schemaId);
   }
@@ -364,6 +375,7 @@ export class SchemasService {
 
   async addColumn(schemaId: string, userId: string, dto: CreateColumnDto) {
     await this.assertOwnership(schemaId, userId);
+    await this.assertTableInSchema(schemaId, dto.tableId);
     await this.db.db.insert(columns).values({
       tableId: dto.tableId,
       name: dto.name,
@@ -382,17 +394,23 @@ export class SchemasService {
 
   async updateColumn(schemaId: string, columnId: string, userId: string, dto: UpdateColumnDto) {
     await this.assertOwnership(schemaId, userId);
-    await this.db.db
+    const updated = await this.db.db
       .update(columns)
       .set({ ...dto, updatedAt: new Date() })
-      .where(eq(columns.id, columnId));
+      .where(and(eq(columns.id, columnId), this.columnInSchema(schemaId)))
+      .returning({ id: columns.id });
+    if (updated.length === 0) throw new NotFoundException('Column not found');
     await this.bumpVersion(schemaId);
     return this.buildFullSchema(schemaId);
   }
 
   async deleteColumn(schemaId: string, columnId: string, userId: string) {
     await this.assertOwnership(schemaId, userId);
-    await this.db.db.delete(columns).where(eq(columns.id, columnId));
+    const deleted = await this.db.db
+      .delete(columns)
+      .where(and(eq(columns.id, columnId), this.columnInSchema(schemaId)))
+      .returning({ id: columns.id });
+    if (deleted.length === 0) throw new NotFoundException('Column not found');
     await this.bumpVersion(schemaId);
     return this.buildFullSchema(schemaId);
   }
@@ -401,6 +419,7 @@ export class SchemasService {
 
   async addRelationship(schemaId: string, userId: string, dto: CreateRelationshipDto) {
     await this.assertOwnership(schemaId, userId);
+    await this.assertEndpointsInSchema(schemaId, dto);
     await this.db.db.insert(relationships).values({ ...dto, schemaId });
     await this.bumpVersion(schemaId);
     return this.buildFullSchema(schemaId);
@@ -408,6 +427,19 @@ export class SchemasService {
 
   async updateRelationship(schemaId: string, relId: string, userId: string, dto: UpdateRelationshipDto) {
     await this.assertOwnership(schemaId, userId);
+    const [existing] = await this.db.db
+      .select()
+      .from(relationships)
+      .where(and(eq(relationships.id, relId), eq(relationships.schemaId, schemaId)))
+      .limit(1);
+    if (!existing) throw new NotFoundException('Relationship not found');
+    // Check the endpoints as they will be after the patch
+    await this.assertEndpointsInSchema(schemaId, {
+      sourceTableId: dto.sourceTableId ?? existing.sourceTableId,
+      sourceColumnId: dto.sourceColumnId ?? existing.sourceColumnId,
+      targetTableId: dto.targetTableId ?? existing.targetTableId,
+      targetColumnId: dto.targetColumnId ?? existing.targetColumnId,
+    });
     await this.db.db
       .update(relationships)
       .set({ ...dto, updatedAt: new Date() })
@@ -418,9 +450,11 @@ export class SchemasService {
 
   async deleteRelationship(schemaId: string, relId: string, userId: string) {
     await this.assertOwnership(schemaId, userId);
-    await this.db.db
+    const deleted = await this.db.db
       .delete(relationships)
-      .where(and(eq(relationships.id, relId), eq(relationships.schemaId, schemaId)));
+      .where(and(eq(relationships.id, relId), eq(relationships.schemaId, schemaId)))
+      .returning({ id: relationships.id });
+    if (deleted.length === 0) throw new NotFoundException('Relationship not found');
     await this.bumpVersion(schemaId);
     return this.buildFullSchema(schemaId);
   }
@@ -437,6 +471,93 @@ export class SchemasService {
     if (!schema) throw new NotFoundException('Schema not found');
     if (schema.userId !== userId) throw new ForbiddenException('Access denied');
     return schema;
+  }
+
+  /** Matches columns whose table is in the schema. */
+  private columnInSchema(schemaId: string) {
+    return inArray(
+      columns.tableId,
+      this.db.db.select({ id: tables.id }).from(tables).where(eq(tables.schemaId, schemaId)),
+    );
+  }
+
+  private async assertTableInSchema(schemaId: string, tableId: string) {
+    const [table] = await this.db.db
+      .select({ id: tables.id })
+      .from(tables)
+      .where(and(eq(tables.id, tableId), eq(tables.schemaId, schemaId)))
+      .limit(1);
+    if (!table) throw new NotFoundException('Table not found');
+  }
+
+  /** Both ends of a relationship must be tables of this schema, and each column must belong to its table. */
+  private async assertEndpointsInSchema(
+    schemaId: string,
+    ends: { sourceTableId: string; sourceColumnId: string; targetTableId: string; targetColumnId: string },
+  ) {
+    const columnIds = [...new Set([ends.sourceColumnId, ends.targetColumnId])];
+    const found = await this.db.db
+      .select({ columnId: columns.id, tableId: columns.tableId })
+      .from(columns)
+      .innerJoin(tables, eq(tables.id, columns.tableId))
+      .where(and(inArray(columns.id, columnIds), eq(tables.schemaId, schemaId)));
+    const tableOf = new Map(found.map((r) => [r.columnId, r.tableId]));
+
+    if (
+      tableOf.get(ends.sourceColumnId) !== ends.sourceTableId ||
+      tableOf.get(ends.targetColumnId) !== ends.targetTableId
+    ) {
+      throw new BadRequestException('Relationship must connect columns of tables in this schema');
+    }
+  }
+
+  private async assertReplaceIdsBelongTo(tx: DbTransaction, schemaId: string, dto: ReplaceSchemaDto) {
+    const refused = new BadRequestException(
+      'The save refers to tables, columns or relationships that are not part of this schema',
+    );
+
+    const tableIds = dto.tables.map((t) => t.id);
+    const columnIds = dto.tables.flatMap((t) => t.columns.map((c) => c.id));
+    const relIds = dto.relationships.map((r) => r.id);
+
+    if (tableIds.length > 0) {
+      const foreign = await tx
+        .select({ id: tables.id })
+        .from(tables)
+        .where(and(inArray(tables.id, tableIds), ne(tables.schemaId, schemaId)))
+        .limit(1);
+      if (foreign.length > 0) throw refused;
+    }
+
+    if (columnIds.length > 0) {
+      const foreign = await tx
+        .select({ id: columns.id })
+        .from(columns)
+        .innerJoin(tables, eq(tables.id, columns.tableId))
+        .where(and(inArray(columns.id, columnIds), ne(tables.schemaId, schemaId)))
+        .limit(1);
+      if (foreign.length > 0) throw refused;
+    }
+
+    if (relIds.length > 0) {
+      const foreign = await tx
+        .select({ id: relationships.id })
+        .from(relationships)
+        .where(and(inArray(relationships.id, relIds), ne(relationships.schemaId, schemaId)))
+        .limit(1);
+      if (foreign.length > 0) throw refused;
+    }
+
+    // Relationships may only point at tables and columns sent in this save
+    const tableOfColumn = new Map(dto.tables.flatMap((t) => t.columns.map((c) => [c.id, t.id] as const)));
+    for (const r of dto.relationships) {
+      if (
+        tableOfColumn.get(r.sourceColumnId) !== r.sourceTableId ||
+        tableOfColumn.get(r.targetColumnId) !== r.targetTableId
+      ) {
+        throw new BadRequestException('Relationship must connect columns of tables in this schema');
+      }
+    }
   }
 
   private async bumpVersion(schemaId: string) {

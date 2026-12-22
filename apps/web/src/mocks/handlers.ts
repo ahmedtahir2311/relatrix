@@ -3,7 +3,7 @@
 import { http, HttpResponse } from "msw";
 import { z, type ZodType } from "zod";
 import { uid } from "@/lib/utils";
-import { validateSchema } from "@/lib/schema-validation";
+import { validateSchema } from "@/features/schemas";
 import { getMockDb } from "./db";
 import {
   createColumnSchema,
@@ -214,7 +214,8 @@ export const handlers = [
       return fail("VALIDATION_ERROR", "New password must be at least 8 characters", 400);
     }
     found.password = body.newPassword;
-    return ok({ ok: true } as const);
+    // Like the API: other sessions end, this tab gets a new one
+    return ok(makeSession(found));
   }),
 
   http.post("/api/auth/forgot-password", async ({ request }) => {
@@ -872,6 +873,18 @@ export const handlers = [
     };
     getMockDb().migrations.unshift(job);
     return ok(job, "Migration completed");
+  }),
+
+  http.get("/api/migration/jobs/:id/download", ({ params }) => {
+    const job = getMockDb().migrations.find((j) => j.id === params.id);
+    if (!job?.exportInfo) return fail("NOT_FOUND", "No SQL file for this job", 404);
+    const sql = job.exportInfo.tablesApplied.map((t) => `CREATE TABLE "${t}" ();`).join("\n");
+    return new HttpResponse(`-- ${job.schemaName}\n${sql}\n`, {
+      headers: {
+        "Content-Type": "application/sql",
+        "Content-Disposition": `attachment; filename="${job.exportInfo.fileName}"`,
+      },
+    });
   }),
 
   // ── Connections: probe & reveal ─────────────────────────────

@@ -16,7 +16,8 @@ import { RedisService } from '../../redis/redis.service';
 import { UsersService, toUser } from '../users';
 import { EmailService } from '../../integrations/email/email.service';
 import { env } from '../../config/env';
-import type { JwtPayload } from '../../common/auth/auth.types';
+import type { JwtPayload, RefreshTokenPayload } from '../../common/auth/auth.types';
+import type { User as UserRow } from '../../database/schema';
 import {
   type ChangePasswordDto,
   type ForgotPasswordDto,
@@ -55,8 +56,7 @@ export class AuthService {
 
     await this.email.sendWelcome(user.email, user.name);
 
-    const tokens = await this.signTokenPair(user.id, user.email);
-    return { user: toUser(user), ...tokens };
+    return this.startSession(user);
   }
 
   // ── Sign-in ────────────────────────────────────────────────────────────────
@@ -72,8 +72,7 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email or password');
     }
 
-    const tokens = await this.signTokenPair(user.id, user.email);
-    return { user: toUser(user), ...tokens };
+    return this.startSession(user);
   }
 
   // ── Sign-out ───────────────────────────────────────────────────────────────
@@ -88,9 +87,9 @@ export class AuthService {
   // ── Refresh ────────────────────────────────────────────────────────────────
 
   async refresh(dto: RefreshTokenDto): Promise<AuthSession> {
-    let payload: { sub: string; jti: string; email: string; type?: string };
+    let payload: RefreshTokenPayload;
     try {
-      payload = this.jwt.verify(dto.refreshToken) as typeof payload;
+      payload = this.jwt.verify<RefreshTokenPayload>(dto.refreshToken);
     } catch {
       throw new UnauthorizedException('Invalid or expired refresh token');
     }
@@ -99,7 +98,8 @@ export class AuthService {
       throw new UnauthorizedException('Invalid token type');
     }
 
-    // consumeRefreshToken atomically fetches + deletes — prevents replay
+    // consumeRefreshToken reads and deletes in one command, so a token
+    // replayed in parallel is accepted once
     const userId = await this.redis.consumeRefreshToken(payload.jti);
     if (!userId) {
       throw new UnauthorizedException('Refresh token has been revoked or already used');
@@ -108,8 +108,13 @@ export class AuthService {
     const user = await this.users.findById(userId);
     if (!user) throw new UnauthorizedException('User no longer exists');
 
-    const tokens = await this.signTokenPair(user.id, user.email);
-    return { user: toUser(user), ...tokens };
+    // Issued before the last password change or reset (tokens from before
+    // versioning carry no ver and count as version 0)
+    if ((payload.ver ?? 0) !== user.tokenVersion) {
+      throw new UnauthorizedException('Session has ended, sign in again');
+    }
+
+    return this.startSession(user);
   }
 
   // ── Profile ────────────────────────────────────────────────────────────────
@@ -187,20 +192,29 @@ export class AuthService {
       throw new BadRequestException('Reset token is invalid or has expired');
     }
 
-    const passwordHash = await bcrypt.hash(dto.newPassword, BCRYPT_ROUNDS);
+    // Claim the token first; the usedAt condition lets only one of two
+    // parallel requests with the same token through
+    const [claimed] = await this.db.db
+      .update(passwordResetTokens)
+      .set({ usedAt: new Date() })
+      .where(and(eq(passwordResetTokens.id, record.id), isNull(passwordResetTokens.usedAt)))
+      .returning({ id: passwordResetTokens.id });
+    if (!claimed) {
+      throw new BadRequestException('Reset token is invalid or has expired');
+    }
 
-    await Promise.all([
-      this.users.update(record.userId, { passwordHash }),
-      this.db.db
-        .update(passwordResetTokens)
-        .set({ usedAt: new Date() })
-        .where(eq(passwordResetTokens.id, record.id)),
-    ]);
+    const passwordHash = await bcrypt.hash(dto.newPassword, BCRYPT_ROUNDS);
+    // Ends every session: whoever knew the old password is signed out too
+    await this.users.setPassword(record.userId, passwordHash);
   }
 
   // ── Change password ────────────────────────────────────────────────────────
 
-  async changePassword(userId: string, dto: ChangePasswordDto): Promise<void> {
+  /**
+   * Ends every session the user has, including this one, and returns a new
+   * session for the caller so they stay signed in.
+   */
+  async changePassword(userId: string, dto: ChangePasswordDto): Promise<AuthSession> {
     const user = await this.users.findById(userId);
     if (!user) throw new NotFoundException('User not found');
 
@@ -212,26 +226,31 @@ export class AuthService {
     }
 
     const passwordHash = await bcrypt.hash(dto.newPassword, BCRYPT_ROUNDS);
-    await this.users.update(userId, { passwordHash });
+    const updated = await this.users.setPassword(userId, passwordHash);
+    return this.startSession(updated);
   }
 
   // ── Helpers ────────────────────────────────────────────────────────────────
 
-  private async signTokenPair(
-    userId: string,
-    userEmail: string,
-  ): Promise<Omit<AuthSession, 'user'>> {
+  private async startSession(user: UserRow): Promise<AuthSession> {
+    const tokens = await this.signTokenPair(user);
+    return { user: toUser(user), ...tokens };
+  }
+
+  private async signTokenPair(user: UserRow): Promise<Omit<AuthSession, 'user'>> {
+    const userId = user.id;
     const jti = crypto.randomUUID();
     const rtjti = crypto.randomUUID();
+    const ver = user.tokenVersion;
 
-    // Refresh token — long-lived, type claim distinguishes it from access tokens
-    const refreshToken = this.jwt.sign(
-      { sub: userId, jti: rtjti, email: userEmail, type: 'refresh' },
-      { expiresIn: env.JWT_REFRESH_EXPIRES_IN as unknown as number },
-    );
+    // Refresh token — long-lived, accepted only by POST /auth/refresh
+    const refreshPayload: RefreshTokenPayload = { sub: userId, jti: rtjti, email: user.email, type: 'refresh', ver };
+    const refreshToken = this.jwt.sign(refreshPayload, {
+      expiresIn: env.JWT_REFRESH_EXPIRES_IN as unknown as number,
+    });
 
     // Access token — short-lived, carries back-reference to refresh token
-    const payload: JwtPayload = { sub: userId, jti, email: userEmail, rtjti };
+    const payload: JwtPayload = { sub: userId, jti, email: user.email, type: 'access', ver, rtjti };
     const token = this.jwt.sign(payload);
 
     const decoded = this.jwt.decode(token) as { exp: number };

@@ -3,7 +3,7 @@
 import { Suspense, use } from "react";
 import { useSearchParams } from "next/navigation";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
-import { GenerationProgressView } from "@/components/generation/generation-progress-view";
+import { GenerationProgressView } from "@/features/generation";
 
 interface Props {
   params: Promise<{ id: string }>;

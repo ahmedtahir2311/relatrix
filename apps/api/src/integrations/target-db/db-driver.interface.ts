@@ -13,7 +13,10 @@ export interface IDbDriver {
 }
 
 export interface DriverConfig {
+  /** The name the user gave. Used for TLS (SNI), not for dialing. */
   host: string;
+  /** The address the SSRF guard approved. Drivers dial this, never `host`. */
+  address: string;
   port: number;
   database: string;
   username: string;

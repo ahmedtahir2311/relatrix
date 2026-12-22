@@ -119,3 +119,11 @@ describe('buildMysqlSQL — type mapping', () => {
     expect(sqlForType(input)).toContain(expected);
   });
 });
+
+describe('buildMysqlSQL — identifier quoting', () => {
+  it('doubles a ` inside a name so it cannot close the quote', () => {
+    const t: TableDef = { ...USERS, name: 'x`; DROP TABLE users; --' };
+    const sql = buildMysqlSQL([t], [], SAFE_OPTS);
+    expect(sql).toContain('`x``; DROP TABLE users; --`');
+  });
+});

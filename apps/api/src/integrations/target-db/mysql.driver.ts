@@ -1,3 +1,4 @@
+import { connect } from 'net';
 import { createConnection, type Connection, type RowDataPacket, type FieldPacket } from 'mysql2/promise';
 import type { IDbDriver, DriverConfig, TestConnectionResult, QueryResult } from './db-driver.interface';
 
@@ -58,8 +59,11 @@ export class MysqlDriver implements IDbDriver {
   private async getConnection(): Promise<Connection> {
     if (!this.connection) {
       this.connection = await createConnection({
+        // host stays the name, for TLS (SNI); the socket goes to the address
+        // the SSRF guard checked, so the name is never resolved again
         host: this.config.host,
         port: this.config.port,
+        stream: () => connect(this.config.port, this.config.address),
         database: this.config.database,
         user: this.config.username,
         password: this.config.password,

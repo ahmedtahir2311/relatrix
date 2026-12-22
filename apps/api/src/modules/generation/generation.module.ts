@@ -12,7 +12,7 @@ import { GenerationController } from './generation.controller';
   imports: [
     BullModule.registerQueue({ name: GENERATION_QUEUE }),
     TargetDbModule, // DIRECT_SEED writes rows into the user's database
-    AuthModule, // JwtService for WebSocket auth
+    AuthModule, // AccessTokenVerifier for WebSocket auth
   ],
   providers: [GenerationGateway, GenerationProcessor, GenerationService],
   controllers: [GenerationController],

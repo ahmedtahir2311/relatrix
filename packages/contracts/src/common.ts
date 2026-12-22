@@ -57,7 +57,9 @@ export function sqlIdentifier(label: string) {
   return z
     .string()
     .min(1, `${label} is required`)
-    .max(100, 'Max 100 characters')
+    // PostgreSQL silently truncates identifiers past 63 bytes, and MySQL
+    // rejects them past 64; 63 keeps generated SQL meaning what it says.
+    .max(63, 'Max 63 characters')
     .regex(SQL_IDENTIFIER, 'Use letters, digits and underscores, and do not start with a digit');
 }
 

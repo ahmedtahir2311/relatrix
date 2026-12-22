@@ -6,26 +6,26 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
-import { ColumnForm } from "@/components/schema/column-form";
-import { GenerationDrawer } from "@/components/generation/generation-drawer";
-import { MigrationDrawer } from "@/components/migration/migration-drawer";
-import { SqlDrawer } from "@/components/schema/sql-drawer";
-import { PropertyPanel } from "@/components/schema/property-panel";
-import { SchemaCanvas } from "@/components/schema/schema-canvas";
-import { ReactFlowProvider } from "reactflow";
-import { TablePanel } from "@/components/schema/table-panel";
-import { ValidationBar } from "@/components/schema/validation-bar";
 import {
+  ColumnForm,
+  PropertyPanel,
+  SchemaCanvas,
+  SqlDrawer,
+  TablePanel,
   useCreateTable,
   useDeleteColumn,
   useDeleteRelationship,
   useDeleteTable,
   useSchema,
+  useSchemaEditorStore,
+  useSchemaHistory,
   useValidateSchema,
-} from "@/hooks/queries/use-schemas";
+  ValidationBar,
+} from "@/features/schemas";
+import { GenerationDrawer } from "@/features/generation";
+import { MigrationDrawer } from "@/features/migration";
+import { ReactFlowProvider } from "reactflow";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
-import { useSchemaHistory } from "@/hooks/use-schema-history";
-import { useSchemaEditorStore } from "@/stores/schema.store";
 import { TooltipIconButton } from "@/components/ui/tooltip-icon-button";
 
 interface Props {

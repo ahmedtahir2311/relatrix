@@ -14,6 +14,29 @@ pnpm workspaces + Turborepo. Run commands from the repo root; see README.md for 
 - The database enums in `apps/api/src/database/schema` are built from the lists here (`DATA_TYPES`, ...). Changing one needs a migration.
 - The apps use the built `dist/`. Turborepo builds it before `dev`, `build`, `typecheck`, `lint` and `test`; `pnpm dev` also rebuilds it on change. If you run one app's script directly, run `pnpm --filter @relatrix/contracts build` first.
 
+## apps/web layout
+
+```
+src/
+├── app/            routes only: pages and layouts
+├── features/       one folder per feature, named like the API modules
+│   ├── auth/  schemas/  connections/  generation/  migration/
+│   │   ├── api/         calls to the API (typed with @relatrix/contracts)
+│   │   ├── hooks/       TanStack Query hooks and other hooks
+│   │   ├── components/
+│   │   ├── stores/      zustand stores the feature owns
+│   │   ├── lib/         plain helpers and constants
+│   │   └── index.ts     the feature's public API
+├── components/     ui/ (shadcn), charts/, layout/ (the app shell)
+├── hooks/  lib/  stores/   app-wide only: HTTP client, session, errors, UI state
+└── mocks/          MSW mock API (NEXT_PUBLIC_ENABLE_MOCKS)
+```
+
+Import rules, enforced by `pnpm lint` (`import/no-restricted-paths` in `apps/web/eslint.config.mjs`):
+- From outside a feature, import only `@/features/<name>` (its `index.ts`). To share something, export it there.
+- `components/ui`, `components/charts`, `hooks/`, `lib/` and `stores/` never import from `features/`.
+- Code used by one feature lives in that feature, even if it looks generic. Move it out when a second feature needs it.
+
 ## apps/api layout
 
 ```

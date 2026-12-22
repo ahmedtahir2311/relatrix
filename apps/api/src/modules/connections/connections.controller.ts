@@ -1,6 +1,14 @@
 import {
-  Body, Controller, Delete, Get, HttpCode, HttpStatus,
-  Param, Patch, Post,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -61,7 +69,7 @@ export class ConnectionsController {
   @ApiOperation({ summary: 'Update a DB connection; any credential change resets status to untested' })
   async update(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(updateConnectionSchema)) dto: UpdateConnectionDto,
   ): Promise<DbConnection> {
     return toDbConnection(await this.connections.update(id, user.id, dto));
@@ -70,7 +78,7 @@ export class ConnectionsController {
   @Delete(':id')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Delete a DB connection' })
-  remove(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string): Promise<DeletedResponse> {
+  remove(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string): Promise<DeletedResponse> {
     return this.connections.delete(id, user.id);
   }
 
@@ -79,7 +87,7 @@ export class ConnectionsController {
   @ApiOperation({ summary: 'Execute a SQL query against a saved connection' })
   executeQuery(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(executeQuerySchema)) dto: ExecuteQueryDto,
   ): Promise<QueryResult> {
     return this.connections.executeQuery(id, user.id, dto.sql);
@@ -90,7 +98,7 @@ export class ConnectionsController {
   @ApiOperation({ summary: 'Reveal decrypted password for a saved connection' })
   revealCredentials(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
   ): Promise<ConnectionCredentials> {
     return this.connections.revealCredentials(id, user.id);
   }
@@ -98,7 +106,7 @@ export class ConnectionsController {
   @Post(':id/test')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Test a DB connection (5s timeout); persists status in DB' })
-  test(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string): Promise<TestConnectionResult> {
+  test(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string): Promise<TestConnectionResult> {
     return this.connections.test(id, user.id);
   }
 }
