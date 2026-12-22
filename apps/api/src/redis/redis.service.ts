@@ -56,13 +56,13 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     await this.client.setex(`rt:${jti}`, ttlSeconds, userId);
   }
 
-  /** Fetches the userId then deletes the key in one round-trip. Returns null if already consumed or not found. */
+  /**
+   * Reads and deletes the key in one atomic command (GETDEL, Redis 6.2+), so
+   * of two requests with the same token only one gets the userId back.
+   * Returns null if already consumed or not found.
+   */
   async consumeRefreshToken(jti: string): Promise<string | null> {
-    const key = `rt:${jti}`;
-    const userId = await this.client.get(key);
-    if (!userId) return null;
-    await this.client.del(key);
-    return userId;
+    return this.client.getdel(`rt:${jti}`);
   }
 
   async revokeRefreshToken(jti: string): Promise<void> {

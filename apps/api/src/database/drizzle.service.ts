@@ -5,6 +5,8 @@ import * as schema from './schema';
 import { env } from '../config/env';
 
 export type DrizzleDb = NodePgDatabase<typeof schema>;
+/** The `tx` a transaction callback receives. */
+export type DbTransaction = Parameters<Parameters<DrizzleDb['transaction']>[0]>[0];
 
 @Injectable()
 export class DrizzleService implements OnModuleInit, OnModuleDestroy {

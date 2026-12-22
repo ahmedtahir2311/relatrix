@@ -1,6 +1,15 @@
 import {
-  Body, Controller, Delete, Get, HttpCode, HttpStatus,
-  Param, Post, Query, Res,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  Res,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
@@ -56,14 +65,14 @@ export class GenerationController {
 
   @Get('jobs/:id')
   @ApiOperation({ summary: 'Get a generation job (download the export from exportInfo.downloadUrl)' })
-  async getOne(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string): Promise<GenerationJob> {
+  async getOne(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string): Promise<GenerationJob> {
     return toGenerationJob(await this.generation.getOne(id, user.id));
   }
 
   @Delete('jobs/:id')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Cancel a pending job or acknowledge a completed/failed one' })
-  cancel(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string): Promise<CancelGenerationResponse> {
+  cancel(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string): Promise<CancelGenerationResponse> {
     return this.generation.cancel(id, user.id);
   }
 
@@ -72,7 +81,7 @@ export class GenerationController {
   @ApiOperation({ summary: 'Download the generated export file' })
   async export(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Res() res: Response,
   ) {
     const info = await this.generation.getExport(id, user.id);

@@ -165,3 +165,11 @@ describe('buildPostgresSQL — ON DELETE actions', () => {
     expect(sqlForOnDelete(action)).toContain(expected);
   });
 });
+
+describe('buildPostgresSQL — identifier quoting', () => {
+  it('doubles a " inside a name so it cannot close the quote', () => {
+    const t: TableDef = { ...USERS, name: 'x"; DROP TABLE users; --' };
+    const sql = buildPostgresSQL([t], [], SAFE_OPTS);
+    expect(sql).toContain('"x""; DROP TABLE users; --"');
+  });
+});

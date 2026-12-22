@@ -6,14 +6,12 @@ import {
   WebSocketGateway,
   WebSocketServer,
 } from '@nestjs/websockets';
-import { JwtService } from '@nestjs/jwt';
 import { and, eq } from 'drizzle-orm';
 import type { Namespace, Server, Socket } from 'socket.io';
 import { env } from '../../config/env';
-import { RedisService } from '../../redis/redis.service';
+import { AccessTokenVerifier } from '../auth';
 import { DrizzleService } from '../../database/drizzle.service';
 import { generationJobs } from '../../database/schema';
-import type { JwtPayload } from '../../common/auth/auth.types';
 import {
   GENERATION_EVENTS,
   GENERATION_NAMESPACE,
@@ -41,28 +39,22 @@ export class GenerationGateway implements OnGatewayInit {
   @WebSocketServer() server!: Namespace<GenerationClientEvents, GenerationServerEvents>;
 
   constructor(
-    private readonly jwt: JwtService,
-    private readonly redis: RedisService,
+    private readonly tokens: AccessTokenVerifier,
     private readonly db: DrizzleService,
   ) {}
 
   afterInit(_server: Server) {
     this.server.use(async (socket: Socket, next) => {
-      // Accept token from either socket.handshake.auth.token or query param
-      const token =
-        (socket.handshake.auth?.token as string | undefined) ??
-        (socket.handshake.query?.token as string | undefined);
+      // Only from the auth payload: a token in the query string would land in
+      // proxy and access logs
+      const token: unknown = socket.handshake.auth?.token;
 
-      if (!token) return next(new Error('No authentication token provided'));
+      if (typeof token !== 'string' || !token) return next(new Error('No authentication token provided'));
 
       try {
-        const payload = this.jwt.verify<JwtPayload>(token);
-
-        if (await this.redis.isTokenBlacklisted(payload.jti)) {
-          return next(new Error('Token has been revoked'));
-        }
-
-        socket.data.userId = payload.sub;
+        // Same checks as HTTP requests: type, blacklist, user, token version
+        const user = await this.tokens.verify(token);
+        socket.data.userId = user.id;
         next();
       } catch {
         next(new Error('Invalid or expired token'));

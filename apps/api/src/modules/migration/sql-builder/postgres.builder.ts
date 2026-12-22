@@ -15,8 +15,9 @@ const PG_TYPE_MAP: Record<DataType, string> = {
   JSON: 'JSONB',
 };
 
+/** Quotes an identifier, doubling any " inside it so it can't end the quote. */
 function q(id: string): string {
-  return `"${id}"`;
+  return `"${id.replace(/"/g, '""')}"`;
 }
 
 function trunc(name: string, max = 63): string {

@@ -1,4 +1,4 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Logger } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
 import { DrizzleService } from '../../database/drizzle.service';
@@ -8,7 +8,6 @@ import { Public } from '../../common/auth/public.decorator';
 interface CheckResult {
   status: 'ok' | 'error';
   latencyMs: number;
-  error?: string;
 }
 
 interface HealthResponse {
@@ -25,6 +24,8 @@ interface HealthResponse {
 @ApiTags('health')
 @Controller('health')
 export class HealthController {
+  private readonly logger = new Logger(HealthController.name);
+
   constructor(
     private readonly drizzle: DrizzleService,
     private readonly redis: RedisService,
@@ -51,7 +52,10 @@ export class HealthController {
       const latencyMs = await this.drizzle.ping();
       return { status: 'ok', latencyMs };
     } catch (err) {
-      return { status: 'error', latencyMs: -1, error: (err as Error).message };
+      // The route is public: error text (hosts, ports, user names) goes to
+      // the log, not to the caller
+      this.logger.warn(`Database health check failed: ${(err as Error).message}`);
+      return { status: 'error', latencyMs: -1 };
     }
   }
 
@@ -60,7 +64,8 @@ export class HealthController {
       const latencyMs = await this.redis.ping();
       return { status: 'ok', latencyMs };
     } catch (err) {
-      return { status: 'error', latencyMs: -1, error: (err as Error).message };
+      this.logger.warn(`Redis health check failed: ${(err as Error).message}`);
+      return { status: 'error', latencyMs: -1 };
     }
   }
 }

@@ -62,7 +62,13 @@ export const updateProfileSchema = z
   .object({
     name: nameSchema.optional(),
     email: emailSchema.optional(),
-    avatarUrl: z.url('Invalid URL').optional().nullable(),
+    // http(s) only: the URL is rendered by other clients, so javascript: and
+    // data: URLs must not get in.
+    avatarUrl: z
+      .url({ protocol: /^https?$/, error: 'Use an http or https URL' })
+      .max(2048)
+      .optional()
+      .nullable(),
   })
   .refine((data) => Object.values(data).some((v) => v !== undefined), {
     error: 'At least one field must be provided',

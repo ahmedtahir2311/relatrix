@@ -1,4 +1,4 @@
-import { assertPublicHost } from './ssrf-guard';
+import { assertPublicHost, resolvePublicAddress } from './ssrf-guard';
 
 describe('assertPublicHost', () => {
   describe('rejects private/internal IPv4 literals', () => {
@@ -54,5 +54,23 @@ describe('assertPublicHost', () => {
 
   it('is case-insensitive for blocked hostnames', async () => {
     await expect(assertPublicHost('LOCALHOST')).rejects.toThrow();
+  });
+
+  it.each([
+    '::127.0.0.1', // IPv4-compatible loopback
+    '::ffff:10.0.0.1',
+    '64:ff9b::a00:1', // NAT64
+    '2002:a00:1::1', // 6to4
+    'fe90::1', // link-local beyond fe80:
+    'ff02::1', // multicast
+    '198.18.0.1', // benchmarking
+    '192.0.0.1',
+  ])('blocks %s', async (host) => {
+    await expect(assertPublicHost(host)).rejects.toThrow();
+  });
+
+  it('returns the checked address so drivers can dial it instead of the name', async () => {
+    await expect(resolvePublicAddress('8.8.8.8')).resolves.toBe('8.8.8.8');
+    await expect(resolvePublicAddress('127.0.0.1')).rejects.toThrow();
   });
 });

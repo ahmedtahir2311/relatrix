@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   createConnectionSchema,
+  createTableSchema,
   createMigrationJobSchema,
   jobSubscriptionSchema,
   paginationQuerySchema,
@@ -93,5 +94,20 @@ describe('realtime', () => {
     expect(jobSubscriptionSchema.safeParse(uuid).success).toBe(true);
     expect(jobSubscriptionSchema.safeParse({ jobId: uuid }).success).toBe(false);
     expect(jobSubscriptionSchema.safeParse("' OR 1=1 --").success).toBe(false);
+  });
+});
+
+describe('security rules', () => {
+  it('accepts only http(s) avatar URLs', () => {
+    expect(updateProfileSchema.safeParse({ avatarUrl: 'https://cdn.example.com/a.png' }).success).toBe(true);
+    for (const avatarUrl of ['javascript:alert(1)', 'data:text/html,<script>x</script>', 'ftp://x.example/a.png']) {
+      expect(updateProfileSchema.safeParse({ avatarUrl }).success).toBe(false);
+    }
+    expect(updateProfileSchema.safeParse({ avatarUrl: null }).success).toBe(true);
+  });
+
+  it('keeps identifiers within the 63 bytes PostgreSQL stores', () => {
+    expect(createTableSchema.safeParse({ name: 'a'.repeat(63) }).success).toBe(true);
+    expect(createTableSchema.safeParse({ name: 'a'.repeat(64) }).success).toBe(false);
   });
 });

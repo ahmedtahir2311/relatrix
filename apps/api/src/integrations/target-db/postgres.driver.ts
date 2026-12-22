@@ -1,3 +1,4 @@
+import { isIP } from 'net';
 import { Pool } from 'pg';
 import type { IDbDriver, DriverConfig, TestConnectionResult, QueryResult } from './db-driver.interface';
 
@@ -6,12 +7,18 @@ export class PostgresDriver implements IDbDriver {
 
   constructor(config: DriverConfig) {
     this.pool = new Pool({
-      host: config.host,
+      // Dial the address the SSRF guard checked; resolving config.host again
+      // could give a different answer
+      host: config.address,
       port: config.port,
       database: config.database,
       user: config.username,
       password: config.password,
-      ssl: config.ssl ? { rejectUnauthorized: false } : false,
+      // servername keeps SNI on the user's host name, which hosted providers
+      // use to route the connection (pg only sets it itself for names)
+      ssl: config.ssl
+        ? { rejectUnauthorized: false, ...(isIP(config.host) ? {} : { servername: config.host }) }
+        : false,
       connectionTimeoutMillis: 5_000,
       max: 1,
     });

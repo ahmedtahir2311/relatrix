@@ -76,6 +76,7 @@ export class AuthController {
   }
 
   @Public()
+  @Throttle({ auth: { ttl: 60_000, limit: 5 } })
   @Post('reset-password')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Reset password using a reset token' })
@@ -87,6 +88,7 @@ export class AuthController {
   }
 
   @Public()
+  @Throttle({ auth: { ttl: 60_000, limit: 30 } })
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Issue a new access + refresh token pair (rotates the refresh token)' })
@@ -125,12 +127,12 @@ export class AuthController {
   @Post('change-password')
   @HttpCode(HttpStatus.OK)
   @ApiBearerAuth('access-token')
-  @ApiOperation({ summary: 'Change the current user password' })
+  @Throttle({ auth: { ttl: 60_000, limit: 5 } })
+  @ApiOperation({ summary: 'Change the password; ends every other session and returns a new one' })
   async changePassword(
     @CurrentUser() user: AuthenticatedUser,
     @Body(new ZodValidationPipe(changePasswordSchema)) dto: ChangePasswordDto,
-  ): Promise<OkResponse> {
-    await this.authService.changePassword(user.id, dto);
-    return { ok: true };
+  ): Promise<AuthSession> {
+    return this.authService.changePassword(user.id, dto);
   }
 }

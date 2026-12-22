@@ -1,6 +1,14 @@
 import {
-  Body, Controller, Get, HttpCode, HttpStatus,
-  Param, Post, Query, Res,
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  Res,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
@@ -57,7 +65,7 @@ export class MigrationController {
 
   @Get('jobs/:id')
   @ApiOperation({ summary: 'Get a migration job (download the SQL from exportInfo.downloadUrl)' })
-  async getOne(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string): Promise<MigrationJob> {
+  async getOne(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string): Promise<MigrationJob> {
     return toMigrationJob(await this.migration.getOne(id, user.id));
   }
 
@@ -66,7 +74,7 @@ export class MigrationController {
   @ApiOperation({ summary: 'Download the generated SQL file' })
   async download(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Res() res: Response,
   ) {
     const info = await this.migration.getExport(id, user.id);

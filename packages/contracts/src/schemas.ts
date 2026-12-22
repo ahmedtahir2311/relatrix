@@ -125,20 +125,20 @@ export type UpdateRelationshipDto = z.output<typeof updateRelationshipSchema>;
 // ── Whole-schema save (PUT /schemas/:id, used by auto-save) ──────────────────
 
 export const replaceSchemaSchema = z.object({
-  name: z.string().min(1).max(100),
+  name: sqlIdentifier('Schema name'),
   description: descriptionSchema,
   tables: z.array(
     z.object({
       id: z.uuid(),
-      name: z.string().min(1).max(100),
+      name: sqlIdentifier('Table name'),
       displayName: z.string().min(1).max(100),
-      color: z.string().default('#6366f1'),
+      color: z.string().regex(HEX_COLOR, 'Use a hex colour like #6366f1').default('#6366f1'),
       positionX: z.number().default(0),
       positionY: z.number().default(0),
       columns: z.array(
         z.object({
           id: z.uuid(),
-          name: z.string().min(1).max(100),
+          name: sqlIdentifier('Column name'),
           dataType: z.enum(DATA_TYPES).default('TEXT'),
           isPrimaryKey: z.boolean().default(false),
           isNullable: z.boolean().default(true),
