@@ -1,5 +1,5 @@
 import { act } from "@testing-library/react";
-import { http } from "msw";
+import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useAuthStore } from "@/stores/auth.store";
 import { session } from "@/test/fixtures";
@@ -42,6 +42,22 @@ describe("auth hooks", () => {
     const { result, queryClient } = renderHookUi(useSignOut);
     queryClient.setQueryData(["connections"], ["private"]);
     await act(() => result.current.mutateAsync());
+    expect(auth().user).toBeNull();
+    expect(queryClient.getQueryData(["connections"])).toBeUndefined();
+  });
+
+  it.each([
+    ["the API fails", () => fail(500, "INTERNAL_ERROR", "Something went wrong")],
+    ["the API can't be reached", () => HttpResponse.error()],
+  ])("signs out on this device even when %s", async (_name, answer) => {
+    server.use(http.post("/api/auth/sign-out", answer));
+    auth().setSession(session());
+    const { result, queryClient } = renderHookUi(useSignOut);
+    queryClient.setQueryData(["connections"], ["private"]);
+    await act(() => result.current.mutateAsync());
+    expect(auth().user).toBeNull();
+    // Nothing for the sign-in page to restore and send to the dashboard
+    auth().hydrate();
     expect(auth().user).toBeNull();
     expect(queryClient.getQueryData(["connections"])).toBeUndefined();
   });

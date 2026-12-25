@@ -23,7 +23,7 @@ export async function signUp(body: SignUpRequest): Promise<ApiResponse<AuthSessi
 }
 
 export async function signOut(): Promise<ApiResponse<{ ok: true }>> {
-  const res = await apiClient.post("/auth/sign-out");
+  const res = await apiClient.post("/auth/sign-out", undefined, { timeout: 5_000 });
   return res.data;
 }
 

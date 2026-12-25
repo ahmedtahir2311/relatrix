@@ -18,16 +18,36 @@ export async function runMigrations(connectionString: string): Promise<void> {
   }
 }
 
+/** What to do about the usual failures. Never shows the password. */
+export function explainMigrationError(error: unknown, connectionString: string): string {
+  // Drizzle wraps the database's own error, which says what went wrong
+  const { cause } = error as { cause?: unknown };
+  const { code, message } = (cause ?? error) as { code?: string; message?: string };
+  const { username, host, pathname } = new URL(connectionString);
+  const database = pathname.slice(1);
+  switch (code) {
+    case '28P01':
+      return `${host} refused the password for user "${username}". Check DATABASE_URL in apps/api/.env.`;
+    case '3D000':
+      return `There is no database "${database}" on ${host}. Check DATABASE_URL in apps/api/.env.`;
+    case 'ECONNREFUSED':
+      return `Nothing answers at ${host}. Start the database with: pnpm services:up`;
+    default:
+      return message || String(error);
+  }
+}
+
 if (require.main === module) {
-  dotenv.config();
-  if (!process.env.DATABASE_URL) {
+  dotenv.config({ quiet: true });
+  const url = process.env.DATABASE_URL;
+  if (!url) {
     console.error('DATABASE_URL is required');
     process.exit(1);
   }
-  runMigrations(process.env.DATABASE_URL).then(
+  runMigrations(url).then(
     () => console.log('Migrations applied'),
-    (err: Error) => {
-      console.error(`Migrations failed: ${err.message}`);
+    (err: unknown) => {
+      console.error(`Migrations failed: ${explainMigrationError(err, url)}`);
       process.exit(1);
     },
   );

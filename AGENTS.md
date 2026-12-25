@@ -15,7 +15,7 @@ pnpm workspaces + Turborepo. Run commands from the repo root; see README.md for 
 - Each request has `xxxSchema`, `XxxRequest` (what a client sends, `z.input`) and `XxxDto` (what the API gets after validation, `z.output`). Response types describe the JSON: dates are ISO strings, empty fields are `null`.
 - The API validates bodies with these schemas through `ZodValidationPipe`. Every controller method declares its response type from this package and builds it with a presenter (`modules/*/*.presenter.ts`), so only listed fields leave the server.
 - The database enums in `apps/api/src/database/schema` are built from the lists here (`DATA_TYPES`, ...). Changing one needs a migration.
-- The apps use the built `dist/`. Turborepo builds it before `dev`, `build`, `typecheck`, `lint` and `test`; `pnpm dev` also rebuilds it on change. If you run one app's script directly, run `pnpm --filter @relatrix/contracts build` first.
+- The apps use the built `dist/`. Turborepo builds it before every task in `turbo.json` (`dev`, `build`, `test`, `db:migrate`, ...); `pnpm dev` also rebuilds it on change. If you run one app's script directly, run `pnpm --filter @relatrix/contracts build` first.
 
 ## apps/web layout
 

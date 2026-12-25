@@ -28,7 +28,7 @@ written by hand, since existing rows may use it.
 
 ## Deploying
 
-Run `pnpm db:migrate` (or `drizzle-kit migrate` in `apps/api`) before
+Run `pnpm db:migrate` (or `node dist/database/migrate` in the image) before
 starting the new API version. Keep migrations backwards compatible for one
 release where possible: add a column as nullable or with a default, ship the
 code that uses it, and tighten it later.

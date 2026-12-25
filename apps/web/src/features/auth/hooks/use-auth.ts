@@ -41,7 +41,10 @@ export function useSignOut() {
   const clearSession = useAuthStore((s) => s.clearSession);
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => signOut().then((r) => r.data),
+    // Signing out always works on this device. If the API can't be reached, its
+    // tokens expire by themselves; keeping the session would lock the user in
+    mutationFn: () => signOut().catch(() => undefined),
+    networkMode: "always",
     onSuccess: () => {
       clearSession();
       qc.clear();
