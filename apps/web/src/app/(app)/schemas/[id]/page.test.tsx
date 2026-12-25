@@ -1,0 +1,106 @@
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { Suspense } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useHistoryStore } from "@/features/schemas/stores/history.store";
+import { useSchemaEditorStore } from "@/features/schemas";
+import { shop } from "@/test/fixtures";
+import { click } from "@/test/interact";
+import { renderUi } from "@/test/render";
+import { fail, ok, recordCalls, startServer, type RecordedCall } from "@/test/server";
+import SchemaEditorPage from "./page";
+
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
+vi.mock("sonner", () => ({ toast }));
+const nav = vi.hoisted(() => ({ query: "" }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  usePathname: () => "/schemas/s",
+  useSearchParams: () => new URLSearchParams(nav.query),
+}));
+
+const server = startServer();
+beforeEach(() => {
+  vi.clearAllMocks();
+  nav.query = "";
+  act(() => useSchemaEditorStore.getState().clearSelection());
+  useHistoryStore.setState({ bySchemaId: {}, applyingFromHistory: false });
+});
+
+async function open(reply: (c: RecordedCall) => Response | undefined = () => undefined) {
+  const { calls, handler } = recordCalls((c) => reply(c) ?? ok(c.path === "/connections" ? [] : { ...shop() }));
+  server.use(handler);
+  const params = Promise.resolve({ id: "s" });
+  await act(async () => { renderUi(<Suspense><SchemaEditorPage params={params} /></Suspense>); });
+  return () => calls.filter((c) => c.method !== "GET");
+}
+const ready = () => screen.findByRole("heading", { name: "shop" });
+const key = (init: KeyboardEventInit) => fireEvent.keyDown(document.body, init);
+const select = (id: string) => act(() => useSchemaEditorStore.getState().selectTable(id));
+
+describe("schema editor", () => {
+  it("opens the schema, or says why it can't", async () => {
+    let missing = true;
+    await open(() => (missing ? fail(404, "NOT_FOUND", "Schema not found") : undefined));
+    expect(await screen.findByText("Couldn’t open this schema")).toBeInTheDocument();
+    missing = false;
+    click(/again|retry/i);
+    expect(await ready()).toBeInTheDocument();
+  });
+
+  it("Delete removes the selected table; with nothing selected it does nothing", async () => {
+    const writes = await open();
+    await ready();
+    key({ key: "Delete" });
+    select("orders");
+    key({ key: "Delete" });
+    await waitFor(() => expect(writes()).toMatchObject([{ method: "DELETE", path: "/schemas/s/tables/orders" }]));
+    expect(useSchemaEditorStore.getState().selectedTableId).toBeNull();
+  });
+
+  it("Ctrl+D copies the selected table", async () => {
+    const writes = await open();
+    await ready();
+    select("users");
+    key({ key: "d", ctrlKey: true });
+    await waitFor(() => expect(writes()).toMatchObject([{ method: "POST", path: "/schemas/s/tables", body: { name: "users_copy", positionX: 60 } }]));
+  });
+
+  // Only the name, color and position are sent
+  it.fails("BUG: Ctrl+D copies the table's columns too", async () => {
+    const writes = await open();
+    await ready();
+    select("users");
+    key({ key: "d", ctrlKey: true });
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    await waitFor(() => expect(JSON.stringify(writes().map((c) => c.body))).toContain("isPrimaryKey"), { timeout: 200 });
+  });
+
+  it("opens one drawer at a time, from the button, the shortcut or the link", async () => {
+    nav.query = "panel=generate";
+    await open();
+    await ready();
+    // The drawers' own buttons can share a name with the toolbar's
+    const toolbar = (name: string) => document.querySelector<HTMLElement>(`button[aria-label="${name}"][aria-expanded]`)!;
+    const openDrawers = () => ["Generate", "Migrate", "SQL"].filter((name) => toolbar(name).getAttribute("aria-expanded") === "true");
+    expect(openDrawers()).toEqual(["Generate"]);
+    key({ key: "Escape" });
+    expect(openDrawers()).toEqual([]);
+    fireEvent.click(toolbar("Migrate"));
+    expect(openDrawers()).toEqual(["Migrate"]);
+    fireEvent.click(toolbar("SQL"));
+    expect(openDrawers()).toEqual(["SQL"]);
+    key({ key: "Enter", ctrlKey: true });
+    expect(openDrawers()).toEqual(["Generate"]);
+  });
+
+  it("reports what the API's validator found", async () => {
+    let result = { valid: true, issues: [] as object[] };
+    await open((c) => (c.path.endsWith("/validate") ? ok({ ...result }) : undefined));
+    await ready();
+    click("Validate");
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("The schema is valid"));
+    result = { valid: false, issues: [{ level: "error", code: "MISSING_PK", message: "No primary key" }] };
+    click("Validate");
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Found 1 error", { description: "No primary key" }));
+  });
+});

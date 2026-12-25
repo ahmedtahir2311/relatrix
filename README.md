@@ -57,12 +57,27 @@ Run from the repository root. Turborepo runs each task in every app that defines
 | `pnpm lint` | Lint both apps |
 | `pnpm typecheck` | Type-check both apps |
 | `pnpm test` | Unit tests for both apps (Vitest for web, Jest for API) |
+| `pnpm test:integration` | Tests of the running API. Needs `pnpm services:up` |
 | `pnpm services:up` / `services:down` / `services:logs` | Start, stop or follow local Postgres and Redis |
 | `pnpm secrets:gen` | Print a new `JWT_SECRET` and `ENCRYPTION_KEY` |
 | `pnpm design:export` | Render the design sources and update the web app's icons |
 | `pnpm db:migrate` / `db:seed` / `db:studio` | Drizzle commands for the API database |
 
 To run any app script directly: `pnpm --filter @relatrix/api <script>`.
+
+### Integration tests
+
+They create two databases, `relatrix_test` and `relatrix_test_target`, and empty them on every run; your own data is not touched. If Postgres or Redis isn't on its default port, say where it is:
+
+```sh
+TEST_REDIS_URL=redis://localhost:6381/15 pnpm test:integration
+```
+
+`TEST_DATABASE_URL` does the same for Postgres. Its database name must end in `_test`.
+
+### Tests named "BUG: …"
+
+They describe the right behaviour of something that is still broken, and are marked `it.failing` (Jest) or `it.fails` (Vitest). Once you fix the bug the test run fails: change the marker to a plain `it`.
 
 ## Environment files
 

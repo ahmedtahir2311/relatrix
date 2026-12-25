@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/api-client";
 import {
   createColumn,
@@ -20,6 +20,7 @@ import {
   updateTable,
   validateSchema,
 } from "../api/schemas.api";
+import { useSchemaEditorStore } from "../stores/schema.store";
 import type {
   CreateColumnRequest,
   CreateRelationshipRequest,
@@ -35,6 +36,8 @@ export function useSchemasList(search?: string) {
   return useQuery({
     queryKey: [...queryKeys.schemas(), { search }],
     queryFn: () => listSchemas({ search }).then((r) => r.data),
+    // Keep the last results on screen while a new search loads
+    placeholderData: search === undefined ? undefined : keepPreviousData,
   });
 }
 
@@ -70,8 +73,12 @@ export function useUpdateSchema(id: string) {
 export function useReplaceSchema(id: string) {
   const qc = useQueryClient();
   return useMutation({
+    meta: { errorTitle: "Couldn’t update the schema" },
     mutationFn: (data: Schema) => replaceSchema(id, data).then((r) => r.data),
     onSuccess: (data) => {
+      // Positions staged by dragging would hide the ones that just arrived
+      // (auto-arrange, undo, restore)
+      useSchemaEditorStore.getState().clearPendingPositions();
       qc.setQueryData(queryKeys.schema(id), data);
       qc.invalidateQueries({ queryKey: queryKeys.schemas() });
     },
@@ -105,6 +112,7 @@ function applyOptimistic(
 export function useCreateTable(schemaId: string) {
   const qc = useQueryClient();
   return useMutation({
+    meta: { errorTitle: "Couldn’t add the table" },
     mutationFn: (data: CreateTableRequest) => createTable(schemaId, data).then((r) => r.data),
     onSuccess: (data) => qc.setQueryData(queryKeys.schema(schemaId), data),
   });
@@ -113,6 +121,7 @@ export function useCreateTable(schemaId: string) {
 export function useUpdateTable(schemaId: string) {
   const qc = useQueryClient();
   return useMutation({
+    meta: { errorTitle: "Couldn’t save the table" },
     mutationFn: (data: UpdateTableRequest & { id: string }) => updateTable(schemaId, data).then((r) => r.data),
     onMutate: async (data) => {
       await qc.cancelQueries({ queryKey: queryKeys.schema(schemaId) });
@@ -131,6 +140,7 @@ export function useUpdateTable(schemaId: string) {
 export function useDeleteTable(schemaId: string) {
   const qc = useQueryClient();
   return useMutation({
+    meta: { errorTitle: "Couldn’t delete the table" },
     mutationFn: (tableId: string) => deleteTable(schemaId, tableId).then((r) => r.data),
     onSuccess: (data) => qc.setQueryData(queryKeys.schema(schemaId), data),
   });
@@ -139,6 +149,7 @@ export function useDeleteTable(schemaId: string) {
 export function useCreateColumn(schemaId: string) {
   const qc = useQueryClient();
   return useMutation({
+    meta: { errorTitle: "Couldn’t add the column" },
     mutationFn: (data: CreateColumnRequest) => createColumn(schemaId, data).then((r) => r.data),
     onSuccess: (data) => qc.setQueryData(queryKeys.schema(schemaId), data),
   });
@@ -155,6 +166,7 @@ export function useUpdateColumn(schemaId: string) {
 export function useDeleteColumn(schemaId: string) {
   const qc = useQueryClient();
   return useMutation({
+    meta: { errorTitle: "Couldn’t delete the column" },
     mutationFn: (columnId: string) => deleteColumn(schemaId, columnId).then((r) => r.data),
     onSuccess: (data) => qc.setQueryData(queryKeys.schema(schemaId), data),
   });
@@ -172,6 +184,7 @@ export function useCreateRelationship(schemaId: string) {
 export function useUpdateRelationship(schemaId: string) {
   const qc = useQueryClient();
   return useMutation({
+    meta: { errorTitle: "Couldn’t save the relationship" },
     mutationFn: ({ id, ...patch }: { id: string } & Partial<CreateRelationshipRequest>) =>
       updateRelationship(schemaId, id, patch).then((r) => r.data),
     onSuccess: (data) => qc.setQueryData(queryKeys.schema(schemaId), data),
@@ -181,6 +194,7 @@ export function useUpdateRelationship(schemaId: string) {
 export function useDeleteRelationship(schemaId: string) {
   const qc = useQueryClient();
   return useMutation({
+    meta: { errorTitle: "Couldn’t delete the relationship" },
     mutationFn: (relationshipId: string) =>
       deleteRelationship(schemaId, relationshipId).then((r) => r.data),
     onSuccess: (data) => qc.setQueryData(queryKeys.schema(schemaId), data),

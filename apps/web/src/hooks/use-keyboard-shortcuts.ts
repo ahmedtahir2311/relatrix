@@ -40,7 +40,10 @@ export function useKeyboardShortcuts(bindings: ShortcutBinding[]): void {
         (target.tagName === "INPUT" ||
           target.tagName === "TEXTAREA" ||
           target.tagName === "SELECT" ||
-          target.isContentEditable)
+          target.isContentEditable ||
+          // A dialog owns its keys: Backspace on one of its buttons must not
+          // delete the table or column selected behind it
+          target.closest('[role="dialog"], [role="alertdialog"], [role="menu"]'))
       ) {
         return;
       }

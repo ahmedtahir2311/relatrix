@@ -15,6 +15,7 @@ import {
 import { Paginated } from '../../common/paginated';
 import { findCircularDependencies } from '../../common/utils/topological-sort';
 import {
+  canReference,
   type CreateColumnDto,
   type CreateRelationshipDto,
   type CreateSchemaDto,
@@ -293,7 +294,7 @@ export class SchemasService {
       // Generated DDL always does ALTER TABLE <source> ... FOREIGN KEY (srcCol)
       // REFERENCES <target>(tgtCol) — see sql-builder — so target is the
       // referenced/parent side and must be the one carrying the primary key.
-      if (srcCol.dataType !== tgtCol.dataType) {
+      if (!canReference(srcCol.dataType, tgtCol.dataType)) {
         issues.push({
           level: 'error',
           code: 'FK_TYPE_MISMATCH',

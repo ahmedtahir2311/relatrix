@@ -50,7 +50,7 @@ function DefaultFallback({ error, onReset }: { error: Error; onReset: () => void
         <p className="mt-1 max-w-md font-mono text-[11px] text-muted-foreground">{error.message}</p>
       </div>
       <Button size="sm" variant="secondary" onClick={onReset}>
-        <RefreshCw className="mr-2 h-3.5 w-3.5" />
+        <RefreshCw className="h-3.5 w-3.5" />
         Try again
       </Button>
     </div>

@@ -1,14 +1,15 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
-  ChevronDown,
-  Terminal,
+  Loader2,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CodeEditor } from "@/components/ui/code-editor";
+import { TooltipIconButton } from "@/components/ui/tooltip-icon-button";
 import {
   useCreateTable,
   useCreateColumn,
@@ -278,8 +279,8 @@ interface Props {
   schema: Schema;
 }
 
-const PLACEHOLDER = `-- SQL edits this schema directly — no database needed
--- Ctrl + Enter to run
+const PLACEHOLDER = `-- Edits this schema. No database needed.
+-- Ctrl/⌘ + Enter runs it.
 
 CREATE TABLE products (
   id         UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -297,7 +298,6 @@ export function SqlDrawer({ open, onClose, schema }: Props): React.ReactElement 
   const [sql, setSql] = useState("");
   const [log, setLog] = useState<LogEntry[]>([]);
   const [running, setRunning] = useState(false);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const createTableMut    = useCreateTable(schema.id);
   const deleteTableMut    = useDeleteTable(schema.id);
@@ -308,14 +308,20 @@ export function SqlDrawer({ open, onClose, schema }: Props): React.ReactElement 
 
   const run = async () => {
     const stmts = splitStatements(sql);
-    const ops = stmts.map(parseStatement).filter((o): o is Operation => o !== null);
+    const ops: Operation[] = [];
+    const skipped: LogEntry[] = [];
+    for (const stmt of stmts) {
+      const op = parseStatement(stmt);
+      if (op) ops.push(op);
+      else skipped.push({ type: "err", message: `Not supported, skipped: ${stmt.replace(/\s+/g, " ").slice(0, 80)}` });
+    }
 
     if (ops.length === 0) {
       setLog([{ type: "err", message: "No valid DDL found. Supported: CREATE TABLE, DROP TABLE, ALTER TABLE ADD/DROP COLUMN, RENAME TO." }]);
       return;
     }
 
-    setLog([]);
+    setLog(skipped);
     setRunning(true);
 
     // live copy — updated from every mutation return value so subsequent ops
@@ -433,148 +439,91 @@ export function SqlDrawer({ open, onClose, schema }: Props): React.ReactElement 
     setRunning(false);
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); run(); }
-    if (e.key === "Tab") {
-      e.preventDefault();
-      const ta = e.currentTarget;
-      const start = ta.selectionStart;
-      const end = ta.selectionEnd;
-      const next = sql.slice(0, start) + "  " + sql.slice(end);
-      setSql(next);
-      requestAnimationFrame(() => { ta.selectionStart = ta.selectionEnd = start + 2; });
-    }
-  };
-
   const hasErrors = log.some((l) => l.type === "err");
   const hasOk     = log.some((l) => l.type === "ok");
-  const lineCount  = (sql || PLACEHOLDER).split("\n").length;
 
   return (
-    <>
-      <div
-        className={cn(
-          "absolute inset-0 z-20 bg-background/30 backdrop-blur-[1px] transition-opacity duration-300",
-          open ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0",
-        )}
-        onClick={onClose}
-        aria-hidden="true"
-      />
-
-      <div
-        className={cn(
-          "absolute inset-x-0 bottom-0 z-30 flex flex-col border-t border-border bg-panel shadow-2xl transition-transform duration-300 ease-in-out",
-          open ? "translate-y-0" : "translate-y-full",
-        )}
-        style={{ height: "52%" }}
-      >
-        {/* Toolbar */}
-        <div className="flex h-10 shrink-0 items-center gap-3 border-b border-border px-4">
-          <Terminal className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">SQL</span>
-          <span className="text-[10px] text-muted-foreground/40">— edits this schema directly</span>
-          <div className="ml-auto flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => { setSql(""); setLog([]); }}
-              disabled={!sql && log.length === 0}
-              className="rounded px-2 py-1 text-[10px] text-muted-foreground transition hover:bg-panel-2 hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
-            >
-              Clear
-            </button>
-            <Button size="sm" className="h-6 px-3 text-[11px]" onClick={run} disabled={!sql.trim() || running}>
-              {running ? "Running…" : "Run"}
-              <kbd className="ml-1.5 rounded border border-white/20 bg-white/10 px-1 text-[9px]">⌘↵</kbd>
-            </Button>
-            <button type="button" onClick={onClose} className="ml-1 rounded p-1 text-muted-foreground hover:bg-panel-2 hover:text-foreground">
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        </div>
-
-        {/* Editor + Output */}
-        <div className="flex flex-1 overflow-hidden">
-          {/* Editor */}
-          <div className="relative flex-1 overflow-hidden border-r border-border">
-            <div
-              className="pointer-events-none absolute left-0 top-0 z-10 w-9 border-r border-[#21262d] bg-[#0d1117] select-none overflow-hidden"
-              style={{ height: "100%" }}
-            >
-              {Array.from({ length: lineCount }, (_, i) => (
-                <div key={i} className="flex h-[21px] items-center justify-end pr-2 font-mono text-[10px] text-[#484f58]">
-                  {i + 1}
-                </div>
-              ))}
-            </div>
-            <textarea
-              ref={textareaRef}
-              value={sql}
-              onChange={(e) => setSql(e.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder={PLACEHOLDER}
-              spellCheck={false}
-              className="h-full w-full resize-none bg-[#0d1117] py-1 pr-4 font-mono text-[13px] text-[#e6edf3] outline-none placeholder:text-[#484f58]"
-              style={{ paddingLeft: "2.75rem", caretColor: "#58a6ff" }}
-            />
-          </div>
-
-          {/* Output */}
-          <div className="flex w-[38%] shrink-0 flex-col overflow-hidden">
-            <div className="flex h-8 shrink-0 items-center gap-1.5 border-b border-border px-3">
-              <ChevronDown className="h-3 w-3 text-muted-foreground" />
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Output</span>
-              {log.length > 0 && (
-                <span className={cn("ml-1 rounded-full px-1.5 py-0.5 text-[9px] font-medium", hasErrors ? "bg-danger/20 text-danger" : "bg-emerald-500/20 text-emerald-400")}>
-                  {hasErrors ? "errors" : "ok"}
-                </span>
-              )}
-            </div>
-            <div className="flex-1 overflow-auto p-3">
-              {log.length === 0 && !running && (
-                <div className="flex h-full flex-col items-center justify-center gap-1.5 text-center">
-                  <Terminal className="h-6 w-6 text-muted-foreground/20" />
-                  <p className="text-[11px] text-muted-foreground/40">
-                    CREATE TABLE · DROP TABLE<br />ALTER TABLE ADD / DROP COLUMN · RENAME TO<br />REFERENCES creates FK arrows on the canvas
-                  </p>
-                </div>
-              )}
-
-              {running && (
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-border border-t-primary" />
-                  Applying…
-                </div>
-              )}
-
-              {log.length > 0 && !running && (
-                <div className="space-y-1 font-mono text-[11px]">
-                  {log.map((entry, i) => (
-                    <div
-                      key={i}
-                      className={cn(
-                        "flex items-start gap-2 leading-relaxed",
-                        entry.type === "err"  && "text-danger",
-                        entry.type === "ok"   && "text-emerald-400",
-                        entry.type === "info" && "text-muted-foreground",
-                      )}
-                    >
-                      {entry.type === "ok"  && <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0" />}
-                      {entry.type === "err" && <AlertCircle  className="mt-0.5 h-3 w-3 shrink-0" />}
-                      {entry.type === "info" && <span className="w-3 shrink-0" />}
-                      <span>{entry.message}</span>
-                    </div>
-                  ))}
-                  {!hasErrors && hasOk && (
-                    <div className="mt-3 rounded-md border border-emerald-500/20 bg-emerald-500/10 p-2 text-[10px] text-emerald-400/80">
-                      Done — canvas updated.
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
+    <section
+      aria-label="Edit the schema with SQL"
+      inert={!open}
+      onKeyDown={(e) => {
+        // In the editor, Escape lets Tab move on instead
+        if (e.key === "Escape" && !(e.target instanceof HTMLTextAreaElement)) {
+          e.stopPropagation();
+          onClose();
+        }
+      }}
+      className={cn(
+        "absolute inset-x-0 bottom-0 z-30 flex h-[60%] flex-col border-t border-border bg-panel shadow-2xl transition-transform duration-250 ease-out-strong lg:h-1/2",
+        open ? "translate-y-0" : "translate-y-full",
+      )}
+    >
+      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border pr-2 pl-4">
+        <h2 className="text-[13px] font-medium">SQL</h2>
+        <p className="hidden text-xs text-muted-foreground md:block">Changes this schema, not a database.</p>
+        <div className="ml-auto flex items-center gap-2">
+          <Button
+            variant="ghost"
+            onClick={() => { setSql(""); setLog([]); }}
+            disabled={running || (!sql && log.length === 0)}
+          >
+            Clear
+          </Button>
+          <Button onClick={() => void run()} disabled={!sql.trim() || running} title="Ctrl/⌘ + Enter">
+            {running ? "Running…" : "Run"}
+          </Button>
+          <TooltipIconButton icon={<X />} label="Close SQL" side="left" onClick={onClose} />
         </div>
       </div>
-    </>
+
+      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+        <CodeEditor
+          label="SQL that changes this schema"
+          value={sql}
+          onValueChange={setSql}
+          onRun={() => { if (sql.trim() && !running) void run(); }}
+          placeholder={PLACEHOLDER}
+          className="flex-1 border-border max-md:border-b md:border-r"
+        />
+        <div className="min-h-0 overflow-auto p-4 max-md:flex-1 md:w-[38%] md:shrink-0" role="log" aria-label="Output">
+          {log.length === 0 && !running ? (
+            <p className="text-xs leading-5 text-pretty text-muted-foreground">
+              Supports CREATE TABLE, DROP TABLE, and ALTER TABLE to add or drop a column or rename a table.
+              REFERENCES adds the relationship.
+            </p>
+          ) : (
+            <ul className="space-y-1 font-mono text-xs leading-5">
+              {log.map((entry, i) => (
+                <li
+                  key={i}
+                  className={cn(
+                    "flex items-start gap-2 break-words",
+                    entry.type === "err" && "text-danger-soft",
+                    entry.type === "ok" && "text-success",
+                    entry.type === "info" && "text-muted-foreground",
+                  )}
+                >
+                  {entry.type === "ok" ? (
+                    <CheckCircle2 className="mt-1 size-3 shrink-0" aria-hidden="true" />
+                  ) : entry.type === "err" ? (
+                    <AlertCircle className="mt-1 size-3 shrink-0" aria-label="Error" />
+                  ) : (
+                    <span className="w-3 shrink-0" />
+                  )}
+                  <span className="min-w-0">{entry.message}</span>
+                </li>
+              ))}
+              {running && (
+                <li className="flex items-center gap-2 text-muted-foreground">
+                  <Loader2 className="size-3 animate-spin" aria-hidden="true" />
+                  Applying…
+                </li>
+              )}
+              {!running && !hasErrors && hasOk && <li className="pt-2 font-sans">Done. The canvas is up to date.</li>}
+            </ul>
+          )}
+        </div>
+      </div>
+    </section>
   );
 }

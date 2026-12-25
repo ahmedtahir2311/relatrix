@@ -3,6 +3,7 @@
 import * as React from "react"
 import { Select as SelectPrimitive } from "radix-ui"
 
+import { useFieldControl } from "@/components/ui/field-context"
 import { cn } from "@/lib/utils"
 import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from "lucide-react"
 
@@ -39,6 +40,7 @@ function SelectTrigger({
 }: React.ComponentProps<typeof SelectPrimitive.Trigger> & {
   size?: "sm" | "default"
 }) {
+  const control = useFieldControl(props)
   return (
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
@@ -48,6 +50,7 @@ function SelectTrigger({
         className
       )}
       {...props}
+      {...control}
     >
       {children}
       <SelectPrimitive.Icon asChild>

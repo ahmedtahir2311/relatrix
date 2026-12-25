@@ -2,16 +2,17 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, KeyRound, Loader2, LogOut, Save, Trash2, User as UserIcon, XCircle } from "lucide-react";
-import { formatDistanceToNow } from "date-fns";
+import { KeyRound, Loader2, LogOut, Save, Trash2, User as UserIcon } from "lucide-react";
 import { z } from "zod";
 import { toast } from "sonner";
+import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useChangePassword, useSignOut, useUpdateProfile } from "@/features/auth";
 import { useAuthStore } from "@/stores/auth.store";
-import { cn } from "@/lib/utils";
+import { focusFirstError } from "@/lib/focus-first-error";
+import { initialsOf } from "@/lib/utils";
 import { nameSchema, passwordSchema as passwordRules } from "@relatrix/contracts";
 
 const profileSchema = z.object({
@@ -60,17 +61,16 @@ export default function AccountSettingsPage(): React.ReactElement {
   }
 
   const profileDirty = user && (name !== user.name || email !== user.email);
-  const initials = user?.name
-    ? user.name.split(" ").map((p) => p[0]).filter(Boolean).slice(0, 2).join("").toUpperCase()
-    : "?";
+  const initials = initialsOf(user?.name);
 
   const clearProfileError = (f: keyof ProfileErrors) =>
     setProfileErrors((p) => { const n = { ...p }; delete n[f]; return n; });
   const clearPasswordError = (f: keyof PasswordErrors) =>
     setPasswordErrors((p) => { const n = { ...p }; delete n[f]; return n; });
 
-  const onSaveProfile = async (e: React.FormEvent): Promise<void> => {
+  const onSaveProfile = async (e: React.FormEvent<HTMLFormElement>): Promise<void> => {
     e.preventDefault();
+    const form = e.currentTarget;
     const result = profileSchema.safeParse({ name, email });
     if (!result.success) {
       const errs: ProfileErrors = {};
@@ -79,6 +79,7 @@ export default function AccountSettingsPage(): React.ReactElement {
         if (!errs[f]) errs[f] = issue.message;
       }
       setProfileErrors(errs);
+      focusFirstError(form);
       return;
     }
     setProfileErrors({});
@@ -94,8 +95,9 @@ export default function AccountSettingsPage(): React.ReactElement {
     }
   };
 
-  const onChangePassword = async (e: React.FormEvent): Promise<void> => {
+  const onChangePassword = async (e: React.FormEvent<HTMLFormElement>): Promise<void> => {
     e.preventDefault();
+    const form = e.currentTarget;
     const result = passwordSchema.safeParse({ currentPassword, newPassword, confirmPassword });
     if (!result.success) {
       const errs: PasswordErrors = {};
@@ -104,6 +106,7 @@ export default function AccountSettingsPage(): React.ReactElement {
         if (!errs[f]) errs[f] = issue.message;
       }
       setPasswordErrors(errs);
+      focusFirstError(form);
       return;
     }
     setPasswordErrors({});
@@ -132,41 +135,41 @@ export default function AccountSettingsPage(): React.ReactElement {
 
   return (
     <div className="flex-1 overflow-y-auto">
-      <div className="mx-auto max-w-3xl space-y-8 p-8">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Account Settings</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Manage your profile, password, and session.</p>
-        </div>
+      <div className="mx-auto max-w-3xl space-y-6 p-4 sm:p-8">
+        <PageHeader title="Account settings" description="Manage your profile, password, and session." />
 
         {/* Profile */}
         <Section icon={<UserIcon className="h-4 w-4" />} title="Profile" description="This information will appear in your workspace and emails.">
           <form onSubmit={onSaveProfile} className="space-y-4" noValidate>
             <div className="flex items-center gap-4">
-              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/20 text-base font-semibold text-primary">
+              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/20 text-base font-semibold text-brand">
                 {initials}
               </div>
               <div className="text-xs text-muted-foreground">
-                <p>Member since {formatDistanceToNow(new Date(user.createdAt), { addSuffix: true })}</p>
-                <p className="font-mono text-[10px]">ID · {user.id}</p>
+                <p>Member since {new Date(user.createdAt).toLocaleDateString(undefined, { month: "long", year: "numeric" })}</p>
+                <p className="font-mono text-[11px]">ID · {user.id}</p>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <FieldWrapper label="Full Name" error={profileErrors.name}>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Full name" error={profileErrors.name}>
                 <Input
+                  name="name"
+                  autoComplete="name"
                   value={name}
                   onChange={(e) => { setName(e.target.value); clearProfileError("name"); }}
-                  className={cn(profileErrors.name && "border-danger/60 focus-visible:ring-danger/40")}
                 />
-              </FieldWrapper>
-              <FieldWrapper label="Email" error={profileErrors.email}>
+              </Field>
+              <Field label="Email" error={profileErrors.email}>
                 <Input
                   type="email"
+                  name="email"
+                  autoComplete="email"
+                  spellCheck={false}
                   value={email}
                   onChange={(e) => { setEmail(e.target.value); clearProfileError("email"); }}
-                  className={cn("font-mono", profileErrors.email && "border-danger/60 focus-visible:ring-danger/40")}
                 />
-              </FieldWrapper>
+              </Field>
             </div>
 
             <div className="flex justify-end">
@@ -179,36 +182,33 @@ export default function AccountSettingsPage(): React.ReactElement {
         </Section>
 
         {/* Password */}
-        <Section icon={<KeyRound className="h-4 w-4" />} title="Password" description="Use at least 8 characters. Sessions on other devices will stay signed in.">
+        <Section icon={<KeyRound className="h-4 w-4" />} title="Password" description="Use at least 8 characters. Changing it signs you out on your other devices.">
           <form onSubmit={onChangePassword} className="space-y-4" noValidate>
-            <FieldWrapper label="Current Password" error={passwordErrors.currentPassword}>
+            <Field label="Current password" error={passwordErrors.currentPassword}>
               <Input
                 type="password"
                 value={currentPassword}
                 onChange={(e) => { setCurrentPassword(e.target.value); clearPasswordError("currentPassword"); }}
                 autoComplete="current-password"
-                className={cn("font-mono", passwordErrors.currentPassword && "border-danger/60 focus-visible:ring-danger/40")}
               />
-            </FieldWrapper>
-            <div className="grid grid-cols-2 gap-3">
-              <FieldWrapper label="New Password" error={passwordErrors.newPassword}>
+            </Field>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="New password" error={passwordErrors.newPassword}>
                 <Input
                   type="password"
                   value={newPassword}
                   onChange={(e) => { setNewPassword(e.target.value); clearPasswordError("newPassword"); }}
                   autoComplete="new-password"
-                  className={cn("font-mono", passwordErrors.newPassword && "border-danger/60 focus-visible:ring-danger/40")}
                 />
-              </FieldWrapper>
-              <FieldWrapper label="Confirm New Password" error={passwordErrors.confirmPassword}>
+              </Field>
+              <Field label="Confirm new password" error={passwordErrors.confirmPassword}>
                 <Input
                   type="password"
                   value={confirmPassword}
                   onChange={(e) => { setConfirmPassword(e.target.value); clearPasswordError("confirmPassword"); }}
                   autoComplete="new-password"
-                  className={cn("font-mono", passwordErrors.confirmPassword && "border-danger/60 focus-visible:ring-danger/40")}
                 />
-              </FieldWrapper>
+              </Field>
             </div>
             <div className="flex justify-end">
               <Button type="submit" disabled={changePassword.isPending} className="gap-2">
@@ -221,8 +221,8 @@ export default function AccountSettingsPage(): React.ReactElement {
 
         {/* Session */}
         <Section icon={<LogOut className="h-4 w-4" />} title="Session" description="End your current session on this device.">
-          <div className="flex items-center justify-between">
-            <div className="text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0 text-[13px] break-words text-muted-foreground">
               Signed in as <span className="font-mono text-foreground">{user.email}</span>
             </div>
             <Button variant="secondary" onClick={onSignOut} disabled={signOut.isPending} className="gap-2">
@@ -233,55 +233,33 @@ export default function AccountSettingsPage(): React.ReactElement {
         </Section>
 
         {/* Danger zone */}
-        <Section icon={<AlertTriangle className="h-4 w-4 text-danger" />} title="Danger Zone" description="Irreversible actions. Be sure before proceeding." tone="danger">
-          <div className="flex items-center justify-between rounded-md border border-danger/30 bg-danger/5 p-3">
-            <div>
-              <div className="text-xs font-semibold text-foreground">Delete account</div>
-              <div className="mt-0.5 text-[11px] text-muted-foreground">
-                Permanently delete your account and all associated schemas, connections, and jobs.
-              </div>
-            </div>
-            <Button variant="ghost" className="gap-2 text-danger hover:bg-danger/10 hover:text-danger" disabled title="Coming soon">
-              <Trash2 className="h-3.5 w-3.5" />
-              Delete
-            </Button>
-          </div>
+        <Section icon={<Trash2 className="h-4 w-4" />} title="Delete account" description="Not available yet.">
+          <p className="text-[13px] text-pretty text-muted-foreground">
+            Deleting your account from here isn’t available yet. When it is, it will permanently
+            remove your account and all its schemas, connections, and jobs.
+          </p>
         </Section>
       </div>
     </div>
   );
 }
 
-function Section({ icon, title, description, children, tone = "default" }: {
-  icon: React.ReactNode; title: string; description: string; children: React.ReactNode; tone?: "default" | "danger";
+function Section({ icon, title, description, children }: {
+  icon: React.ReactNode;
+  title: string;
+  description: string;
+  children: React.ReactNode;
 }): React.ReactElement {
   return (
-    <section className={cn("rounded-lg border bg-panel", tone === "danger" ? "border-danger/30" : "border-border")}>
+    <section className="rounded-lg border border-border bg-panel">
       <div className="flex items-start gap-3 border-b border-border/60 px-5 py-4">
-        <div className="mt-0.5 text-muted-foreground">{icon}</div>
+        <div className="mt-0.5 text-muted-foreground" aria-hidden="true">{icon}</div>
         <div>
-          <h2 className={cn("text-sm font-semibold", tone === "danger" ? "text-danger" : "text-foreground")}>{title}</h2>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">{description}</p>
+          <h2 className="text-sm font-semibold">{title}</h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
         </div>
       </div>
-      <div className="px-5 py-5">{children}</div>
+      <div className="p-5">{children}</div>
     </section>
-  );
-}
-
-function FieldWrapper({ label, error, children }: { label: string; error?: string; children: React.ReactNode }): React.ReactElement {
-  return (
-    <div>
-      <Label className={cn("mb-1.5 block text-[10px] font-semibold uppercase tracking-wider", error ? "text-danger" : "text-muted-foreground")}>
-        {label}
-      </Label>
-      {children}
-      {error && (
-        <p className="mt-1 flex items-center gap-1 text-[11px] text-danger">
-          <XCircle className="h-3 w-3 shrink-0" />
-          {error}
-        </p>
-      )}
-    </div>
   );
 }

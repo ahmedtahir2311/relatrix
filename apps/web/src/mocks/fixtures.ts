@@ -5,8 +5,15 @@ import type {
   SchemaSummary,
 } from "@relatrix/contracts";
 
+/** A fixed UUID for each readable name. The API contract only accepts UUIDs as ids. */
+function id(name: string): string {
+  let hash = 0;
+  for (const char of name) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
+  return `${hash.toString(16).padStart(8, "0")}-0000-4000-8000-000000000000`;
+}
+
 export const ECOMMERCE_SCHEMA: Schema = {
-  id: "sch_ecom",
+  id: id("sch_ecom"),
   name: "ecommerce_v1",
   description: "Reference e-commerce schema with users, orders, products, and a join table.",
   version: 4,
@@ -14,65 +21,65 @@ export const ECOMMERCE_SCHEMA: Schema = {
   updatedAt: "2026-04-28T15:23:00Z",
   tables: [
     {
-      id: "t_users",
-      schemaId: "sch_ecom",
+      id: id("t_users"),
+      schemaId: id("sch_ecom"),
       name: "users",
       displayName: "Users",
       color: "#6366f1",
       positionX: 80,
       positionY: 80,
       columns: [
-        { id: "c_users_id", tableId: "t_users", name: "id", dataType: "UUID", isPrimaryKey: true, isNullable: false, isUnique: true, isForeignKey: false, defaultValue: null, fakerProvider: null, position: 0 },
-        { id: "c_users_email", tableId: "t_users", name: "email", dataType: "VARCHAR", isPrimaryKey: false, isNullable: false, isUnique: true, isForeignKey: false, fakerProvider: "internet.email", defaultValue: null, position: 1 },
-        { id: "c_users_name", tableId: "t_users", name: "full_name", dataType: "VARCHAR", isPrimaryKey: false, isNullable: false, isUnique: false, isForeignKey: false, fakerProvider: "name.full", defaultValue: null, position: 2 },
-        { id: "c_users_created", tableId: "t_users", name: "created_at", dataType: "TIMESTAMP", isPrimaryKey: false, isNullable: false, isUnique: false, isForeignKey: false, defaultValue: "now()", fakerProvider: null, position: 3 },
+        { id: id("c_users_id"), tableId: id("t_users"), name: "id", dataType: "UUID", isPrimaryKey: true, isNullable: false, isUnique: true, isForeignKey: false, defaultValue: null, fakerProvider: null, position: 0 },
+        { id: id("c_users_email"), tableId: id("t_users"), name: "email", dataType: "VARCHAR", isPrimaryKey: false, isNullable: false, isUnique: true, isForeignKey: false, fakerProvider: "internet.email", defaultValue: null, position: 1 },
+        { id: id("c_users_name"), tableId: id("t_users"), name: "full_name", dataType: "VARCHAR", isPrimaryKey: false, isNullable: false, isUnique: false, isForeignKey: false, fakerProvider: "name.full", defaultValue: null, position: 2 },
+        { id: id("c_users_created"), tableId: id("t_users"), name: "created_at", dataType: "TIMESTAMP", isPrimaryKey: false, isNullable: false, isUnique: false, isForeignKey: false, defaultValue: "now()", fakerProvider: null, position: 3 },
       ],
     },
     {
-      id: "t_orders",
-      schemaId: "sch_ecom",
+      id: id("t_orders"),
+      schemaId: id("sch_ecom"),
       name: "orders",
       displayName: "Orders",
       color: "#22c55e",
       positionX: 480,
       positionY: 60,
       columns: [
-        { id: "c_orders_id", tableId: "t_orders", name: "id", dataType: "UUID", isPrimaryKey: true, isNullable: false, isUnique: true, isForeignKey: false, defaultValue: null, fakerProvider: null, position: 0 },
-        { id: "c_orders_user", tableId: "t_orders", name: "user_id", dataType: "UUID", isPrimaryKey: false, isNullable: false, isUnique: false, isForeignKey: true, defaultValue: null, fakerProvider: null, position: 1 },
-        { id: "c_orders_total", tableId: "t_orders", name: "total_amount", dataType: "DECIMAL", isPrimaryKey: false, isNullable: false, isUnique: false, isForeignKey: false, fakerProvider: "finance.amount", defaultValue: null, position: 2 },
-        { id: "c_orders_status", tableId: "t_orders", name: "status", dataType: "VARCHAR", isPrimaryKey: false, isNullable: false, isUnique: false, isForeignKey: false, defaultValue: "'pending'", fakerProvider: null, position: 3 },
-        { id: "c_orders_created", tableId: "t_orders", name: "created_at", dataType: "TIMESTAMP", isPrimaryKey: false, isNullable: false, isUnique: false, isForeignKey: false, defaultValue: null, fakerProvider: null, position: 4 },
+        { id: id("c_orders_id"), tableId: id("t_orders"), name: "id", dataType: "UUID", isPrimaryKey: true, isNullable: false, isUnique: true, isForeignKey: false, defaultValue: null, fakerProvider: null, position: 0 },
+        { id: id("c_orders_user"), tableId: id("t_orders"), name: "user_id", dataType: "UUID", isPrimaryKey: false, isNullable: false, isUnique: false, isForeignKey: true, defaultValue: null, fakerProvider: null, position: 1 },
+        { id: id("c_orders_total"), tableId: id("t_orders"), name: "total_amount", dataType: "DECIMAL", isPrimaryKey: false, isNullable: false, isUnique: false, isForeignKey: false, fakerProvider: "finance.amount", defaultValue: null, position: 2 },
+        { id: id("c_orders_status"), tableId: id("t_orders"), name: "status", dataType: "VARCHAR", isPrimaryKey: false, isNullable: false, isUnique: false, isForeignKey: false, defaultValue: "'pending'", fakerProvider: null, position: 3 },
+        { id: id("c_orders_created"), tableId: id("t_orders"), name: "created_at", dataType: "TIMESTAMP", isPrimaryKey: false, isNullable: false, isUnique: false, isForeignKey: false, defaultValue: null, fakerProvider: null, position: 4 },
       ],
     },
     {
-      id: "t_products",
-      schemaId: "sch_ecom",
+      id: id("t_products"),
+      schemaId: id("sch_ecom"),
       name: "products",
       displayName: "Products",
       color: "#f59e0b",
       positionX: 80,
       positionY: 360,
       columns: [
-        { id: "c_products_id", tableId: "t_products", name: "id", dataType: "SERIAL", isPrimaryKey: true, isNullable: false, isUnique: true, isForeignKey: false, defaultValue: null, fakerProvider: null, position: 0 },
-        { id: "c_products_sku", tableId: "t_products", name: "sku", dataType: "VARCHAR", isPrimaryKey: false, isNullable: false, isUnique: true, isForeignKey: false, defaultValue: null, fakerProvider: null, position: 1 },
-        { id: "c_products_name", tableId: "t_products", name: "name", dataType: "VARCHAR", isPrimaryKey: false, isNullable: false, isUnique: false, isForeignKey: false, fakerProvider: "commerce.productName", defaultValue: null, position: 2 },
-        { id: "c_products_price", tableId: "t_products", name: "price", dataType: "DECIMAL", isPrimaryKey: false, isNullable: false, isUnique: false, isForeignKey: false, fakerProvider: "finance.amount", defaultValue: null, position: 3 },
-        { id: "c_products_stock", tableId: "t_products", name: "stock", dataType: "INTEGER", isPrimaryKey: false, isNullable: false, isUnique: false, isForeignKey: false, defaultValue: "0", fakerProvider: null, position: 4 },
+        { id: id("c_products_id"), tableId: id("t_products"), name: "id", dataType: "SERIAL", isPrimaryKey: true, isNullable: false, isUnique: true, isForeignKey: false, defaultValue: null, fakerProvider: null, position: 0 },
+        { id: id("c_products_sku"), tableId: id("t_products"), name: "sku", dataType: "VARCHAR", isPrimaryKey: false, isNullable: false, isUnique: true, isForeignKey: false, defaultValue: null, fakerProvider: null, position: 1 },
+        { id: id("c_products_name"), tableId: id("t_products"), name: "name", dataType: "VARCHAR", isPrimaryKey: false, isNullable: false, isUnique: false, isForeignKey: false, fakerProvider: "commerce.productName", defaultValue: null, position: 2 },
+        { id: id("c_products_price"), tableId: id("t_products"), name: "price", dataType: "DECIMAL", isPrimaryKey: false, isNullable: false, isUnique: false, isForeignKey: false, fakerProvider: "finance.amount", defaultValue: null, position: 3 },
+        { id: id("c_products_stock"), tableId: id("t_products"), name: "stock", dataType: "INTEGER", isPrimaryKey: false, isNullable: false, isUnique: false, isForeignKey: false, defaultValue: "0", fakerProvider: null, position: 4 },
       ],
     },
     {
-      id: "t_order_items",
-      schemaId: "sch_ecom",
+      id: id("t_order_items"),
+      schemaId: id("sch_ecom"),
       name: "order_items",
       displayName: "Order Items",
       color: "#8b5cf6",
       positionX: 880,
       positionY: 220,
       columns: [
-        { id: "c_oi_id", tableId: "t_order_items", name: "id", dataType: "UUID", isPrimaryKey: true, isNullable: false, isUnique: true, isForeignKey: false, defaultValue: null, fakerProvider: null, position: 0 },
-        { id: "c_oi_order", tableId: "t_order_items", name: "order_id", dataType: "UUID", isPrimaryKey: false, isNullable: false, isUnique: false, isForeignKey: true, defaultValue: null, fakerProvider: null, position: 1 },
-        { id: "c_oi_product", tableId: "t_order_items", name: "product_id", dataType: "INTEGER", isPrimaryKey: false, isNullable: false, isUnique: false, isForeignKey: true, defaultValue: null, fakerProvider: null, position: 2 },
-        { id: "c_oi_qty", tableId: "t_order_items", name: "quantity", dataType: "INTEGER", isPrimaryKey: false, isNullable: false, isUnique: false, isForeignKey: false, defaultValue: null, fakerProvider: null, position: 3 },
+        { id: id("c_oi_id"), tableId: id("t_order_items"), name: "id", dataType: "UUID", isPrimaryKey: true, isNullable: false, isUnique: true, isForeignKey: false, defaultValue: null, fakerProvider: null, position: 0 },
+        { id: id("c_oi_order"), tableId: id("t_order_items"), name: "order_id", dataType: "UUID", isPrimaryKey: false, isNullable: false, isUnique: false, isForeignKey: true, defaultValue: null, fakerProvider: null, position: 1 },
+        { id: id("c_oi_product"), tableId: id("t_order_items"), name: "product_id", dataType: "INTEGER", isPrimaryKey: false, isNullable: false, isUnique: false, isForeignKey: true, defaultValue: null, fakerProvider: null, position: 2 },
+        { id: id("c_oi_qty"), tableId: id("t_order_items"), name: "quantity", dataType: "INTEGER", isPrimaryKey: false, isNullable: false, isUnique: false, isForeignKey: false, defaultValue: null, fakerProvider: null, position: 3 },
       ],
     },
   ],
@@ -81,36 +88,36 @@ export const ECOMMERCE_SCHEMA: Schema = {
       // source = the FK-holding (child) side, target = the referenced (parent)
       // side — matches the real backend's DDL: ALTER TABLE <source> ADD
       // FOREIGN KEY (...) REFERENCES <target>(...).
-      id: "r_users_orders",
-      schemaId: "sch_ecom",
-      sourceTableId: "t_orders",
-      sourceColumnId: "c_orders_user",
-      targetTableId: "t_users",
-      targetColumnId: "c_users_id",
+      id: id("r_users_orders"),
+      schemaId: id("sch_ecom"),
+      sourceTableId: id("t_orders"),
+      sourceColumnId: id("c_orders_user"),
+      targetTableId: id("t_users"),
+      targetColumnId: id("c_users_id"),
       relationshipType: "ONE_TO_MANY",
       minCardinality: 1,
       maxCardinality: 8,
       onDelete: "CASCADE",
     },
     {
-      id: "r_orders_items",
-      schemaId: "sch_ecom",
-      sourceTableId: "t_order_items",
-      sourceColumnId: "c_oi_order",
-      targetTableId: "t_orders",
-      targetColumnId: "c_orders_id",
+      id: id("r_orders_items"),
+      schemaId: id("sch_ecom"),
+      sourceTableId: id("t_order_items"),
+      sourceColumnId: id("c_oi_order"),
+      targetTableId: id("t_orders"),
+      targetColumnId: id("c_orders_id"),
       relationshipType: "ONE_TO_MANY",
       minCardinality: 1,
       maxCardinality: 5,
       onDelete: "CASCADE",
     },
     {
-      id: "r_products_items",
-      schemaId: "sch_ecom",
-      sourceTableId: "t_order_items",
-      sourceColumnId: "c_oi_product",
-      targetTableId: "t_products",
-      targetColumnId: "c_products_id",
+      id: id("r_products_items"),
+      schemaId: id("sch_ecom"),
+      sourceTableId: id("t_order_items"),
+      sourceColumnId: id("c_oi_product"),
+      targetTableId: id("t_products"),
+      targetColumnId: id("c_products_id"),
       relationshipType: "ONE_TO_MANY",
       minCardinality: 0,
       maxCardinality: 50,
@@ -120,7 +127,7 @@ export const ECOMMERCE_SCHEMA: Schema = {
 };
 
 export const SAAS_SCHEMA: Schema = {
-  id: "sch_saas",
+  id: id("sch_saas"),
   name: "saas_billing",
   description: "Multi-tenant SaaS schema with workspaces, members, and subscriptions.",
   version: 1,
@@ -128,28 +135,28 @@ export const SAAS_SCHEMA: Schema = {
   updatedAt: "2026-04-29T12:11:00Z",
   tables: [
     {
-      id: "t_ws", schemaId: "sch_saas", name: "workspaces", displayName: "Workspaces", color: "#06b6d4",
+      id: id("t_ws"), schemaId: id("sch_saas"), name: "workspaces", displayName: "Workspaces", color: "#06b6d4",
       positionX: 80, positionY: 80,
       columns: [
-        { id: "c_ws_id", tableId: "t_ws", name: "id", dataType: "UUID", isPrimaryKey: true, isNullable: false, isUnique: true, isForeignKey: false, defaultValue: null, fakerProvider: null, position: 0 },
-        { id: "c_ws_name", tableId: "t_ws", name: "name", dataType: "VARCHAR", isPrimaryKey: false, isNullable: false, isUnique: false, isForeignKey: false, defaultValue: null, fakerProvider: null, position: 1 },
+        { id: id("c_ws_id"), tableId: id("t_ws"), name: "id", dataType: "UUID", isPrimaryKey: true, isNullable: false, isUnique: true, isForeignKey: false, defaultValue: null, fakerProvider: null, position: 0 },
+        { id: id("c_ws_name"), tableId: id("t_ws"), name: "name", dataType: "VARCHAR", isPrimaryKey: false, isNullable: false, isUnique: false, isForeignKey: false, defaultValue: null, fakerProvider: null, position: 1 },
       ],
     },
     {
-      id: "t_members", schemaId: "sch_saas", name: "members", displayName: "Members", color: "#ec4899",
+      id: id("t_members"), schemaId: id("sch_saas"), name: "members", displayName: "Members", color: "#ec4899",
       positionX: 480, positionY: 80,
       columns: [
-        { id: "c_m_id", tableId: "t_members", name: "id", dataType: "UUID", isPrimaryKey: true, isNullable: false, isUnique: true, isForeignKey: false, defaultValue: null, fakerProvider: null, position: 0 },
-        { id: "c_m_ws", tableId: "t_members", name: "workspace_id", dataType: "UUID", isPrimaryKey: false, isNullable: false, isUnique: false, isForeignKey: true, defaultValue: null, fakerProvider: null, position: 1 },
-        { id: "c_m_email", tableId: "t_members", name: "email", dataType: "VARCHAR", isPrimaryKey: false, isNullable: false, isUnique: false, isForeignKey: false, defaultValue: null, fakerProvider: null, position: 2 },
+        { id: id("c_m_id"), tableId: id("t_members"), name: "id", dataType: "UUID", isPrimaryKey: true, isNullable: false, isUnique: true, isForeignKey: false, defaultValue: null, fakerProvider: null, position: 0 },
+        { id: id("c_m_ws"), tableId: id("t_members"), name: "workspace_id", dataType: "UUID", isPrimaryKey: false, isNullable: false, isUnique: false, isForeignKey: true, defaultValue: null, fakerProvider: null, position: 1 },
+        { id: id("c_m_email"), tableId: id("t_members"), name: "email", dataType: "VARCHAR", isPrimaryKey: false, isNullable: false, isUnique: false, isForeignKey: false, defaultValue: null, fakerProvider: null, position: 2 },
       ],
     },
   ],
   relationships: [
     {
-      id: "r_ws_m", schemaId: "sch_saas",
-      sourceTableId: "t_members", sourceColumnId: "c_m_ws",
-      targetTableId: "t_ws", targetColumnId: "c_ws_id",
+      id: id("r_ws_m"), schemaId: id("sch_saas"),
+      sourceTableId: id("t_members"), sourceColumnId: id("c_m_ws"),
+      targetTableId: id("t_ws"), targetColumnId: id("c_ws_id"),
       relationshipType: "ONE_TO_MANY", minCardinality: 1, maxCardinality: 25, onDelete: "CASCADE",
     },
   ],
@@ -170,7 +177,7 @@ export const SCHEMA_SUMMARIES: SchemaSummary[] = SCHEMAS.map((s) => ({
 
 export const CONNECTIONS: DbConnection[] = [
   {
-    id: "conn_local",
+    id: id("conn_local"),
     name: "Local Postgres",
     dialect: "postgresql",
     host: "localhost",
@@ -185,7 +192,7 @@ export const CONNECTIONS: DbConnection[] = [
     updatedAt: "2026-04-29T18:00:00Z",
   },
   {
-    id: "conn_staging",
+    id: id("conn_staging"),
     name: "Staging Replica",
     dialect: "postgresql",
     host: "staging-db.internal",
@@ -203,12 +210,12 @@ export const CONNECTIONS: DbConnection[] = [
 
 export const RECENT_JOBS: GenerationJob[] = [
   {
-    id: "job_001",
-    schemaId: "sch_ecom",
+    id: id("job_001"),
+    schemaId: id("sch_ecom"),
     schemaName: "ecommerce_v1",
     status: "completed",
     config: {
-      schemaId: "sch_ecom",
+      schemaId: id("sch_ecom"),
       tableRowCounts: {},
       seed: 42,
       batchSize: 5_000,
@@ -230,18 +237,18 @@ export const RECENT_JOBS: GenerationJob[] = [
     errorInfo: null,
   },
   {
-    id: "job_002",
-    schemaId: "sch_saas",
+    id: id("job_002"),
+    schemaId: id("sch_saas"),
     schemaName: "saas_billing",
     status: "failed",
     config: {
-      schemaId: "sch_saas",
+      schemaId: id("sch_saas"),
       tableRowCounts: {},
       seed: 7,
       batchSize: 5_000,
       locale: "en_US",
       exportFormat: "DIRECT_SEED",
-      connectionId: "conn_staging",
+      connectionId: id("conn_staging"),
     },
     createdAt: "2026-04-30T09:15:00Z",
     startedAt: "2026-04-30T09:15:01Z",

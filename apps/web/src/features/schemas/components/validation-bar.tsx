@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, CircleX, X } from "lucide-react";
 import { useSchemaValidation } from "../hooks/use-schema-validation";
 import { useSchemaEditorStore } from "../stores/schema.store";
-import { cn } from "@/lib/utils";
+import { cn, plural } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type {
   Schema,
@@ -39,7 +39,7 @@ export function ValidationBar({ schema }: Props): React.ReactElement {
       {expanded && (
         <div className="max-h-56 overflow-y-auto border-b border-border bg-panel">
           <div className="flex items-center justify-between border-b border-border/60 px-4 py-2">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <span className="text-xs font-medium text-muted-foreground">
               Issues ({issues.length})
             </span>
             <Tooltip>
@@ -65,36 +65,25 @@ export function ValidationBar({ schema }: Props): React.ReactElement {
                   className="flex w-full items-start gap-2 px-4 py-2 text-left hover:bg-panel-2"
                 >
                   {issue.level === "error" ? (
-                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-danger" />
+                    <CircleX aria-label="Error" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-danger" />
                   ) : (
-                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warn" />
+                    <AlertTriangle aria-label="Warning" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warn" />
                   )}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                      <span
-                        className={cn(
-                          "rounded px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider",
-                          issue.level === "error"
-                            ? "bg-danger/15 text-danger"
-                            : "bg-warn/15 text-warn",
-                        )}
-                      >
-                        {issue.code}
-                      </span>
                       <span className="text-xs">{issue.message}</span>
                     </div>
                     {(issue.tableId || issue.columnId || issue.relationshipId) && (
-                      <div className="mt-0.5 font-mono text-[10px] text-muted-foreground">
+                      <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">
                         {issue.tableId &&
-                          `table: ${schema.tables.find((t) => t.id === issue.tableId)?.name ?? issue.tableId}`}
-                        {issue.columnId && " · "}
-                        {issue.columnId &&
-                          `column: ${
+                          `${schema.tables.find((t) => t.id === issue.tableId)?.name ?? issue.tableId}`}
+                                                {issue.columnId &&
+                          `.${
                             schema.tables
                               .flatMap((t) => t.columns)
                               .find((c) => c.id === issue.columnId)?.name ?? issue.columnId
                           }`}
-                        {issue.relationshipId && `relationship: ${issue.relationshipId}`}
+                        {!issue.tableId && issue.relationshipId && "Select to show the relationship"}
                       </div>
                     )}
                   </div>
@@ -109,8 +98,9 @@ export function ValidationBar({ schema }: Props): React.ReactElement {
         type="button"
         onClick={() => hasIssues && setOpen((o) => !o)}
         disabled={!hasIssues}
+        aria-expanded={hasIssues ? expanded : undefined}
         className={cn(
-          "flex h-9 w-full items-center justify-between px-4 text-[11px] transition",
+          "flex h-9 w-full items-center justify-between px-4 text-xs transition-colors",
           valid ? "bg-panel" : "bg-danger/10",
           hasIssues && "hover:bg-panel-2 cursor-pointer",
           !hasIssues && "cursor-default",
@@ -124,15 +114,15 @@ export function ValidationBar({ schema }: Props): React.ReactElement {
             </>
           ) : (
             <>
-              <AlertTriangle className="h-3.5 w-3.5 text-danger" />
+              <CircleX className="h-3.5 w-3.5 text-danger" />
               <span className="text-danger">
-                {errors.length} error{errors.length === 1 ? "" : "s"}
+                {plural(errors.length, "error")}
               </span>
             </>
           )}
           {warnings.length > 0 && (
             <span className="text-warn">
-              · {warnings.length} warning{warnings.length === 1 ? "" : "s"}
+              {plural(warnings.length, "warning")}
             </span>
           )}
           {hasIssues && (
@@ -141,12 +131,10 @@ export function ValidationBar({ schema }: Props): React.ReactElement {
             </span>
           )}
         </div>
-        <div className="flex items-center gap-3 text-muted-foreground">
-          <span>{schema.tables.length} tables</span>
-          <span>·</span>
-          <span>{schema.relationships.length} relationships</span>
-          <span>·</span>
-          <span>v{schema.version}</span>
+        <div className="hidden items-center gap-4 text-muted-foreground tabular-nums sm:flex">
+          <span>{plural(schema.tables.length, "table")}</span>
+          <span>{plural(schema.relationships.length, "relationship")}</span>
+          <span title="Schema version">v{schema.version}</span>
         </div>
       </button>
     </div>

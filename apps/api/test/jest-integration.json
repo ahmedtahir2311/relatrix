@@ -1,0 +1,15 @@
+{
+  "moduleFileExtensions": ["js", "json", "ts"],
+  "rootDir": "..",
+  "roots": ["<rootDir>/test/integration"],
+  "testEnvironment": "node",
+  "testRegex": "\\.int-spec\\.ts$",
+  "transform": {
+    "^.+\\.(t|j)s$": "ts-jest"
+  },
+  "transformIgnorePatterns": ["/node_modules/\\.pnpm/(?!@faker-js\\+faker)"],
+  "setupFiles": ["<rootDir>/test/integration/support/env.ts"],
+  "globalSetup": "<rootDir>/test/integration/support/global-setup.ts",
+  "testTimeout": 30000,
+  "maxWorkers": 1
+}

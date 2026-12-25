@@ -107,6 +107,28 @@ describe("useSchemaValidation", () => {
     expect(result.current.issues.some((i) => i.code === "FK_TYPE_MISMATCH")).toBe(true);
   });
 
+  it("accepts an INTEGER foreign key to a SERIAL primary key", () => {
+    const schema = baseSchema();
+    schema.tables[0].columns[0].dataType = "SERIAL";
+    schema.tables[1].columns[1].dataType = "INTEGER";
+    schema.relationships = [
+      {
+        id: "r1",
+        schemaId: "s",
+        sourceTableId: "t2",
+        sourceColumnId: "c3",
+        targetTableId: "t1",
+        targetColumnId: "c1",
+        relationshipType: "ONE_TO_MANY",
+        minCardinality: 1,
+        maxCardinality: 5,
+        onDelete: "CASCADE",
+      },
+    ];
+    const { result } = renderHook(() => useSchemaValidation(schema));
+    expect(result.current.issues).toEqual([]);
+  });
+
   it("flags FK_NOT_PK when the referenced (target) column isn't a primary key, not the source", () => {
     // source = orders.user_id (the FK-holding child column), target =
     // users.id (the referenced parent column, and it IS a PK) — should be

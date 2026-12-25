@@ -1,20 +1,17 @@
 "use client";
 
+import { PageHeader } from "@/components/layout/page-header";
 import { ConnectionForm, ConnectionList } from "@/features/connections";
 
 export default function ConnectionsPage(): React.ReactElement {
   return (
     <div className="flex-1 overflow-y-auto">
-      <div className="mx-auto max-w-4xl space-y-4 p-8">
-        <div className="flex items-end justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">Connections</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Saved database targets for Direct Seed exports.
-            </p>
-          </div>
-          <ConnectionForm />
-        </div>
+      <div className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6 lg:p-8">
+        <PageHeader
+          title="Connections"
+          description="Saved databases for direct seeding, migrations, and the SQL editor."
+          action={<ConnectionForm />}
+        />
         <ConnectionList />
       </div>
     </div>

@@ -2,22 +2,8 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
-import {
-  Activity,
-  ChevronLeft,
-  ChevronRight,
-  Database,
-  Download,
-  FileCode2,
-  FileJson,
-  FileSpreadsheet,
-  Loader2,
-  Play,
-  Search,
-  Sparkles,
-} from "lucide-react";
-import { formatDistanceToNow } from "date-fns";
-import { Badge } from "@/components/ui/badge";
+import { ChevronLeft, ChevronRight, Download, Loader2, SearchX, Sparkles } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -26,18 +12,23 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
-import { GenerationPanel, saveJobExport, useGenerationsList } from "@/features/generation";
-import { toast } from "sonner";
+import { ErrorState } from "@/components/ui/error-state";
+import { Pagination } from "@/components/ui/pagination";
+import { SearchInput } from "@/components/ui/search-input";
+import { TooltipIconButton } from "@/components/ui/tooltip-icon-button";
+import { PageHeader } from "@/components/layout/page-header";
+import {
+  FormatLabel,
+  GenerationPanel,
+  JobStatusBadge,
+  saveJobExport,
+  useGenerationsList,
+} from "@/features/generation";
 import { useSchema, useSchemasList } from "@/features/schemas";
-import { cn } from "@/lib/utils";
-import { formatNumber } from "@/lib/utils";
-import type {
-  GenerationJob,
-  GenerationJobStatus,
-  SchemaSummary,
-} from "@relatrix/contracts";
+import { cn, formatNumber, formatRelative, plural } from "@/lib/utils";
+import type { GenerationJob, SchemaSummary } from "@relatrix/contracts";
 
 const PAGE_SIZE = 10;
 
@@ -61,94 +52,62 @@ export default function GenerationsPage(): React.ReactElement {
     );
   }, [rows, search]);
 
-  const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
   const slice = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
 
   return (
     <ErrorBoundary>
       <div className="flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-5xl space-y-5 p-8">
-          {/* Header */}
-          <div className="flex items-end justify-between">
-            <div>
-              <h1 className="text-2xl font-semibold tracking-tight">Generations</h1>
-              <p className="mt-1 text-sm text-muted-foreground">
-                All data generation jobs across your schemas.
-              </p>
-            </div>
-            <Button onClick={() => setModalOpen(true)}>
-              <Sparkles className="mr-2 h-3.5 w-3.5" />
-              New Generation
-            </Button>
-          </div>
+        <div className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6 lg:p-8">
+          <PageHeader
+            title="Generations"
+            description="All data generation jobs across your schemas."
+            action={
+              <Button size="lg" onClick={() => setModalOpen(true)}>
+                <Sparkles aria-hidden="true" />
+                New generation
+              </Button>
+            }
+          />
 
-          {/* Search */}
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={search}
-              onChange={(e) => { setSearch(e.target.value); setPage(0); }}
-              placeholder="Search by schema, format, status, or job ID…"
-              className="pl-9"
-            />
-          </div>
-
-          {/* Table */}
-          {jobs.isLoading ? (
-            <div className="space-y-1 rounded-md border border-border">
+          {jobs.isPending ? (
+            <div role="status" aria-label="Loading generations" className="space-y-2">
               {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="h-12 animate-pulse bg-muted/30" />
+                <div key={i} className="h-14 animate-pulse rounded-lg bg-panel" />
               ))}
             </div>
-          ) : !rows.length ? (
-            <Empty onNew={() => setModalOpen(true)} />
-          ) : !filtered.length ? (
-            <div className="flex h-40 items-center justify-center text-sm text-muted-foreground">
-              No jobs match <span className="ml-1 font-mono">&ldquo;{search}&rdquo;</span>
-            </div>
+          ) : jobs.isError ? (
+            <ErrorState
+              title="Couldn’t load your generations"
+              error={jobs.error}
+              onRetry={() => void jobs.refetch()}
+              retrying={jobs.isFetching}
+            />
+          ) : rows.length === 0 ? (
+            <EmptyState
+              icon={Sparkles}
+              title="No generation jobs yet"
+              description="Pick a schema and Relatrix fills every table with data that respects its relationships."
+              action={<Button size="sm" onClick={() => setModalOpen(true)}>New generation</Button>}
+            />
           ) : (
             <>
-              <div className="overflow-hidden rounded-md border border-border">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-border bg-panel-2">
-                      {["Schema", "Format", "Rows", "Status", "Started", ""].map((h) => (
-                        <th
-                          key={h}
-                          className={cn(
-                            "px-4 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground",
-                            h === "" ? "text-right" : "text-left",
-                          )}
-                        >
-                          {h}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {slice.map((job) => (
-                      <JobRow key={job.id} job={job} />
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              {totalPages > 1 && (
-                <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  <span>
-                    {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, filtered.length)} of {filtered.length}
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <Button size="sm" variant="ghost" className="h-7 w-7 p-0" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
-                      <ChevronLeft className="h-4 w-4" />
-                    </Button>
-                    <span className="px-2">{page + 1} / {totalPages}</span>
-                    <Button size="sm" variant="ghost" className="h-7 w-7 p-0" disabled={page >= totalPages - 1} onClick={() => setPage((p) => p + 1)}>
-                      <ChevronRight className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
+              <SearchInput
+                label="Search generations"
+                value={search}
+                onValueChange={(value) => { setSearch(value); setPage(0); }}
+                placeholder="Search by schema, format, status, or job ID…"
+              />
+              {filtered.length === 0 ? (
+                <EmptyState
+                  icon={SearchX}
+                  title={`No jobs match “${search.trim()}”`}
+                  description="Try a schema name, a format like CSV, or a status like failed."
+                  action={<Button size="sm" variant="outline" onClick={() => setSearch("")}>Clear search</Button>}
+                />
+              ) : (
+                <JobTable jobs={slice} />
               )}
+              <Pagination page={page} pageSize={PAGE_SIZE} total={filtered.length} onPageChange={setPage} />
             </>
           )}
         </div>
@@ -159,68 +118,87 @@ export default function GenerationsPage(): React.ReactElement {
   );
 }
 
-// ── Job row ───────────────────────────────────────────────────────────────────
+// ── Job table ─────────────────────────────────────────────────────────────────
+
+const HEAD = "px-4 py-2.5 text-left text-xs font-medium text-muted-foreground";
+
+function JobTable({ jobs }: { jobs: GenerationJob[] }): React.ReactElement {
+  return (
+    <div className="overflow-hidden rounded-lg border border-border">
+      <table className="w-full text-[13px]">
+        <thead className="border-b border-border bg-panel-2">
+          <tr>
+            <th scope="col" className={HEAD}>Schema</th>
+            <th scope="col" className={cn(HEAD, "hidden md:table-cell")}>Format</th>
+            <th scope="col" className={cn(HEAD, "hidden text-right sm:table-cell")}>Rows</th>
+            <th scope="col" className={HEAD}>Status</th>
+            <th scope="col" className={cn(HEAD, "hidden lg:table-cell")}>Started</th>
+            <th scope="col" className={HEAD}><span className="sr-only">Download</span></th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border">
+          {jobs.map((job) => (
+            <JobRow key={job.id} job={job} />
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
 
 function JobRow({ job }: { job: GenerationJob }): React.ReactElement {
-  const href = `/generations/progress?schemaId=${job.schemaId}&jobId=${job.id}`;
+  const started = job.startedAt ?? job.createdAt;
+  const partial = job.rowsEstimated > 0 && job.rowsGenerated < job.rowsEstimated;
+  const [downloading, setDownloading] = useState(false);
+
+  const onDownload = async (fileName: string): Promise<void> => {
+    setDownloading(true);
+    try {
+      // Fetched with the session token: a plain link to the API would send
+      // none and get 401
+      await saveJobExport(job.id, fileName);
+    } catch (err) {
+      toast.error("Download failed", { description: (err as Error).message });
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   return (
-    <tr className="bg-panel transition-colors hover:bg-panel-2">
-      <td className="px-4 py-3">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10">
-            <Database className="h-3.5 w-3.5 text-primary" />
-          </div>
-          <div>
-            <div className="font-medium leading-none">{job.schemaName}</div>
-            <div className="mt-0.5 font-mono text-[10px] text-muted-foreground">
-              {job.id.slice(0, 8)}…
-            </div>
-          </div>
-        </div>
+    <tr className="relative bg-panel transition-colors hover:bg-panel-2">
+      <td className="max-w-0 min-w-32 px-4 py-3 sm:w-[34%]">
+        {/* The link covers the row; the download button sits above it */}
+        <Link
+          href={`/generations/progress?jobId=${job.id}`}
+          translate="no"
+          title={job.schemaName}
+          className="block truncate font-mono font-medium after:absolute after:inset-0 focus-visible:after:rounded-sm"
+        >
+          {job.schemaName}
+        </Link>
+        <div className="mt-0.5 truncate text-xs text-muted-foreground lg:hidden">{formatRelative(started)}</div>
+        <div className="mt-0.5 hidden truncate font-mono text-xs text-muted-foreground lg:block">{job.id.slice(0, 8)}</div>
       </td>
-      <td className="px-4 py-3">
-        <FormatBadge format={job.config.exportFormat} />
+      <td className="hidden px-4 py-3 md:table-cell"><FormatLabel format={job.config.exportFormat} /></td>
+      <td className="hidden px-4 py-3 text-right tabular-nums sm:table-cell">
+        {formatNumber(job.rowsGenerated)}
+        {partial && <div className="text-xs text-muted-foreground">of {formatNumber(job.rowsEstimated)}</div>}
       </td>
-      <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
-        {job.rowsEstimated ? formatNumber(job.rowsEstimated) : "—"}
+      <td className="px-4 py-3"><JobStatusBadge status={job.status} /></td>
+      <td className="hidden px-4 py-3 whitespace-nowrap text-muted-foreground lg:table-cell">
+        <time dateTime={started} title={new Date(started).toLocaleString()}>{formatRelative(started)}</time>
       </td>
-      <td className="px-4 py-3">
-        <StatusBadge status={job.status} />
-      </td>
-      <td className="px-4 py-3 text-xs text-muted-foreground">
-        {job.startedAt
-          ? formatDistanceToNow(new Date(job.startedAt), { addSuffix: true })
-          : formatDistanceToNow(new Date(job.createdAt), { addSuffix: true })}
-      </td>
-      <td className="px-4 py-3 text-right">
-        <div className="flex items-center justify-end gap-1">
-          {job.exportInfo && (
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-7 w-7 p-0"
-              aria-label={`Download ${job.exportInfo.fileName}`}
-              onClick={() => {
-                // Fetched with the session token: a plain link to the API
-                // would send none and get 401
-                saveJobExport(job.id, job.exportInfo!.fileName).catch((err: Error) =>
-                  toast.error("Download failed", { description: err.message }),
-                );
-              }}
-            >
-              <Download className="h-3.5 w-3.5" />
-            </Button>
-          )}
-          {(job.status === "running" || job.status === "pending") && (
-            <Link href={href}>
-              <Button size="sm" variant="ghost" className="h-7 px-2 text-xs">
-                <Activity className="mr-1.5 h-3 w-3" />
-                View
-              </Button>
-            </Link>
-          )}
-        </div>
+      <td className="w-12 py-3 pr-3 text-right">
+        {job.exportInfo && (
+          <TooltipIconButton
+            icon={downloading ? <Loader2 className="animate-spin" /> : <Download />}
+            label={`Download ${job.exportInfo.fileName}`}
+            side="left"
+            className="relative z-10"
+            disabled={downloading}
+            onClick={() => void onDownload(job.exportInfo!.fileName)}
+          />
+        )}
       </td>
     </tr>
   );
@@ -242,14 +220,13 @@ function NewGenerationModal({
 
   return (
     <Dialog open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) reset(); }}>
-      <DialogContent className={cn("overflow-hidden p-0 transition-all", selectedSchemaId ? "sm:max-w-2xl" : "sm:max-w-md")}>
+      <DialogContent className={cn("gap-0 overflow-hidden p-0", selectedSchemaId ? "sm:max-w-2xl" : "sm:max-w-md")}>
         <DialogHeader className="border-b border-border px-6 py-4">
-          <DialogTitle className="flex items-center gap-2 text-base">
-            <Sparkles className="h-4 w-4 text-primary" />
-            New Generation
+          <DialogTitle className="text-base">
+            New generation
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            {selectedSchemaId ? "Configure your generation job." : "Select a schema to generate data for."}
+            {selectedSchemaId ? "Set the rows and format for this run." : "Choose the schema to generate data for."}
           </DialogDescription>
         </DialogHeader>
 
@@ -288,10 +265,7 @@ function SchemaPicker({
   return (
     <div className="flex flex-col">
       <div className="border-b border-border px-4 py-3">
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search schemas…" className="pl-9" autoFocus />
-        </div>
+        <SearchInput label="Search schemas" value={q} onValueChange={setQ} placeholder="Search schemas…" autoFocus />
       </div>
       <div className="max-h-80 overflow-y-auto p-2">
         {loading ? (
@@ -299,8 +273,8 @@ function SchemaPicker({
             <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
           </div>
         ) : !filtered.length ? (
-          <div className="flex h-24 items-center justify-center text-sm text-muted-foreground">
-            {q ? "No schemas match your search." : "No schemas yet."}
+          <div className="flex h-24 items-center justify-center px-6 text-center text-sm text-muted-foreground">
+            {q ? "No schemas match your search." : "No schemas yet. Create one on the Schemas page first."}
           </div>
         ) : (
           filtered.map((s) => (
@@ -310,19 +284,14 @@ function SchemaPicker({
               onClick={() => onSelect(s.id)}
               className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left transition hover:bg-panel-2"
             >
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary/10">
-                <Database className="h-4 w-4 text-primary" />
-              </div>
               <div className="min-w-0">
                 <div className="truncate font-mono text-sm font-medium">{s.name}</div>
                 {s.description && (
                   <div className="truncate text-xs text-muted-foreground">{s.description}</div>
                 )}
-                <div className="text-[10px] text-muted-foreground/60">
-                  {s.tableCount} {s.tableCount === 1 ? "table" : "tables"}
-                </div>
+                <div className="mt-0.5 text-xs text-muted-foreground">{plural(s.tableCount, "table")}</div>
               </div>
-              <Play className="ml-auto h-3.5 w-3.5 shrink-0 text-muted-foreground/40" />
+              <ChevronRight className="ml-auto size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             </button>
           ))
         )}
@@ -342,7 +311,19 @@ function ModalGenerationPanel({
 }): React.ReactElement {
   const schema = useSchema(schemaId);
 
-  if (schema.isLoading || !schema.data) {
+  if (schema.isError) {
+    return (
+      <ErrorState
+        title="Couldn’t load this schema"
+        error={schema.error}
+        onRetry={() => void schema.refetch()}
+        retrying={schema.isFetching}
+        className="m-4"
+      />
+    );
+  }
+
+  if (!schema.data) {
     return (
       <div className="flex h-48 items-center justify-center">
         <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
@@ -356,65 +337,16 @@ function ModalGenerationPanel({
         <button
           type="button"
           onClick={onBack}
-          className="flex items-center gap-1 text-[11px] text-muted-foreground transition hover:text-foreground"
+          className="flex items-center gap-1 rounded-sm text-xs text-muted-foreground transition-colors hover:text-foreground"
         >
           <ChevronLeft className="h-3.5 w-3.5" />
           Back
         </button>
-        <span className="text-muted-foreground/40">·</span>
-        <Database className="h-3 w-3 text-primary" />
-        <span className="font-mono text-[11px] font-medium text-foreground">{schema.data.name}</span>
+        <span className="truncate font-mono text-xs font-medium">{schema.data.name}</span>
       </div>
-      <div className="max-h-[70vh] overflow-y-auto px-6 py-5">
+      <div className="max-h-[70dvh] overflow-y-auto px-6 py-5">
         <GenerationPanel schema={schema.data} onJobStarted={onDone} />
       </div>
-    </div>
-  );
-}
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
-
-function StatusBadge({ status }: { status: GenerationJobStatus }): React.ReactElement {
-  const map: Record<GenerationJobStatus, { label: string; className: string }> = {
-    pending:   { label: "Pending",   className: "bg-muted/40 text-muted-foreground" },
-    running:   { label: "Running",   className: "bg-blue-500/15 text-blue-400" },
-    completed: { label: "Completed", className: "bg-emerald-500/15 text-emerald-400" },
-    failed:    { label: "Failed",    className: "bg-danger/15 text-danger" },
-    cancelled: { label: "Cancelled", className: "bg-muted/40 text-muted-foreground" },
-  };
-  const { label, className } = map[status] ?? map.pending;
-  return <Badge className={cn("border-0 text-[10px]", className)}>{label}</Badge>;
-}
-
-function FormatBadge({ format }: { format: string }): React.ReactElement {
-  const icons: Record<string, React.ReactNode> = {
-    SQL:         <FileCode2 className="h-3 w-3" />,
-    CSV:         <FileSpreadsheet className="h-3 w-3" />,
-    JSON:        <FileJson className="h-3 w-3" />,
-    DIRECT_SEED: <Database className="h-3 w-3" />,
-  };
-  return (
-    <span className="inline-flex items-center gap-1 rounded-md border border-border bg-panel-2 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-      {icons[format] ?? null}
-      {format}
-    </span>
-  );
-}
-
-function Empty({ onNew }: { onNew: () => void }): React.ReactElement {
-  return (
-    <div className="flex h-64 flex-col items-center justify-center gap-3 rounded-md border border-border text-center">
-      <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-border bg-panel-2">
-        <Sparkles className="h-6 w-6 text-muted-foreground/40" />
-      </div>
-      <div>
-        <p className="text-sm font-medium">No generation jobs yet</p>
-        <p className="mt-1 text-xs text-muted-foreground">Run your first generation to see it here.</p>
-      </div>
-      <Button size="sm" onClick={onNew}>
-        <Sparkles className="mr-2 h-3.5 w-3.5" />
-        New Generation
-      </Button>
     </div>
   );
 }

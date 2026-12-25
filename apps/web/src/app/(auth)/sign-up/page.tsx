@@ -3,14 +3,14 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2, XCircle } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { z } from "zod";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useSignUp } from "@/features/auth";
-import { cn } from "@/lib/utils";
+import { focusFirstError } from "@/lib/focus-first-error";
 import { nameSchema, passwordSchema } from "@relatrix/contracts";
 
 const schema = z.object({
@@ -33,8 +33,9 @@ export default function SignUpPage(): React.ReactElement {
   const clearError = (field: FieldKey) =>
     setErrors((prev) => { const n = { ...prev }; delete n[field]; return n; });
 
-  const onSubmit = async (e: React.FormEvent): Promise<void> => {
+  const onSubmit = async (e: React.FormEvent<HTMLFormElement>): Promise<void> => {
     e.preventDefault();
+    const form = e.currentTarget;
     const result = schema.safeParse({ name, email, password });
     if (!result.success) {
       const errs: FieldErrors = {};
@@ -43,6 +44,7 @@ export default function SignUpPage(): React.ReactElement {
         if (!errs[f]) errs[f] = issue.message;
       }
       setErrors(errs);
+      focusFirstError(form);
       return;
     }
     setErrors({});
@@ -63,81 +65,58 @@ export default function SignUpPage(): React.ReactElement {
   return (
     <div className="w-full max-w-sm space-y-6">
       <div className="space-y-2 text-center">
-        <h2 className="text-xl font-semibold">Create your account</h2>
-        <p className="text-xs text-muted-foreground">
-          Get started in less than a minute — no credit card required.
+        <h1 className="text-2xl font-semibold tracking-tight">Create your account</h1>
+        <p className="text-sm text-pretty text-muted-foreground">
+          Get started in less than a minute, no credit card required.
         </p>
       </div>
 
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
-        <FieldWrapper label="Full Name" error={errors.name}>
+        <Field label="Full Name" error={errors.name}>
           <Input
             type="text"
             value={name}
             onChange={(e) => { setName(e.target.value); clearError("name"); }}
             placeholder="Ada Lovelace"
             autoComplete="name"
-            className={cn("text-sm", errors.name && "border-danger/60 focus-visible:ring-danger/40")}
+           
           />
-        </FieldWrapper>
+        </Field>
 
-        <FieldWrapper label="Email" error={errors.email}>
+        <Field label="Email" error={errors.email}>
           <Input
             type="email"
+            name="email"
+            spellCheck={false}
             value={email}
             onChange={(e) => { setEmail(e.target.value); clearError("email"); }}
             placeholder="you@company.com"
             autoComplete="email"
-            className={cn("font-mono text-sm", errors.email && "border-danger/60 focus-visible:ring-danger/40")}
+           
           />
-        </FieldWrapper>
+        </Field>
 
-        <FieldWrapper label="Password" error={errors.password}>
+        <Field label="Password" error={errors.password}>
           <Input
             type="password"
             value={password}
             onChange={(e) => { setPassword(e.target.value); clearError("password"); }}
             placeholder="At least 8 characters"
             autoComplete="new-password"
-            className={cn("font-mono text-sm", errors.password && "border-danger/60 focus-visible:ring-danger/40")}
+           
           />
-        </FieldWrapper>
+        </Field>
 
-        <Button type="submit" className="w-full gap-2" disabled={signUp.isPending}>
+        <Button type="submit" size="lg" className="w-full" disabled={signUp.isPending}>
           {signUp.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
           {signUp.isPending ? "Creating account…" : "Create account"}
         </Button>
       </form>
 
-      <p className="text-center text-xs text-muted-foreground">
+      <p className="text-center text-sm text-muted-foreground">
         Already have an account?{" "}
-        <Link href="/sign-in" className="text-primary hover:underline">Sign in</Link>
+        <Link href="/sign-in" className="font-medium text-brand underline-offset-4 hover:underline">Sign in</Link>
       </p>
-    </div>
-  );
-}
-
-function FieldWrapper({
-  label,
-  error,
-  children,
-}: {
-  label: string;
-  error?: string;
-  children: React.ReactNode;
-}): React.ReactElement {
-  return (
-    <div className="space-y-1.5">
-      <Label className={cn("text-[11px] uppercase tracking-wider", error ? "text-danger" : "text-muted-foreground")}>
-        {label}
-      </Label>
-      {children}
-      {error && (
-        <p className="flex items-center gap-1 text-[11px] text-danger">
-          <XCircle className="h-3 w-3 shrink-0" />
-          {error}
-        </p>
-      )}
     </div>
   );
 }

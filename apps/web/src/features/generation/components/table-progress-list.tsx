@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, Circle, Loader2 } from "lucide-react";
+import { CheckCircle2, Circle, Loader2, XCircle } from "lucide-react";
 import { useGenerationStore } from "../stores/generation.store";
 import { formatNumber } from "@/lib/utils";
 import { ProgressBar } from "./progress-bar";
@@ -30,11 +30,11 @@ export function TableProgressList(): React.ReactElement {
                 {ts.status === "completed" ? (
                   <CheckCircle2 className="h-3.5 w-3.5 text-success" />
                 ) : ts.status === "running" ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-brand" />
                 ) : ts.status === "failed" ? (
-                  <Circle className="h-3.5 w-3.5 text-danger" />
+                  <XCircle className="h-3.5 w-3.5 text-danger" />
                 ) : (
-                  <Circle className="h-3.5 w-3.5 text-muted-foreground/40" />
+                  <Circle className="h-3.5 w-3.5 text-muted-foreground" />
                 )}
                 <span className="font-mono">{ts.tableName}</span>
               </div>
@@ -42,7 +42,7 @@ export function TableProgressList(): React.ReactElement {
                 {formatNumber(ts.rowsGenerated)} / {formatNumber(ts.rowsEstimated)}
               </span>
             </div>
-            <ProgressBar value={pct} size="sm" />
+            <ProgressBar value={pct} size="sm" label={`${ts.tableName} progress`} />
           </div>
         );
       })}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  canReference,
   createConnectionSchema,
   createTableSchema,
   createMigrationJobSchema,
@@ -109,5 +110,18 @@ describe('security rules', () => {
   it('keeps identifiers within the 63 bytes PostgreSQL stores', () => {
     expect(createTableSchema.safeParse({ name: 'a'.repeat(63) }).success).toBe(true);
     expect(createTableSchema.safeParse({ name: 'a'.repeat(64) }).success).toBe(false);
+  });
+});
+
+describe('canReference', () => {
+  it('lets an INTEGER point at a SERIAL key, but not the other way round', () => {
+    expect(canReference('INTEGER', 'SERIAL')).toBe(true);
+    expect(canReference('SERIAL', 'INTEGER')).toBe(false);
+  });
+
+  it('otherwise needs equal types', () => {
+    expect(canReference('UUID', 'UUID')).toBe(true);
+    expect(canReference('BIGINT', 'SERIAL')).toBe(false);
+    expect(canReference('INTEGER', 'UUID')).toBe(false);
   });
 });

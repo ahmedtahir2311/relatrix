@@ -14,13 +14,14 @@ import type {
   ValidationResult,
 } from "@relatrix/contracts";
 import { apiClient } from "@/lib/api-client";
+import { LIST_LIMIT } from "@/lib/constants";
 
 export async function listSchemas(params?: {
   offset?: number;
   limit?: number;
   search?: string;
 }): Promise<PaginatedResponse<SchemaSummary>> {
-  const res = await apiClient.get("/schemas", { params });
+  const res = await apiClient.get("/schemas", { params: { limit: LIST_LIMIT, ...params } });
   return res.data;
 }
 

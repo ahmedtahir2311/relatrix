@@ -3,13 +3,22 @@
 import { CheckCircle2, Download, Loader2, Square, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { useGenerationStore } from "../stores/generation.store";
+import { type GenerationStatus, useGenerationStore } from "../stores/generation.store";
 import { useCancelGeneration } from "../hooks/use-generations";
 import { saveJobExport } from "../lib/save-job-export";
 import { toast } from "sonner";
 import { formatBytes, formatDuration, formatNumber, cn } from "@/lib/utils";
 import { ProgressBar } from "./progress-bar";
 import { TableProgressList } from "./table-progress-list";
+
+const STATUS_NOTE: Record<GenerationStatus, string> = {
+  idle: "Not started",
+  connecting: "Connecting to the job…",
+  running: "Preparing the first table…",
+  completed: "All tables finished",
+  failed: "Stopped by an error",
+  cancelled: "Cancelled before it finished",
+};
 
 export function ProgressConsole(): React.ReactElement {
   const status = useGenerationStore((s) => s.status);
@@ -24,52 +33,51 @@ export function ProgressConsole(): React.ReactElement {
   const statusBadge = (() => {
     switch (status) {
       case "running":
-        return <Badge className="bg-primary/20 text-primary"><Loader2 className="mr-1 h-3 w-3 animate-spin" />running</Badge>;
+        return <Badge className="bg-primary/20 text-brand"><Loader2 className="h-3 w-3 animate-spin" />Running</Badge>;
       case "completed":
-        return <Badge className="bg-success/20 text-success"><CheckCircle2 className="mr-1 h-3 w-3" />completed</Badge>;
+        return <Badge className="bg-success/20 text-success"><CheckCircle2 className="h-3 w-3" />Completed</Badge>;
       case "failed":
-        return <Badge className="bg-danger/20 text-danger"><XCircle className="mr-1 h-3 w-3" />failed</Badge>;
+        return <Badge className="bg-danger/20 text-danger"><XCircle className="h-3 w-3" />Failed</Badge>;
       case "cancelled":
-        return <Badge variant="secondary"><Square className="mr-1 h-3 w-3" />cancelled</Badge>;
+        return <Badge variant="secondary"><Square className="h-3 w-3" />Cancelled</Badge>;
       case "connecting":
-        return <Badge variant="secondary"><Loader2 className="mr-1 h-3 w-3 animate-spin" />connecting</Badge>;
+        return <Badge variant="secondary"><Loader2 className="h-3 w-3 animate-spin" />Connecting</Badge>;
       default:
-        return <Badge variant="secondary">idle</Badge>;
+        return <Badge variant="secondary">Idle</Badge>;
     }
   })();
 
   return (
-    <div
-      role="region"
-      aria-live="polite"
+    <section
       aria-label="Generation progress"
-      className="grid h-full grid-cols-1 gap-4 overflow-hidden p-6 lg:grid-cols-3"
+      className="grid min-h-0 flex-1 grid-cols-1 gap-6 overflow-y-auto p-4 sm:p-6 lg:grid-cols-3 lg:overflow-hidden"
     >
       <div className="space-y-4 lg:col-span-2 lg:overflow-y-auto">
         <div className="rounded-lg border border-border bg-panel p-5">
           <div className="mb-3 flex items-center justify-between">
             <div>
-              <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Overall</div>
-              <div className="mt-1 font-mono text-2xl font-semibold">
+              <h2 className="text-xs font-medium text-muted-foreground">Rows generated</h2>
+              <div className="mt-1 text-2xl font-semibold tabular-nums">
                 {formatNumber(overall.rowsGenerated)}
                 <span className="ml-2 text-sm text-muted-foreground">
                   / {formatNumber(overall.rowsEstimated)} rows
                 </span>
               </div>
-              <div className="mt-1 text-[11px] text-muted-foreground">
-                {currentTable ? `Current: ${currentTable}` : "—"}
+              <div className="mt-1 text-xs text-muted-foreground">
+                {currentTable ? `Working on ${currentTable}` : STATUS_NOTE[status]}
               </div>
             </div>
-            {statusBadge}
+            {/* Announces the status only; the counters would talk without pause */}
+            <div role="status">{statusBadge}</div>
           </div>
-          <ProgressBar value={overall.percent} />
+          <ProgressBar value={overall.percent} label="Overall progress" />
           <div className="mt-3 grid grid-cols-3 gap-3 text-[11px]">
-            <Stat label="Throughput" value={`${formatNumber(Math.round(overall.rowsPerSecond))} rows/s`} />
-            <Stat label="Elapsed" value={formatDuration(overall.elapsedMs)} />
+            <Stat label="Throughput" value={overall.rowsPerSecond > 0 ? `${formatNumber(Math.round(overall.rowsPerSecond))} rows/s` : "—"} />
+            <Stat label="Elapsed" value={overall.elapsedMs > 0 ? formatDuration(overall.elapsedMs) : "—"} />
             <Stat
-              label="ETA"
+              label="Time left"
               value={
-                overall.estimatedRemainingMs != null
+                overall.estimatedRemainingMs // null or 0: the server sent no estimate
                   ? formatDuration(overall.estimatedRemainingMs)
                   : "—"
               }
@@ -78,8 +86,8 @@ export function ProgressConsole(): React.ReactElement {
         </div>
 
         <div>
-          <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Table Progress
+          <div className="mb-2 text-xs font-medium text-muted-foreground">
+            Tables
           </div>
           <TableProgressList />
         </div>
@@ -90,17 +98,17 @@ export function ProgressConsole(): React.ReactElement {
               <CheckCircle2 className="h-4 w-4 text-success" />
               <span className="text-sm font-medium">Generation complete</span>
             </div>
-            <div className="grid grid-cols-3 gap-3 text-xs">
+            <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
               <div>
-                <div className="text-[10px] uppercase text-muted-foreground">Format</div>
+                <div className="text-xs font-medium text-muted-foreground">Format</div>
                 <div className="font-mono">{exportInfo.format}</div>
               </div>
               <div>
-                <div className="text-[10px] uppercase text-muted-foreground">File</div>
+                <div className="text-xs font-medium text-muted-foreground">File</div>
                 <div className="truncate font-mono">{exportInfo.fileName ?? "—"}</div>
               </div>
               <div>
-                <div className="text-[10px] uppercase text-muted-foreground">Size</div>
+                <div className="text-xs font-medium text-muted-foreground">Size</div>
                 <div className="font-mono">
                   {exportInfo.fileSizeBytes != null ? formatBytes(exportInfo.fileSizeBytes) : "—"}
                 </div>
@@ -114,7 +122,7 @@ export function ProgressConsole(): React.ReactElement {
                 toast.error("Download failed", { description: String((err as Error).message ?? err) });
               }
             }}>
-              <Download className="mr-2 h-3.5 w-3.5" />
+              <Download className="h-3.5 w-3.5" />
               Download
             </Button>
           </div>
@@ -131,26 +139,30 @@ export function ProgressConsole(): React.ReactElement {
         )}
       </div>
 
-      <div className="flex flex-col gap-3 overflow-hidden">
+      <div className="flex min-h-64 flex-col gap-3 overflow-hidden">
         <div className="flex items-center justify-between">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Event Log
+          <div className="text-xs font-medium text-muted-foreground">
+            Event log
           </div>
           {status === "running" && jobId && (
             <Button
               size="sm"
               variant="destructive"
-              onClick={() => cancel.mutate(jobId)}
-              className="h-7 text-[11px]"
-            >
-              <Square className="mr-1 h-3 w-3" />
-              Cancel
+              disabled={cancel.isPending}
+              onClick={() =>
+                cancel.mutate(jobId, {
+                  onError: (err) => toast.error("Couldn’t cancel the job", { description: err.message }),
+                })
+              }
+                          >
+              <Square className="h-3 w-3" />
+              {cancel.isPending ? "Cancelling…" : "Cancel job"}
             </Button>
           )}
         </div>
-        <div className="flex-1 overflow-y-auto rounded-md border border-border bg-[#0a0c12] p-3 font-mono text-[10px]">
+        <div className="flex-1 overflow-y-auto rounded-md border border-border bg-sidebar p-3 font-mono text-xs leading-relaxed">
           {log.length === 0 ? (
-            <span className="text-muted-foreground">No events yet · awaiting WebSocket…</span>
+            <span className="text-muted-foreground">Waiting for the first event…</span>
           ) : (
             log.map((l, i) => (
               <div
@@ -161,7 +173,7 @@ export function ProgressConsole(): React.ReactElement {
                   l.level === "info" && "text-muted-foreground",
                 )}
               >
-                <span className="text-foreground/40">
+                <span className="text-muted-foreground">
                   {new Date(l.ts).toLocaleTimeString()} ·{" "}
                 </span>
                 {l.message}
@@ -170,15 +182,15 @@ export function ProgressConsole(): React.ReactElement {
           )}
         </div>
       </div>
-    </div>
+    </section>
   );
 }
 
 function Stat({ label, value }: { label: string; value: string }): React.ReactElement {
   return (
     <div>
-      <div className="text-[10px] uppercase text-muted-foreground">{label}</div>
-      <div className="font-mono text-foreground">{value}</div>
+      <div className="text-xs font-medium text-muted-foreground">{label}</div>
+      <div className="mt-0.5 text-sm text-foreground tabular-nums">{value}</div>
     </div>
   );
 }

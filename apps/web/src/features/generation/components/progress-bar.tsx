@@ -4,10 +4,12 @@ import { cn } from "@/lib/utils";
 
 export function ProgressBar({
   value,
+  label,
   className,
   size = "md",
 }: {
   value: number;
+  label: string;
   className?: string;
   size?: "sm" | "md";
 }): React.ReactElement {
@@ -15,18 +17,19 @@ export function ProgressBar({
   return (
     <div
       role="progressbar"
-      aria-valuenow={v}
+      aria-label={label}
+      aria-valuenow={Math.round(v)}
       aria-valuemin={0}
       aria-valuemax={100}
       className={cn(
-        "overflow-hidden rounded-full bg-panel",
+        "overflow-hidden rounded-full bg-panel-3",
         size === "sm" ? "h-1" : "h-2",
         className,
       )}
     >
       <div
-        className="h-full bg-gradient-to-r from-primary to-accent-2"
-        style={{ width: `${v}%`, transition: "width 600ms ease-out" }}
+        className="h-full origin-left bg-primary transition-transform duration-500 ease-out"
+        style={{ transform: `scaleX(${v / 100})` }}
       />
     </div>
   );

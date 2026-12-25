@@ -6,12 +6,13 @@ import type {
   StartGenerationRequest,
 } from "@relatrix/contracts";
 import { apiClient } from "@/lib/api-client";
+import { LIST_LIMIT } from "@/lib/constants";
 
 export async function listGenerations(params?: {
   schemaId?: string;
   limit?: number;
 }): Promise<PaginatedResponse<GenerationJob>> {
-  const res = await apiClient.get("/generation/jobs", { params });
+  const res = await apiClient.get("/generation/jobs", { params: { limit: LIST_LIMIT, ...params } });
   return res.data;
 }
 

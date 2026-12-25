@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { Activity, ArrowLeft, RefreshCw, Sparkles } from "lucide-react";
+import { Activity, ArrowLeft, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ProgressConsole } from "./progress-console";
 import { EmptyState } from "@/components/ui/empty-state";
+import { useGeneration } from "../hooks/use-generations";
 import { useGenerationProgress } from "../hooks/use-generation-progress";
 import { useGenerationStore } from "../stores/generation.store";
 import { useSchema } from "@/features/schemas";
@@ -31,36 +32,39 @@ interface Props {
  */
 export function GenerationProgressView({ schemaId, jobId, backHref, backLabel, emptyStateHint, emptyStateCtaLabel }: Props): React.ReactElement {
   const status = useGenerationStore((s) => s.status);
-  const reset = useGenerationStore((s) => s.reset);
-  const schema = useSchema(schemaId ?? "");
+  // Links from the header and toasts carry only the job ID
+  const job = useGeneration(schemaId ? undefined : (jobId ?? undefined));
+  const ownerId = schemaId ?? job.data?.schemaId ?? undefined;
+  const schema = useSchema(ownerId);
 
   useGenerationProgress(jobId);
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
-      <div className="flex h-12 items-center justify-between border-b border-border bg-panel/60 px-4">
-        <div className="flex items-center gap-3">
-          <Link href={backHref}>
-            <Button size="sm" variant="ghost" className="h-7 px-2">
-              <ArrowLeft className="mr-1 h-3.5 w-3.5" />
+      <div className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border bg-panel/60 px-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <Button asChild size="sm" variant="ghost" className="h-7 px-2">
+            <Link href={backHref}>
+              <ArrowLeft className="h-3.5 w-3.5" />
               {backLabel}
-            </Button>
-          </Link>
-          <span className="text-muted-foreground">·</span>
-          <Sparkles className="h-3.5 w-3.5 text-primary" />
-          <span className="font-mono text-sm font-semibold">
-            {schema.data?.name ?? "Schema"}
-          </span>
+            </Link>
+          </Button>
+          <h1 className="truncate font-mono text-sm font-semibold">
+            {schema.data?.name ?? "Generation"}
+          </h1>
           {jobId && (
-            <span className="font-mono text-[11px] text-muted-foreground">
+            <span className="hidden font-mono text-xs text-muted-foreground sm:inline">
               job {jobId.slice(0, 8)}…
             </span>
           )}
         </div>
+        {/* A failed job can't be resumed: start another from the schema */}
         {status === "failed" && (
-          <Button size="sm" onClick={() => reset()}>
-            <RefreshCw className="mr-2 h-3.5 w-3.5" />
-            Retry
+          <Button asChild size="sm" variant="outline">
+            <Link href={ownerId ? `/schemas/${ownerId}?panel=generate` : "/generations"}>
+              <RefreshCw aria-hidden="true" />
+              Set up a new run
+            </Link>
           </Button>
         )}
       </div>
@@ -74,11 +78,11 @@ export function GenerationProgressView({ schemaId, jobId, backHref, backLabel, e
             title="No active job"
             description={`Start a generation from ${emptyStateHint}.`}
             action={
-              <Link href={backHref}>
-                <Button size="sm" variant="secondary">
+              <Button asChild size="sm" variant="secondary">
+                <Link href={backHref}>
                   {emptyStateCtaLabel}
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             }
           />
         </div>

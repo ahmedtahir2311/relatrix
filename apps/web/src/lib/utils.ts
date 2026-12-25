@@ -1,3 +1,4 @@
+import { formatDistanceToNow } from "date-fns";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 
@@ -35,4 +36,20 @@ export function uid(prefix = "id"): string {
 
 export function clamp(n: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, n));
+}
+
+/** "Ada Lovelace" → "AL". */
+export function initialsOf(name: string | undefined): string {
+  const initials = (name ?? "").split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("");
+  return initials.toUpperCase() || "?";
+}
+
+/** "1 table", "2 tables". */
+export function plural(count: number, singular: string): string {
+  return `${count.toLocaleString()} ${singular}${count === 1 ? "" : "s"}`;
+}
+
+/** "3 hours ago". */
+export function formatRelative(iso: string): string {
+  return formatDistanceToNow(new Date(iso), { addSuffix: true });
 }

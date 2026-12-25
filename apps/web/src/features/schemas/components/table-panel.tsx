@@ -1,84 +1,55 @@
 "use client";
 
-import { ChevronsLeft, ChevronsRight, Database, KeyRound, Link2, Plus, Trash2 } from "lucide-react";
-import { toast } from "sonner";
-import { cn } from "@/lib/utils";
+import { KeyRound, Link2, PanelLeftClose, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { TooltipIconButton } from "@/components/ui/tooltip-icon-button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import {
-  useCreateColumn,
-  useCreateTable,
-  useDeleteColumn,
-  useDeleteTable,
-  useUpdateTable,
-} from "../hooks/use-schemas";
-import { useSchemaEditorStore } from "../stores/schema.store";
+import { cn, plural } from "@/lib/utils";
+import { useCreateColumn, useCreateTable } from "../hooks/use-schemas";
+import { useSchemaDeletion } from "../hooks/use-schema-deletion";
 import { TABLE_COLORS } from "../lib/constants";
+import { useSchemaEditorStore } from "../stores/schema.store";
+import { PanelRail } from "./panel-rail";
 import type { Schema } from "@relatrix/contracts";
 
 interface Props {
   schema: Schema;
   onUndo: () => void;
-  collapsed?: boolean;
-  onToggle?: () => void;
+  collapsed: boolean;
+  onToggle: () => void;
 }
+
+// Hidden until the row is hovered or focused, but always there on touch screens
+const ROW_ACTION =
+  "text-muted-foreground hover:text-danger pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:opacity-100";
 
 export function TablePanel({ schema, onUndo, collapsed, onToggle }: Props): React.ReactElement {
   const selectedId = useSchemaEditorStore((s) => s.selectedTableId);
   const selectTable = useSchemaEditorStore((s) => s.selectTable);
   const selectColumn = useSchemaEditorStore((s) => s.selectColumn);
-
   const createTable = useCreateTable(schema.id);
-  const deleteTable = useDeleteTable(schema.id);
-  const updateTable = useUpdateTable(schema.id);
   const createColumn = useCreateColumn(schema.id);
-  const deleteColumn = useDeleteColumn(schema.id);
+  const { deleteTable, deleteColumn } = useSchemaDeletion(schema, onUndo);
 
   const selected = schema.tables.find((t) => t.id === selectedId);
 
   if (collapsed) {
-    return (
-      <aside className="flex w-9 shrink-0 flex-col items-center border-r border-border bg-panel py-3 gap-3">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button
-              type="button"
-              onClick={onToggle}
-              className="flex h-6 w-6 items-center justify-center rounded-md hover:bg-panel-2 text-muted-foreground hover:text-foreground transition"
-            >
-              <ChevronsRight className="h-3.5 w-3.5" />
-            </button>
-          </TooltipTrigger>
-          <TooltipContent side="right">Expand tables panel</TooltipContent>
-        </Tooltip>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span className="[writing-mode:vertical-rl] rotate-180 text-[9px] font-semibold uppercase tracking-widest text-muted-foreground/50 select-none">
-              Tables ({schema.tables.length})
-            </span>
-          </TooltipTrigger>
-          <TooltipContent side="right">Tables ({schema.tables.length})</TooltipContent>
-        </Tooltip>
-      </aside>
-    );
+    return <PanelRail side="left" label={`Tables (${schema.tables.length})`} openLabel="Show tables" onOpen={onToggle} />;
   }
 
   return (
-    <aside className="flex w-64 shrink-0 flex-col border-r border-border bg-panel">
-      <div className="flex items-center justify-between border-b border-border px-4 py-3">
-        <div className="flex items-center gap-2">
-          <Database className="h-3.5 w-3.5 text-primary" />
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Tables ({schema.tables.length})
-          </span>
-        </div>
-        <div className="flex items-center gap-1">
+    <aside
+      aria-label="Tables"
+      className="flex w-64 shrink-0 flex-col border-r border-border bg-panel max-lg:absolute max-lg:inset-y-0 max-lg:left-0 max-lg:z-20 max-lg:shadow-2xl"
+    >
+      <div className="flex h-12 shrink-0 items-center justify-between border-b border-border pr-2 pl-4">
+        <h2 className="text-[13px] font-medium">
+          Tables <span className="text-muted-foreground tabular-nums">{schema.tables.length}</span>
+        </h2>
+        <div className="flex items-center">
           <TooltipIconButton
-            icon={<Plus className="h-3.5 w-3.5" />}
+            icon={<Plus />}
             label="Add table"
-            className="h-6 w-6"
+            disabled={createTable.isPending}
             onClick={() =>
               createTable.mutate({
                 name: `new_table_${schema.tables.length + 1}`,
@@ -86,85 +57,55 @@ export function TablePanel({ schema, onUndo, collapsed, onToggle }: Props): Reac
               })
             }
           />
-          <TooltipIconButton
-            icon={<ChevronsLeft className="h-3.5 w-3.5" />}
-            label="Collapse panel"
-            className="h-6 w-6"
-            onClick={onToggle}
-          />
+          <TooltipIconButton icon={<PanelLeftClose />} label="Hide tables" onClick={onToggle} />
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-2 py-2">
-        {schema.tables.map((t) => {
-          const active = t.id === selectedId;
-          const fkCount = schema.relationships.filter(
-            (r) => r.sourceTableId === t.id || r.targetTableId === t.id,
-          ).length;
-          return (
+      <ul className="min-h-24 flex-1 space-y-0.5 overflow-y-auto overscroll-contain p-2">
+        {schema.tables.length === 0 && (
+          <li className="px-2 py-6 text-center text-xs text-muted-foreground">Tables you add are listed here.</li>
+        )}
+        {schema.tables.map((t) => (
+          <li
+            key={t.id}
+            className={cn(
+              "group flex items-center rounded-md pr-1 transition-colors",
+              t.id === selectedId ? "bg-primary/15" : "hover:bg-panel-2",
+            )}
+          >
             <button
-              key={t.id}
               type="button"
+              aria-pressed={t.id === selectedId}
               onClick={() => selectTable(t.id)}
-              className={cn(
-                "group mb-1 flex w-full items-center justify-between rounded-md border px-3 py-2 text-left transition",
-                active
-                  ? "border-primary/60 bg-primary/10"
-                  : "border-transparent hover:bg-panel-2",
-              )}
+              className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-2 py-2 text-left"
             >
-              <div className="flex min-w-0 items-center gap-2">
-                <div className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: t.color }} />
-                <div className="min-w-0">
-                  <div className="truncate font-mono text-xs font-medium">{t.name}</div>
-                  <div className="text-[10px] text-muted-foreground">
-                    {t.columns.length} cols · {fkCount} rels
-                  </div>
-                </div>
-              </div>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span
-                    role="button"
-                    aria-label={`Delete table ${t.name}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      deleteTable.mutate(t.id);
-                      toast.success(`Table "${t.name}" deleted`, {
-                        action: { label: "Undo", onClick: onUndo },
-                      });
-                    }}
-                    className="cursor-pointer opacity-0 group-hover:opacity-100"
-                  >
-                    <Trash2 className="h-3.5 w-3.5 text-muted-foreground hover:text-danger" />
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent side="left">Delete table</TooltipContent>
-              </Tooltip>
+              <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: t.color }} aria-hidden="true" />
+              <span className="min-w-0">
+                <span translate="no" title={t.name} className="block truncate font-mono text-xs font-medium">{t.name}</span>
+                <span className="block text-[11px] text-muted-foreground">{plural(t.columns.length, "column")}</span>
+              </span>
             </button>
-          );
-        })}
-      </div>
+            <TooltipIconButton
+              icon={<Trash2 className="size-3.5" />}
+              label={`Delete table ${t.name}`}
+              side="right"
+              className={ROW_ACTION}
+              onClick={() => deleteTable(t.id)}
+            />
+          </li>
+        ))}
+      </ul>
 
       {selected && (
-        <div className="border-t border-border bg-panel-2/40">
-          <div className="flex items-center justify-between border-b border-border px-4 py-2">
-            <div className="min-w-0 flex-1">
-              <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                Editing
-              </div>
-              <Input
-                value={selected.name}
-                onChange={(e) =>
-                  updateTable.mutate({ id: selected.id, name: e.target.value })
-                }
-                className="h-7 border-transparent bg-transparent px-0 font-mono text-xs font-semibold focus-visible:border-border"
-              />
-            </div>
+        <div className="flex max-h-[45%] shrink-0 flex-col border-t border-border">
+          <div className="flex items-center justify-between gap-2 py-2 pr-2 pl-4">
+            <h3 className="min-w-0 truncate text-xs text-muted-foreground">
+              Columns in <span translate="no" className="font-mono text-foreground">{selected.name}</span>
+            </h3>
             <Button
               size="sm"
               variant="ghost"
-              className="h-7 px-2 text-[10px]"
+              disabled={createColumn.isPending}
               onClick={() =>
                 createColumn.mutate({
                   tableId: selected.id,
@@ -176,53 +117,41 @@ export function TablePanel({ schema, onUndo, collapsed, onToggle }: Props): Reac
                 })
               }
             >
-              <Plus className="mr-1 h-3 w-3" /> Column
+              <Plus aria-hidden="true" />
+              Add
             </Button>
           </div>
-          <div className="max-h-72 overflow-y-auto px-2 py-2">
+          <ul className="overflow-y-auto overscroll-contain px-2 pb-2">
             {selected.columns.map((c) => (
-              <div
-                key={c.id}
-                className="group mb-1 flex items-center justify-between rounded-md px-2 py-1.5 hover:bg-panel"
-              >
+              <li key={c.id} className="group flex items-center rounded-md pr-1 transition-colors hover:bg-panel-2">
                 <button
                   type="button"
                   onClick={() => selectColumn(selected.id, c.id)}
-                  className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                  className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left"
                 >
-                  {c.isPrimaryKey ? (
-                    <KeyRound className="h-3 w-3 text-warn" />
-                  ) : c.isForeignKey ? (
-                    <Link2 className="h-3 w-3 text-info" />
-                  ) : (
-                    <Link2 className="h-3 w-3 text-muted-foreground/40" />
-                  )}
-                  <span className="truncate font-mono text-xs">{c.name}</span>
-                  <span className="ml-auto text-[10px] text-muted-foreground">{c.dataType}</span>
+                  <ColumnIcon isPrimaryKey={c.isPrimaryKey} isForeignKey={c.isForeignKey} />
+                  <span translate="no" title={c.name} className="truncate font-mono text-xs">{c.name}</span>
+                  <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">{c.dataType}</span>
                 </button>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <span
-                      role="button"
-                      aria-label={`Delete column ${c.name}`}
-                      onClick={() => {
-                      deleteColumn.mutate(c.id);
-                      toast.success(`Column "${c.name}" deleted`, {
-                        action: { label: "Undo", onClick: onUndo },
-                      });
-                    }}
-                      className="ml-2 cursor-pointer opacity-0 group-hover:opacity-100"
-                    >
-                      <Trash2 className="h-3 w-3 text-muted-foreground hover:text-danger" />
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent side="left">Delete column</TooltipContent>
-                </Tooltip>
-              </div>
+                <TooltipIconButton
+                  icon={<Trash2 className="size-3.5" />}
+                  label={`Delete column ${c.name}`}
+                  side="right"
+                  className={ROW_ACTION}
+                  onClick={() => deleteColumn(c.id)}
+                />
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
       )}
     </aside>
   );
+}
+
+/** Keeps its width without an icon, so column names stay aligned. */
+export function ColumnIcon({ isPrimaryKey, isForeignKey }: { isPrimaryKey: boolean; isForeignKey: boolean }): React.ReactElement {
+  if (isPrimaryKey) return <KeyRound className="size-3 shrink-0 text-warn" aria-label="Primary key" />;
+  if (isForeignKey) return <Link2 className="size-3 shrink-0 text-info" aria-label="Foreign key" />;
+  return <span className="size-3 shrink-0" />;
 }

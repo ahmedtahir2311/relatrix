@@ -12,6 +12,7 @@
     "build": "turbo run build",
     "lint": "turbo run lint",
     "test": "turbo run test",
+    "test:integration": "pnpm --filter @relatrix/api test:integration",
     "typecheck": "turbo run typecheck",
     "services:up": "docker compose -f infra/compose/dev.yml up -d --wait",
     "services:down": "docker compose -f infra/compose/dev.yml down",

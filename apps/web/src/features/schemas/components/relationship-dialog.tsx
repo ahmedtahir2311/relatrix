@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -11,18 +10,19 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Field } from "@/components/ui/field";
+import { NumberInput } from "@/components/ui/number-input";
 import {
   Select,
   SelectContent,
-  SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
 import { useCreateRelationship } from "../hooks/use-schemas";
-import { cn } from "@/lib/utils";
+import { MAX_CHILDREN } from "../lib/constants";
+import { OnDeleteOptions, RelationshipTypeOptions } from "./relationship-options";
 import { toast } from "sonner";
+import { canReference } from "@relatrix/contracts";
 import type {
   OnDeleteAction,
   RelationshipType,
@@ -48,7 +48,6 @@ export function RelationshipDialog({ schema, draft, onClose }: Props): React.Rea
   const [min, setMin] = useState(1);
   const [max, setMax] = useState(5);
   const [onDelete, setOnDelete] = useState<OnDeleteAction>("CASCADE");
-  const [cardinalityError, setCardinalityError] = useState<string | null>(null);
 
   // Reset the form whenever a new draft edge is being created, adjusted
   // directly during render rather than in an effect (see connection-form.tsx
@@ -61,7 +60,6 @@ export function RelationshipDialog({ schema, draft, onClose }: Props): React.Rea
     setMin(1);
     setMax(5);
     setOnDelete("CASCADE");
-    setCardinalityError(null);
   }
 
   if (!draft) return null;
@@ -70,12 +68,12 @@ export function RelationshipDialog({ schema, draft, onClose }: Props): React.Rea
   const targetTable = schema.tables.find((t) => t.id === draft.targetTableId);
   const sourceColumn = sourceTable?.columns.find((c) => c.id === draft.sourceColumnId);
   const targetColumn = targetTable?.columns.find((c) => c.id === draft.targetColumnId);
-  const typeMismatch =
-    sourceColumn && targetColumn && sourceColumn.dataType !== targetColumn.dataType;
+  const typeMismatch = Boolean(
+    sourceColumn && targetColumn && !canReference(sourceColumn.dataType, targetColumn.dataType),
+  );
 
   const onTypeChange = (v: RelationshipType): void => {
     setType(v);
-    setCardinalityError(null);
     if (v === "ONE_TO_ONE") {
       setMin(1);
       setMax(1);
@@ -85,21 +83,6 @@ export function RelationshipDialog({ schema, draft, onClose }: Props): React.Rea
   };
 
   const submit = async (): Promise<void> => {
-    if (typeMismatch) {
-      toast.error("Type mismatch", {
-        description: `Cannot relate ${sourceColumn?.dataType} to ${targetColumn?.dataType}`,
-      });
-      return;
-    }
-    if (min < 0 || max < 1) {
-      setCardinalityError("Min must be ≥ 0 and max must be ≥ 1");
-      return;
-    }
-    if (min > max) {
-      setCardinalityError("Min must be ≤ max");
-      return;
-    }
-    setCardinalityError(null);
     try {
       await create.mutateAsync({
         ...draft,
@@ -110,129 +93,76 @@ export function RelationshipDialog({ schema, draft, onClose }: Props): React.Rea
       });
       toast.success(
         type === "MANY_TO_MANY"
-          ? "Relationship + join table created"
+          ? "Relationship and join table created"
           : "Relationship created",
       );
       onClose();
     } catch (err) {
-      toast.error("Could not create relationship", {
-        description: String((err as Error).message ?? err),
+      toast.error("Couldn’t create the relationship", {
+        description: (err as Error).message,
       });
     }
   };
 
   return (
-    <Dialog open={Boolean(draft)} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-[480px]">
         <DialogHeader>
-          <DialogTitle>New Relationship</DialogTitle>
-          <DialogDescription className="sr-only">
-            Configure relationship type, cardinality, and on-delete action.
+          <DialogTitle>New relationship</DialogTitle>
+          <DialogDescription className="leading-6 break-words">
+            <span translate="no" className="font-mono text-xs text-foreground">{sourceTable?.name}.{sourceColumn?.name}</span>
+            {" references "}
+            <span translate="no" className="font-mono text-xs text-foreground">{targetTable?.name}.{targetColumn?.name}</span>
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4 py-2">
-          <div className="rounded-md border border-border bg-panel-2 p-3 font-mono text-xs">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-muted-foreground">Parent</span>
-              <span>
-                {sourceTable?.name}.{sourceColumn?.name}{" "}
-                <span className="text-muted-foreground">({sourceColumn?.dataType})</span>
-              </span>
-            </div>
-            <div className="mt-1 flex items-center justify-between gap-2">
-              <span className="text-muted-foreground">Child</span>
-              <span>
-                {targetTable?.name}.{targetColumn?.name}{" "}
-                <span className="text-muted-foreground">({targetColumn?.dataType})</span>
-              </span>
-            </div>
-            {typeMismatch && (
-              <div className="mt-2 rounded bg-danger/15 px-2 py-1 text-[10px] text-danger">
-                Type mismatch — column types must match for a valid foreign key.
-              </div>
-            )}
-          </div>
+        <form
+          noValidate
+          onSubmit={(e) => { e.preventDefault(); void submit(); }}
+          className="grid gap-4"
+        >
+          {typeMismatch && (
+            <p role="alert" className="rounded-md border border-danger/30 bg-danger/10 px-3 py-2.5 text-xs text-pretty text-danger-soft">
+              A foreign key needs matching types, but {sourceColumn?.name} is {sourceColumn?.dataType} and{" "}
+              {targetColumn?.name} is {targetColumn?.dataType}. Change one of the columns first.
+            </p>
+          )}
 
-          <div>
-            <Label className="mb-1 block text-[10px] uppercase tracking-wider text-muted-foreground">
-              Type
-            </Label>
+          <Field
+            label="Type"
+            hint={type === "MANY_TO_MANY" ? "Relatrix adds a join table for this." : undefined}
+          >
             <Select value={type} onValueChange={(v) => onTypeChange(v as RelationshipType)}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ONE_TO_ONE">One-to-One (1:1)</SelectItem>
-                <SelectItem value="ONE_TO_MANY">One-to-Many (1:N)</SelectItem>
-                <SelectItem value="MANY_TO_MANY">
-                  Many-to-Many (M:N) · auto-creates join table
-                </SelectItem>
-              </SelectContent>
+              <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+              <SelectContent><RelationshipTypeOptions /></SelectContent>
             </Select>
-          </div>
+          </Field>
 
           {type !== "ONE_TO_ONE" && (
-            <div className="space-y-1">
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <Label className="mb-1 block text-[10px] uppercase tracking-wider text-muted-foreground">
-                    Min children
-                  </Label>
-                  <Input
-                    type="number"
-                    value={min}
-                    onChange={(e) => { setMin(Math.max(0, Number(e.target.value) || 0)); setCardinalityError(null); }}
-                    className={cn("font-mono", cardinalityError && "border-danger/60 focus-visible:ring-danger/40")}
-                  />
-                </div>
-                <div>
-                  <Label className="mb-1 block text-[10px] uppercase tracking-wider text-muted-foreground">
-                    Max children
-                  </Label>
-                  <Input
-                    type="number"
-                    value={max}
-                    onChange={(e) => { setMax(Math.max(0, Number(e.target.value) || 0)); setCardinalityError(null); }}
-                    className={cn("font-mono", cardinalityError && "border-danger/60 focus-visible:ring-danger/40")}
-                  />
-                </div>
-              </div>
-              {cardinalityError && (
-                <p className="flex items-center gap-1 text-[11px] text-danger">
-                  <XCircle className="h-3 w-3 shrink-0" />
-                  {cardinalityError}
-                </p>
-              )}
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Min children">
+                <NumberInput value={min} min={0} max={max} onCommit={setMin} />
+              </Field>
+              <Field label="Max children">
+                <NumberInput value={max} min={Math.max(1, min)} max={MAX_CHILDREN} onCommit={setMax} />
+              </Field>
             </div>
           )}
 
-          <div>
-            <Label className="mb-1 block text-[10px] uppercase tracking-wider text-muted-foreground">
-              On delete
-            </Label>
+          <Field label="On delete">
             <Select value={onDelete} onValueChange={(v) => setOnDelete(v as OnDeleteAction)}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="CASCADE">CASCADE</SelectItem>
-                <SelectItem value="SET_NULL">SET NULL</SelectItem>
-                <SelectItem value="RESTRICT">RESTRICT</SelectItem>
-                <SelectItem value="NO_ACTION">NO ACTION</SelectItem>
-              </SelectContent>
+              <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+              <SelectContent><OnDeleteOptions /></SelectContent>
             </Select>
-          </div>
-        </div>
+          </Field>
 
-        <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button onClick={submit} disabled={typeMismatch || create.isPending}>
-            {create.isPending ? "Creating…" : "Create"}
-          </Button>
-        </DialogFooter>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
+            <Button type="submit" disabled={typeMismatch || create.isPending}>
+              {create.isPending ? "Creating…" : "Create relationship"}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

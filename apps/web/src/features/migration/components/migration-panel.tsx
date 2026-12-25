@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, Database, FileCode2, XCircle } from "lucide-react";
+import Link from "next/link";
+import { CheckCircle2, Database, FileCode2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
+import { Field } from "@/components/ui/field";
 import {
   Select,
   SelectContent,
@@ -14,7 +15,7 @@ import {
 } from "@/components/ui/select";
 import { useConnectionsList } from "@/features/connections";
 import { usePreviewMigration, useStartMigration } from "../hooks/use-migrations";
-import { cn } from "@/lib/utils";
+import { cn, plural } from "@/lib/utils";
 import { saveBlob } from "@/lib/save-blob";
 import { downloadMigrationSql } from "../api/migrations.api";
 import { PreviewDialog } from "./preview-dialog";
@@ -36,12 +37,12 @@ const MODES: Array<{ id: MigrationMode; label: string; desc: string; destructive
   {
     id: "safe",
     label: "Safe",
-    desc: "CREATE TABLE IF NOT EXISTS — skips existing tables",
+    desc: "CREATE TABLE IF NOT EXISTS and skips existing tables",
   },
   {
     id: "replace",
     label: "Replace",
-    desc: "DROP TABLE IF EXISTS + CREATE — destructive, rebuilds structure",
+    desc: "DROP TABLE IF EXISTS + CREATE. Deletes existing tables and their data",
     destructive: true,
   },
 ];
@@ -49,13 +50,13 @@ const MODES: Array<{ id: MigrationMode; label: string; desc: string; destructive
 const FORMATS: Array<{ id: MigrationFormat; label: string; desc: string; icon: React.ReactNode }> = [
   {
     id: "SQL_FILE",
-    label: "SQL File",
+    label: "SQL file",
     desc: "Download as .sql migration file",
     icon: <FileCode2 className="h-4 w-4" />,
   },
   {
     id: "DIRECT_APPLY",
-    label: "Apply to Database",
+    label: "Apply to database",
     desc: "Run DDL directly on a connection",
     icon: <Database className="h-4 w-4" />,
   },
@@ -141,12 +142,13 @@ export function MigrationPanel({ schema }: Props): React.ReactElement {
 
   return (
     <div className="space-y-6">
-      <Section title="Migration Mode">
+      <Section title="Mode">
         <div className="grid grid-cols-2 gap-2">
           {MODES.map((m) => (
             <button
               key={m.id}
               type="button"
+              aria-pressed={mode === m.id}
               onClick={() => setMode(m.id)}
               className={cn(
                 "flex flex-col items-start gap-1 rounded-md border p-3 text-left transition",
@@ -164,7 +166,7 @@ export function MigrationPanel({ schema }: Props): React.ReactElement {
                     mode === m.id
                       ? m.destructive
                         ? "text-danger"
-                        : "text-primary"
+                        : "text-brand"
                       : "text-foreground",
                   )}
                 >
@@ -172,11 +174,11 @@ export function MigrationPanel({ schema }: Props): React.ReactElement {
                 </span>
                 {mode === m.id && (
                   <CheckCircle2
-                    className={cn("h-3.5 w-3.5", m.destructive ? "text-danger" : "text-primary")}
+                    className={cn("h-3.5 w-3.5", m.destructive ? "text-danger" : "text-brand")}
                   />
                 )}
               </div>
-              <span className="text-[10px] text-muted-foreground">{m.desc}</span>
+              <span className="text-xs text-muted-foreground">{m.desc}</span>
             </button>
           ))}
         </div>
@@ -188,6 +190,7 @@ export function MigrationPanel({ schema }: Props): React.ReactElement {
             <button
               key={f.id}
               type="button"
+              aria-pressed={format === f.id}
               onClick={() => setFormat(f.id)}
               className={cn(
                 "flex flex-col items-start gap-1 rounded-md border p-3 text-left transition",
@@ -196,25 +199,23 @@ export function MigrationPanel({ schema }: Props): React.ReactElement {
                   : "border-border bg-panel-2 hover:bg-panel-3",
               )}
             >
-              <span className={format === f.id ? "text-primary" : "text-muted-foreground"}>
+              <span className={format === f.id ? "text-brand" : "text-muted-foreground"}>
                 {f.icon}
               </span>
               <span className="text-xs font-medium">{f.label}</span>
-              <span className="text-[10px] text-muted-foreground">{f.desc}</span>
+              <span className="text-xs text-muted-foreground">{f.desc}</span>
             </button>
           ))}
         </div>
 
         {format === "DIRECT_APPLY" && (
-          <div className="mt-3 space-y-1">
-            <Label className={cn("text-[10px] uppercase tracking-wider", connError ? "text-danger" : "text-muted-foreground")}>
-              Target Connection
-            </Label>
+          <>
+          <Field label="Target connection" error={connError} className="mt-4">
             <Select value={connectionId} onValueChange={(v) => { setConnectionId(v); setConnError(null); }}>
-              <SelectTrigger className={cn("mt-1", connError && "border-danger/60 focus-visible:ring-danger/40")}>
-                <SelectValue placeholder="Select a saved connection" />
+              <SelectTrigger className="w-full min-w-0">
+                <SelectValue placeholder={connections.data?.length === 0 ? "No saved connections" : "Select a saved connection"} />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent position="popper">
                 {connections.data?.map((c) => (
                   <SelectItem key={c.id} value={c.id}>
                     {c.name} · {c.host}:{c.port}/{c.database}
@@ -222,13 +223,13 @@ export function MigrationPanel({ schema }: Props): React.ReactElement {
                 ))}
               </SelectContent>
             </Select>
-            {connError && (
-              <p className="flex items-center gap-1 text-[11px] text-danger">
-                <XCircle className="h-3 w-3 shrink-0" />
-                {connError}
-              </p>
-            )}
-          </div>
+          </Field>
+          {connections.data?.length === 0 && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Add one on the <Link href="/connections" className="text-brand underline underline-offset-4">Connections page</Link> first.
+            </p>
+          )}
+          </>
         )}
       </Section>
 
@@ -236,13 +237,13 @@ export function MigrationPanel({ schema }: Props): React.ReactElement {
         <div className="rounded-md border border-border bg-panel-2 p-3">
           <div className="space-y-1">
             {schema.tables.map((t) => (
-              <div key={t.id} className="flex items-center justify-between text-[10px]">
+              <div key={t.id} className="flex items-center justify-between text-xs">
                 <span className="font-mono text-muted-foreground">{t.name}</span>
-                <span className="text-muted-foreground/60">{t.columns.length} cols</span>
+                <span className="text-muted-foreground">{plural(t.columns.length, "column")}</span>
               </div>
             ))}
             {schema.tables.length === 0 && (
-              <p className="text-[10px] text-muted-foreground">No tables defined yet.</p>
+              <p className="text-xs text-muted-foreground">No tables defined yet.</p>
             )}
           </div>
         </div>
@@ -255,7 +256,7 @@ export function MigrationPanel({ schema }: Props): React.ReactElement {
           onClick={onPreview}
           disabled={previewMut.isPending || schema.tables.length === 0}
         >
-          <FileCode2 className="mr-2 h-3.5 w-3.5" />
+          <FileCode2 className="h-3.5 w-3.5" />
           {previewMut.isPending ? "Loading…" : "Preview DDL"}
         </Button>
         <Button
@@ -264,11 +265,10 @@ export function MigrationPanel({ schema }: Props): React.ReactElement {
           disabled={
             previewMut.isPending ||
             startMut.isPending ||
-            schema.tables.length === 0 ||
-            (format === "DIRECT_APPLY" && !connectionId)
+            schema.tables.length === 0
           }
         >
-          <Database className="mr-2 h-3.5 w-3.5" />
+          <Database className="h-3.5 w-3.5" />
           Migrate
         </Button>
       </div>
@@ -287,9 +287,7 @@ export function MigrationPanel({ schema }: Props): React.ReactElement {
 function Section({ title, children }: { title: string; children: React.ReactNode }): React.ReactElement {
   return (
     <div>
-      <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-        {title}
-      </div>
+      <h3 className="mb-2 text-[13px] font-medium">{title}</h3>
       <div>{children}</div>
     </div>
   );

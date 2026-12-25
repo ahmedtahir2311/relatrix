@@ -16,8 +16,9 @@ setGenerationTransport(
   ENABLE_MOCKS ? mockGenerationTransport : realGenerationTransport,
 );
 
+let mocksStarted: Promise<void> | null = null;
+
 async function startMocks(): Promise<void> {
-  if (!ENABLE_MOCKS) return;
   const { worker } = await import("@/mocks/browser");
   await worker.start({
     onUnhandledRequest: "bypass",
@@ -35,7 +36,9 @@ export function Providers({
   useEffect(() => {
     if (!ENABLE_MOCKS) return;
     let cancelled = false;
-    void startMocks().finally(() => {
+    // Once per page: StrictMode runs effects twice and MSW refuses a second start
+    mocksStarted ??= startMocks();
+    void mocksStarted.finally(() => {
       if (!cancelled) setReady(true);
     });
     return () => {
@@ -61,10 +64,10 @@ export function Providers({
 
 function BootSplash(): React.ReactElement {
   return (
-    <div className='flex h-screen w-screen items-center justify-center bg-background'>
+    <div className='flex h-dvh w-full items-center justify-center bg-background'>
       <div className='flex flex-col items-center gap-3 text-muted-foreground'>
         <div className='h-8 w-8 animate-spin rounded-full border-2 border-border border-t-primary' />
-        <span className='text-xs uppercase tracking-wider'>
+        <span className='text-xs' role='status'>
           Initializing Relatrix…
         </span>
       </div>

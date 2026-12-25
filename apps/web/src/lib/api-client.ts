@@ -1,5 +1,6 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
-import { QueryClient } from "@tanstack/react-query";
+import { MutationCache, QueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { useErrorStore } from "@/stores/error.store";
 import { useAuthStore } from "@/stores/auth.store";
 import { AUTH_STORAGE_KEY } from "@/lib/constants";
@@ -130,6 +131,14 @@ apiClient.interceptors.response.use(
 );
 
 export const queryClient = new QueryClient({
+  mutationCache: new MutationCache({
+    // For edits that save in the background, where no form shows the failure:
+    // set meta.errorTitle on the mutation
+    onError: (error, _variables, _context, mutation) => {
+      const title = mutation.meta?.errorTitle;
+      if (typeof title === "string") toast.error(title, { description: error.message });
+    },
+  }),
   defaultOptions: {
     queries: {
       staleTime: 30_000,

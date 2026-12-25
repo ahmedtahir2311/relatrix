@@ -6,11 +6,14 @@ import {
   type GenerationJobStatus,
 } from './common';
 
+/** Most rows one table can get in a single job. */
+export const MAX_ROWS_PER_TABLE = 10_000;
+
 export const startGenerationSchema = z
   .object({
     schemaId: z.uuid('Invalid schema ID'),
     /** Table ID → row count. Tables not listed get batchSize rows. */
-    tableRowCounts: z.record(z.uuid(), z.number().int().min(1).max(10_000)).default({}),
+    tableRowCounts: z.record(z.uuid(), z.number().int().min(1).max(MAX_ROWS_PER_TABLE)).default({}),
     batchSize: z.number().int().min(1).max(10_000).default(10),
     exportFormat: z.enum(EXPORT_FORMATS).default('SQL'),
     connectionId: z.uuid().optional(),

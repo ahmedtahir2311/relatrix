@@ -1,3 +1,4 @@
+import { canReference } from "@relatrix/contracts";
 import type {
   Schema,
   ValidationIssue,
@@ -129,7 +130,7 @@ export function validateSchema(schema: Schema): ValidationResult {
       });
       return;
     }
-    if (srcCol.dataType !== tgtCol.dataType) {
+    if (!canReference(srcCol.dataType, tgtCol.dataType)) {
       issues.push({
         level: "error",
         code: "FK_TYPE_MISMATCH",

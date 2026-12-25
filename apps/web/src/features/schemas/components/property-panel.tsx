@@ -1,375 +1,232 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronsLeft, ChevronsRight, Clock, Edit3, XCircle } from "lucide-react";
-import { formatDistanceToNow } from "date-fns";
-import { Input } from "@/components/ui/input";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { PanelRightClose } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { useSchemaEditorStore } from "../stores/schema.store";
-import { useUpdateRelationship, useUpdateTable, useReplaceSchema } from "../hooks/use-schemas";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { NumberInput } from "@/components/ui/number-input";
+import { Select, SelectContent, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TooltipIconButton } from "@/components/ui/tooltip-icon-button";
+import { cn, formatRelative, plural } from "@/lib/utils";
+import { useReplaceSchema, useUpdateRelationship, useUpdateTable } from "../hooks/use-schemas";
+import { MAX_CHILDREN, TABLE_COLOR_NAMES, TABLE_COLORS } from "../lib/constants";
 import { useHistoryStore } from "../stores/history.store";
-import { TABLE_COLORS } from "../lib/constants";
-import { cn } from "@/lib/utils";
-import type { Schema } from "@relatrix/contracts";
+import { useSchemaEditorStore } from "../stores/schema.store";
+import { NameInput } from "./name-input";
+import { PanelRail } from "./panel-rail";
+import { OnDeleteOptions, RelationshipTypeOptions } from "./relationship-options";
+import { ColumnIcon } from "./table-panel";
+import type { OnDeleteAction, Relationship, RelationshipType, Schema, Table } from "@relatrix/contracts";
 
 const EMPTY_SNAPSHOTS: Schema[] = [];
 
 interface Props {
   schema: Schema;
-  collapsed?: boolean;
-  onToggle?: () => void;
+  collapsed: boolean;
+  onToggle: () => void;
 }
 
 export function PropertyPanel({ schema, collapsed, onToggle }: Props): React.ReactElement {
-  const [view, setView] = useState<"properties" | "history">("properties");
-
+  const [view, setView] = useState("properties");
   const tableId = useSchemaEditorStore((s) => s.selectedTableId);
   const relId = useSchemaEditorStore((s) => s.selectedRelationshipId);
-  const selectColumn = useSchemaEditorStore((s) => s.selectColumn);
-  const updateTable = useUpdateTable(schema.id);
-  const updateRel = useUpdateRelationship(schema.id);
-  const replaceSchema = useReplaceSchema(schema.id);
-
   const snapshots = useHistoryStore((s) => s.bySchemaId[schema.id]?.past ?? EMPTY_SNAPSHOTS);
 
   const table = schema.tables.find((t) => t.id === tableId);
   const rel = schema.relationships.find((r) => r.id === relId);
 
-  const [localName, setLocalName] = useState(table?.name ?? "");
-  const [localDisplayName, setLocalDisplayName] = useState(table?.displayName ?? "");
-  const [nameError, setNameError] = useState<string | null>(null);
-
-  // Reset local fields whenever the selected table changes, adjusted
-  // directly during render rather than in an effect (see connection-form.tsx
-  // for why).
-  const [prevTableId, setPrevTableId] = useState(table?.id);
-  if (table?.id !== prevTableId) {
-    setPrevTableId(table?.id);
-    setLocalName(table?.name ?? "");
-    setLocalDisplayName(table?.displayName ?? "");
-    setNameError(null);
-  }
-
   if (collapsed) {
-    return (
-      <aside className="flex w-9 shrink-0 flex-col items-center border-l border-border bg-panel py-3 gap-3">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button
-              type="button"
-              onClick={onToggle}
-              className="flex h-6 w-6 items-center justify-center rounded-md hover:bg-panel-2 text-muted-foreground hover:text-foreground transition"
-            >
-              <ChevronsLeft className="h-3.5 w-3.5" />
-            </button>
-          </TooltipTrigger>
-          <TooltipContent side="left">Expand properties panel</TooltipContent>
-        </Tooltip>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span className="[writing-mode:vertical-rl] text-[9px] font-semibold uppercase tracking-widest text-muted-foreground/50 select-none">
-              Properties
-            </span>
-          </TooltipTrigger>
-          <TooltipContent side="left">Properties</TooltipContent>
-        </Tooltip>
-      </aside>
-    );
+    return <PanelRail side="right" label="Properties" openLabel="Show properties" onOpen={onToggle} />;
   }
 
   return (
-    <aside className="flex w-80 shrink-0 flex-col border-l border-border bg-panel">
-      {/* Tab header */}
-      <div className="flex h-10 shrink-0 items-stretch border-b border-border">
-        <button
-          type="button"
-          onClick={() => setView("properties")}
-          className={cn(
-            "flex flex-1 items-center justify-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider transition",
-            view === "properties"
-              ? "border-b-2 border-primary text-foreground"
-              : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          <Edit3 className="h-3 w-3" />
-          Properties
-        </button>
-        <button
-          type="button"
-          onClick={() => setView("history")}
-          className={cn(
-            "flex flex-1 items-center justify-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider transition",
-            view === "history"
-              ? "border-b-2 border-primary text-foreground"
-              : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          <Clock className="h-3 w-3" />
-          History
-          {snapshots.length > 0 && (
-            <span className="ml-0.5 rounded-full bg-primary/20 px-1.5 py-0.5 text-[9px] text-primary">
-              {snapshots.length}
-            </span>
-          )}
-        </button>
-        <button
-          type="button"
-          onClick={onToggle}
-          className="flex w-8 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground transition border-l border-border"
-          aria-label="Collapse panel"
-        >
-          <ChevronsRight className="h-3.5 w-3.5" />
-        </button>
-      </div>
+    <aside
+      aria-label="Properties"
+      className="flex w-72 shrink-0 flex-col border-l border-border bg-panel max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-20 max-lg:shadow-2xl xl:w-80"
+    >
+      <Tabs value={view} onValueChange={setView} className="min-h-0 flex-1 gap-0">
+        <div className="flex h-12 shrink-0 items-center justify-between border-b border-border px-2">
+          <TabsList variant="line" className="h-full">
+            <TabsTrigger value="properties" className="px-2 text-[13px]">Properties</TabsTrigger>
+            <TabsTrigger value="history" className="px-2 text-[13px]">
+              History
+              {snapshots.length > 0 && <span className="text-xs text-muted-foreground tabular-nums">{snapshots.length}</span>}
+            </TabsTrigger>
+          </TabsList>
+          <TooltipIconButton icon={<PanelRightClose />} label="Hide properties" side="left" onClick={onToggle} />
+        </div>
 
-      {/* Properties view */}
-      {view === "properties" && (
-        <div className="flex-1 overflow-y-auto p-4">
-          {!table && !rel && (
-            <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-xs text-muted-foreground">
-              <Edit3 className="h-6 w-6 text-muted-foreground/50" />
+        <TabsContent value="properties" className="overflow-y-auto overscroll-contain p-4">
+          {table ? (
+            <TableProperties key={table.id} schemaId={schema.id} table={table} />
+          ) : rel ? (
+            <RelationshipProperties key={rel.id} schema={schema} rel={rel} />
+          ) : (
+            <p className="px-4 py-16 text-center text-[13px] text-pretty text-muted-foreground">
               Select a table or relationship to edit its properties.
-            </div>
+            </p>
           )}
+        </TabsContent>
 
-          {table && (
-            <div className="space-y-4">
-              <div>
-                <Label className={cn("text-[10px] uppercase tracking-wider", nameError ? "text-danger" : "text-muted-foreground")}>
-                  Table
-                </Label>
-                <Input
-                  value={localName}
-                  onChange={(e) => { setLocalName(e.target.value); setNameError(null); }}
-                  onBlur={() => {
-                    if (!localName.trim()) { setNameError("Table name is required"); return; }
-                    if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(localName.trim())) {
-                      setNameError("Use letters, digits, underscores; must not start with a digit");
-                      return;
-                    }
-                    setNameError(null);
-                    updateTable.mutate({ id: table.id, name: localName.trim() });
-                  }}
-                  className={cn("mt-1 font-mono text-xs", nameError && "border-danger/60 focus-visible:ring-danger/40")}
-                />
-                {nameError && (
-                  <p className="mt-1 flex items-center gap-1 text-[11px] text-danger">
-                    <XCircle className="h-3 w-3 shrink-0" />
-                    {nameError}
-                  </p>
-                )}
-              </div>
-              <div>
-                <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">Display Name</Label>
-                <Input
-                  value={localDisplayName}
-                  onChange={(e) => setLocalDisplayName(e.target.value)}
-                  onBlur={() => updateTable.mutate({ id: table.id, displayName: localDisplayName })}
-                  className="mt-1 text-xs"
-                />
-              </div>
-              <div>
-                <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">Color</Label>
-                <div className="mt-1 flex flex-wrap gap-1.5">
-                  {TABLE_COLORS.map((c) => (
-                    <Tooltip key={c}>
-                      <TooltipTrigger asChild>
-                        <button
-                          type="button"
-                          onClick={() => updateTable.mutate({ id: table.id, color: c })}
-                          className="h-6 w-6 rounded-md border border-border"
-                          style={{
-                            backgroundColor: c,
-                            outline: table.color === c ? "2px solid white" : undefined,
-                            outlineOffset: 1,
-                          }}
-                          aria-label={`Color ${c}`}
-                        />
-                      </TooltipTrigger>
-                      <TooltipContent>{c}</TooltipContent>
-                    </Tooltip>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                  Columns ({table.columns.length})
-                </Label>
-                <div className="mt-1.5 space-y-1">
-                  {table.columns.map((c) => (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={() => selectColumn(table.id, c.id)}
-                      className="flex w-full items-center justify-between rounded-md border border-border bg-panel-2 px-2.5 py-1.5 text-left text-xs hover:bg-panel-3"
-                    >
-                      <span className="font-mono">{c.name}</span>
-                      <span className="flex items-center gap-1">
-                        {c.isPrimaryKey && (
-                          <Badge variant="secondary" className="h-4 px-1 text-[9px]">
-                            PK
-                          </Badge>
-                        )}
-                        {c.isForeignKey && (
-                          <Badge variant="secondary" className="h-4 px-1 text-[9px]">
-                            FK
-                          </Badge>
-                        )}
-                        <span className="text-[10px] text-muted-foreground">{c.dataType}</span>
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
+        <TabsContent value="history" className="overflow-y-auto overscroll-contain">
+          <History schema={schema} snapshots={snapshots} />
+        </TabsContent>
+      </Tabs>
+    </aside>
+  );
+}
 
-          {rel && !table && (
-            <div className="space-y-4">
-              <div>
-                <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                  Relationship
-                </Label>
-                <div className="mt-1 rounded-md border border-border bg-panel-2 p-2 font-mono text-xs">
-                  {schema.tables.find((t) => t.id === rel.sourceTableId)?.name} →{" "}
-                  {schema.tables.find((t) => t.id === rel.targetTableId)?.name}
-                </div>
-              </div>
-              <div>
-                <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">Type</Label>
-                <Select
-                  value={rel.relationshipType}
-                  onValueChange={(v) =>
-                    updateRel.mutate({
-                      id: rel.id,
-                      relationshipType: v as "ONE_TO_ONE" | "ONE_TO_MANY" | "MANY_TO_MANY",
-                    })
-                  }
-                >
-                  <SelectTrigger className="mt-1">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ONE_TO_ONE">One-to-One (1:1)</SelectItem>
-                    <SelectItem value="ONE_TO_MANY">One-to-Many (1:N)</SelectItem>
-                    <SelectItem value="MANY_TO_MANY">Many-to-Many (M:N)</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">Min</Label>
-                  <Input
-                    type="number"
-                    value={rel.minCardinality}
-                    onChange={(e) =>
-                      updateRel.mutate({ id: rel.id, minCardinality: Number(e.target.value) })
-                    }
-                    className="mt-1 font-mono text-xs"
-                  />
-                </div>
-                <div>
-                  <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">Max</Label>
-                  <Input
-                    type="number"
-                    value={rel.maxCardinality}
-                    onChange={(e) =>
-                      updateRel.mutate({ id: rel.id, maxCardinality: Number(e.target.value) })
-                    }
-                    className="mt-1 font-mono text-xs"
-                  />
-                </div>
-              </div>
-              <div>
-                <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">On Delete</Label>
-                <Select
-                  value={rel.onDelete}
-                  onValueChange={(v) =>
-                    updateRel.mutate({
-                      id: rel.id,
-                      onDelete: v as "CASCADE" | "SET_NULL" | "RESTRICT" | "NO_ACTION",
-                    })
-                  }
-                >
-                  <SelectTrigger className="mt-1">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="CASCADE">CASCADE</SelectItem>
-                    <SelectItem value="SET_NULL">SET NULL</SelectItem>
-                    <SelectItem value="RESTRICT">RESTRICT</SelectItem>
-                    <SelectItem value="NO_ACTION">NO ACTION</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-          )}
+function TableProperties({ schemaId, table }: { schemaId: string; table: Table }): React.ReactElement {
+  const update = useUpdateTable(schemaId);
+  const selectColumn = useSchemaEditorStore((s) => s.selectColumn);
+
+  return (
+    <div className="space-y-5">
+      <NameInput
+        identifier
+        label="Table name"
+        value={table.name}
+        onCommit={(name) => update.mutate({ id: table.id, name })}
+      />
+      <NameInput
+        label="Display name"
+        value={table.displayName}
+        onCommit={(displayName) => update.mutate({ id: table.id, displayName })}
+      />
+      <div role="group" aria-label="Color">
+        <p className="mb-2 text-xs font-medium">Color</p>
+        <div className="flex flex-wrap gap-2">
+          {TABLE_COLORS.map((color) => (
+            <button
+              key={color}
+              type="button"
+              title={TABLE_COLOR_NAMES[color]}
+              aria-label={TABLE_COLOR_NAMES[color]}
+              aria-pressed={table.color === color}
+              onClick={() => update.mutate({ id: table.id, color })}
+              className={cn(
+                "size-6 rounded-md ring-offset-2 ring-offset-panel",
+                table.color === color && "ring-2 ring-foreground",
+              )}
+              style={{ backgroundColor: color }}
+            />
+          ))}
+        </div>
+      </div>
+      <div>
+        <h3 className="mb-1 text-xs font-medium">
+          Columns <span className="font-normal text-muted-foreground tabular-nums">{table.columns.length}</span>
+        </h3>
+        <ul className="-mx-2">
+          {table.columns.map((c) => (
+            <li key={c.id}>
+              <button
+                type="button"
+                onClick={() => selectColumn(table.id, c.id)}
+                className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left transition-colors hover:bg-panel-2"
+              >
+                <ColumnIcon isPrimaryKey={c.isPrimaryKey} isForeignKey={c.isForeignKey} />
+                <span translate="no" title={c.name} className="truncate font-mono text-xs">{c.name}</span>
+                <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">{c.dataType}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+function RelationshipProperties({ schema, rel }: { schema: Schema; rel: Relationship }): React.ReactElement {
+  const update = useUpdateRelationship(schema.id);
+  const nameOf = (tableId: string, columnId: string): string => {
+    const table = schema.tables.find((t) => t.id === tableId);
+    return `${table?.name ?? "?"}.${table?.columns.find((c) => c.id === columnId)?.name ?? "?"}`;
+  };
+
+  return (
+    <div className="space-y-5">
+      <p className="text-[13px] leading-6 break-words text-muted-foreground">
+        <span translate="no" className="font-mono text-xs text-foreground">{nameOf(rel.sourceTableId, rel.sourceColumnId)}</span>
+        {" references "}
+        <span translate="no" className="font-mono text-xs text-foreground">{nameOf(rel.targetTableId, rel.targetColumnId)}</span>
+      </p>
+      <Field label="Type">
+        <Select
+          value={rel.relationshipType}
+          onValueChange={(v) => update.mutate({ id: rel.id, relationshipType: v as RelationshipType })}
+        >
+          <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+          <SelectContent><RelationshipTypeOptions /></SelectContent>
+        </Select>
+      </Field>
+      {rel.relationshipType !== "ONE_TO_ONE" && (
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Min children">
+            <NumberInput
+              value={rel.minCardinality}
+              min={0}
+              max={rel.maxCardinality}
+              onCommit={(minCardinality) => update.mutate({ id: rel.id, minCardinality })}
+            />
+          </Field>
+          <Field label="Max children">
+            <NumberInput
+              value={rel.maxCardinality}
+              min={Math.max(1, rel.minCardinality)}
+              max={MAX_CHILDREN}
+              onCommit={(maxCardinality) => update.mutate({ id: rel.id, maxCardinality })}
+            />
+          </Field>
         </div>
       )}
+      <Field label="On delete">
+        <Select value={rel.onDelete} onValueChange={(v) => update.mutate({ id: rel.id, onDelete: v as OnDeleteAction })}>
+          <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+          <SelectContent><OnDeleteOptions /></SelectContent>
+        </Select>
+      </Field>
+    </div>
+  );
+}
 
-      {/* History view */}
-      {view === "history" && (
-        <div className="flex flex-1 flex-col overflow-hidden">
-          {/* Current version indicator */}
-          <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
-            <div>
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Current
-              </div>
-              <div className="mt-0.5 font-mono text-xs font-semibold">{schema.name}</div>
-            </div>
-            <Badge variant="secondary" className="font-mono text-[9px]">
-              v{schema.version}
-            </Badge>
-          </div>
-
-          <div className="flex-1 overflow-y-auto">
-            {snapshots.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-2 p-8 text-center">
-                <Clock className="h-6 w-6 text-muted-foreground/40" />
-                <p className="text-xs text-muted-foreground">
-                  No snapshots yet. Edits are recorded automatically.
+function History({ schema, snapshots }: { schema: Schema; snapshots: Schema[] }): React.ReactElement {
+  const replace = useReplaceSchema(schema.id);
+  return (
+    <>
+      <div className="flex items-center justify-between border-b border-border px-4 py-3 text-[13px]">
+        <span>Current version</span>
+        <Badge variant="secondary" className="tabular-nums">v{schema.version}</Badge>
+      </div>
+      {snapshots.length === 0 ? (
+        <p className="px-8 py-16 text-center text-[13px] text-pretty text-muted-foreground">
+          Edits you make in this session are recorded here, so you can go back to them.
+        </p>
+      ) : (
+        <ul className="divide-y divide-border">
+          {snapshots.toReversed().map((snapshot, i) => (
+            <li key={snapshots.length - i} className="flex items-center justify-between gap-3 px-4 py-2.5">
+              <div className="min-w-0">
+                <p className="text-[13px] tabular-nums">Version {snapshot.version}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {formatRelative(snapshot.updatedAt)}, {plural(snapshot.tables.length, "table")}
                 </p>
               </div>
-            ) : (
-              <ul className="divide-y divide-border/60">
-                {[...snapshots].reverse().map((snap, i) => (
-                  <li key={i} className="flex items-start justify-between gap-3 px-4 py-3 hover:bg-panel-2">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs font-medium">{snap.name}</span>
-                        <Badge variant="secondary" className="font-mono text-[9px]">
-                          v{snap.version}
-                        </Badge>
-                      </div>
-                      <div className="mt-0.5 text-[10px] text-muted-foreground">
-                        {formatDistanceToNow(new Date(snap.updatedAt), { addSuffix: true })} ·{" "}
-                        {snap.tables.length} tables
-                      </div>
-                    </div>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <button
-                          type="button"
-                          onClick={() => replaceSchema.mutate(snap)}
-                          disabled={replaceSchema.isPending}
-                          className="shrink-0 rounded border border-border bg-panel-2 px-2 py-1 text-[10px] text-muted-foreground transition hover:border-primary/60 hover:text-primary disabled:opacity-50"
-                        >
-                          Restore
-                        </button>
-                      </TooltipTrigger>
-                      <TooltipContent side="left">Restore this snapshot</TooltipContent>
-                    </Tooltip>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </div>
+              <Button
+                size="sm"
+                variant="outline"
+                aria-label={`Restore version ${snapshot.version}`}
+                disabled={replace.isPending}
+                onClick={() => replace.mutate(snapshot)}
+              >
+                Restore
+              </Button>
+            </li>
+          ))}
+        </ul>
       )}
-    </aside>
+    </>
   );
 }

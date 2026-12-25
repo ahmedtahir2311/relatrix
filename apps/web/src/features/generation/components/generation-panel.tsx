@@ -1,12 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown, ChevronRight, Database, FileCode2, FileJson, FileSpreadsheet, Play, Sparkles, XCircle } from "lucide-react";
+import { ChevronDown, ChevronRight, Database, FileCode2, FileJson, FileSpreadsheet, Play, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { NumberInput } from "@/components/ui/number-input";
 import {
   Select,
   SelectContent,
@@ -24,6 +26,7 @@ import { DEFAULT_BATCH_SIZE, DEFAULT_LOCALES, DEFAULT_SEED } from "../lib/consta
 import { formatBytes, formatDuration, formatNumber } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import { EstimateDialog } from "./estimate-dialog";
+import { MAX_ROWS_PER_TABLE } from "@relatrix/contracts";
 import type {
   ExportFormat,
   GenerationEstimate,
@@ -37,10 +40,10 @@ interface Props {
 }
 
 const FORMATS: Array<{ id: ExportFormat; label: string; desc: string; icon: React.ReactNode }> = [
-  { id: "SQL", label: "SQL Dump", desc: "PostgreSQL INSERT statements", icon: <FileCode2 className="h-4 w-4" /> },
+  { id: "SQL", label: "SQL dump", desc: "PostgreSQL INSERT statements", icon: <FileCode2 className="h-4 w-4" /> },
   { id: "CSV", label: "CSV", desc: "One file per table", icon: <FileSpreadsheet className="h-4 w-4" /> },
   { id: "JSON", label: "JSON", desc: "Full schema + data", icon: <FileJson className="h-4 w-4" /> },
-  { id: "DIRECT_SEED", label: "Direct Seed", desc: "Stream into PostgreSQL", icon: <Database className="h-4 w-4" /> },
+  { id: "DIRECT_SEED", label: "Direct seed", desc: "Stream into PostgreSQL", icon: <Database className="h-4 w-4" /> },
 ];
 
 export function GenerationPanel({ schema, onJobStarted }: Props): React.ReactElement {
@@ -65,7 +68,7 @@ export function GenerationPanel({ schema, onJobStarted }: Props): React.ReactEle
   const startMut = useStartGeneration();
 
   const tableRowCounts: Record<string, number> = Object.fromEntries(
-    schema.tables.map((t) => [t.id, rowCounts[t.id] ?? 100]),
+    schema.tables.map((t) => [t.id, Math.min(rowCounts[t.id] ?? 100, MAX_ROWS_PER_TABLE)]),
   );
 
   const config: StartGenerationRequest = {
@@ -90,11 +93,12 @@ export function GenerationPanel({ schema, onJobStarted }: Props): React.ReactEle
   const validateForm = (): boolean => {
     let ok = true;
     if (batchSize < 1 || batchSize > 10_000) {
+      setAdvancedOpen(true);
       setBatchError("Batch size must be between 1 and 10,000");
       ok = false;
     }
     if (format === "DIRECT_SEED" && !connectionId) {
-      setConnError("Select a connection for Direct Seed");
+      setConnError("Select a connection to seed");
       ok = false;
     }
     return ok;
@@ -114,7 +118,7 @@ export function GenerationPanel({ schema, onJobStarted }: Props): React.ReactEle
   };
 
   const onClickGenerate = async (): Promise<void> => {
-    if (!validateForm()) { setAdvancedOpen(true); return; }
+    if (!validateForm()) return;
     try {
       const data = await estimateMut.mutateAsync(config);
       setEstimate(data);
@@ -129,31 +133,28 @@ export function GenerationPanel({ schema, onJobStarted }: Props): React.ReactEle
   return (
     <div className="space-y-6">
       {/* Per-table row counts */}
-      <Section title="Rows Per Table">
+      <Section title="Rows per table">
         {schema.tables.length === 0 ? (
-          <p className="text-[11px] text-muted-foreground">No tables defined yet.</p>
+          <p className="text-xs text-muted-foreground">No tables defined yet.</p>
         ) : (
           <div className="space-y-1.5">
             {schema.tables.map((t) => (
               <div key={t.id} className="flex items-center gap-2">
-                <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted-foreground">
+                <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">
                   {t.name}
                 </span>
-                <Input
-                  type="number"
+                <NumberInput
+                  aria-label={`Rows for ${t.name}`}
                   min={1}
-                  max={1_000_000}
-                  value={rowCounts[t.id] ?? 100}
-                  onChange={(e) => {
-                    const n = Math.min(Math.max(1, Number(e.target.value) || 1), 1_000_000);
-                    setRowCount(t.id, n);
-                  }}
-                  className="h-7 w-24 text-right font-mono text-xs"
+                  max={MAX_ROWS_PER_TABLE}
+                  value={tableRowCounts[t.id]}
+                  onCommit={(n) => setRowCount(t.id, n)}
+                  className="w-28 text-right tabular-nums"
                 />
               </div>
             ))}
             <div className="mt-2 flex items-center justify-between border-t border-border/60 pt-2">
-              <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Total</span>
+              <span className="text-xs font-medium text-muted-foreground">Total</span>
               <span className="font-mono text-xs font-semibold">{formatNumber(totalRows)} rows</span>
             </div>
           </div>
@@ -161,37 +162,36 @@ export function GenerationPanel({ schema, onJobStarted }: Props): React.ReactEle
       </Section>
 
       {/* Export format */}
-      <Section title="Export Format">
-        <div className="grid grid-cols-2 gap-2">
+      <Section title="Export format">
+        <div role="group" aria-label="Export format" className="grid grid-cols-2 gap-2">
           {FORMATS.map((f) => (
             <button
               key={f.id}
               type="button"
+              aria-pressed={format === f.id}
               onClick={() => setFormat(f.id)}
               className={cn(
                 "flex flex-col items-start gap-1 rounded-md border p-3 text-left transition",
                 format === f.id ? "border-primary bg-primary/10" : "border-border bg-panel-2 hover:bg-panel-3",
               )}
             >
-              <span className={format === f.id ? "text-primary" : "text-muted-foreground"}>
+              <span className={format === f.id ? "text-brand" : "text-muted-foreground"}>
                 {f.icon}
               </span>
               <span className="text-xs font-medium">{f.label}</span>
-              <span className="text-[10px] text-muted-foreground">{f.desc}</span>
+              <span className="text-xs text-muted-foreground">{f.desc}</span>
             </button>
           ))}
         </div>
 
         {format === "DIRECT_SEED" && (
-          <div className="mt-3 space-y-1">
-            <Label className={cn("text-[10px] uppercase tracking-wider", connError ? "text-danger" : "text-muted-foreground")}>
-              Target Connection
-            </Label>
+          <>
+          <Field label="Target connection" error={connError} className="mt-4">
             <Select value={connectionId} onValueChange={(v) => { setConnectionId(v); setConnError(null); }}>
-              <SelectTrigger className={cn("mt-1", connError && "border-danger/60 focus-visible:ring-danger/40")}>
-                <SelectValue placeholder="Select a saved connection" />
+              <SelectTrigger className="w-full min-w-0">
+                <SelectValue placeholder={connections.data?.length === 0 ? "No saved connections" : "Select a saved connection"} />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent position="popper">
                 {connections.data?.map((c) => (
                   <SelectItem key={c.id} value={c.id}>
                     {c.name} · {c.host}:{c.port}/{c.database}
@@ -199,13 +199,13 @@ export function GenerationPanel({ schema, onJobStarted }: Props): React.ReactEle
                 ))}
               </SelectContent>
             </Select>
-            {connError && (
-              <p className="flex items-center gap-1 text-[11px] text-danger">
-                <XCircle className="h-3 w-3 shrink-0" />
-                {connError}
-              </p>
-            )}
-          </div>
+          </Field>
+          {connections.data?.length === 0 && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Add one on the <Link href="/connections" className="text-brand underline underline-offset-4">Connections page</Link> first.
+            </p>
+          )}
+          </>
         )}
       </Section>
 
@@ -214,13 +214,13 @@ export function GenerationPanel({ schema, onJobStarted }: Props): React.ReactEle
         <Section title="Estimate">
           <div className="rounded-md border border-border bg-panel-2 p-3">
             <div className="grid grid-cols-3 gap-3 text-[11px]">
-              <Stat label="Total Rows" value={formatNumber(estimate.totalRows)} highlight />
-              <Stat label="Est. Duration" value={formatDuration(estimate.estimatedDurationMs)} />
-              <Stat label="Est. Size" value={formatBytes(estimate.estimatedSizeBytes)} />
+              <Stat label="Total rows" value={formatNumber(estimate.totalRows)} highlight />
+              <Stat label="Est. time" value={formatDuration(estimate.estimatedDurationMs)} />
+              <Stat label="Est. size" value={formatBytes(estimate.estimatedSizeBytes)} />
             </div>
             <div className="mt-3 space-y-1">
               {schema.tables.map((t) => (
-                <div key={t.id} className="flex justify-between text-[10px]">
+                <div key={t.id} className="flex justify-between text-[11px]">
                   <span className="font-mono text-muted-foreground">{t.name}</span>
                   <span className="font-mono">{formatNumber(estimate.perTable[t.id] ?? 0)}</span>
                 </div>
@@ -234,8 +234,9 @@ export function GenerationPanel({ schema, onJobStarted }: Props): React.ReactEle
       <div>
         <button
           type="button"
+          aria-expanded={advancedOpen}
           onClick={() => setAdvancedOpen((o) => !o)}
-          className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground transition hover:text-foreground"
+          className="flex items-center gap-1.5 text-xs font-medium text-foreground transition-colors hover:text-brand"
         >
           {advancedOpen ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
           Advanced
@@ -244,31 +245,31 @@ export function GenerationPanel({ schema, onJobStarted }: Props): React.ReactEle
         {advancedOpen && (
           <div className="mt-3 space-y-3">
             <Field
-              label="Reproducibility Seed"
-              hint="Same seed = same fake data every run"
+              label="Reproducibility seed"
+              hint="The same seed gives the same data every run"
             >
               <Input
                 type="number"
                 value={seed}
                 onChange={(e) => setSeed(Number(e.target.value) || 0)}
-                className="font-mono"
+                className="tabular-nums"
               />
             </Field>
             <Field
-              label="Batch Size"
+              label="Batch size"
               hint="Rows inserted per database transaction"
-              error={batchError ?? undefined}
+              error={batchError}
             >
               <Input
                 type="number"
                 value={batchSize}
                 onChange={(e) => { setBatchSize(Number(e.target.value) || 0); setBatchError(null); }}
-                className={cn("font-mono", batchError && "border-danger/60 focus-visible:ring-danger/40")}
+                className="tabular-nums"
               />
             </Field>
             <Field label="Locale" hint="Language style for names, addresses, etc.">
               <Select value={locale} onValueChange={setLocale}>
-                <SelectTrigger className="font-mono">
+                <SelectTrigger className="w-full font-mono">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -291,7 +292,7 @@ export function GenerationPanel({ schema, onJobStarted }: Props): React.ReactEle
           onClick={onEstimate}
           disabled={estimateMut.isPending || schema.tables.length === 0}
         >
-          <Sparkles className="mr-2 h-3.5 w-3.5" />
+          <Sparkles className="h-3.5 w-3.5" />
           {estimateMut.isPending ? "Estimating…" : "Estimate"}
         </Button>
         <Button
@@ -301,11 +302,10 @@ export function GenerationPanel({ schema, onJobStarted }: Props): React.ReactEle
           disabled={
             estimateMut.isPending ||
             startMut.isPending ||
-            schema.tables.length === 0 ||
-            (format === "DIRECT_SEED" && !connectionId)
+            schema.tables.length === 0
           }
         >
-          <Play className="mr-2 h-3.5 w-3.5" />
+          <Play className="h-3.5 w-3.5" />
           Generate
         </Button>
       </div>
@@ -325,40 +325,8 @@ export function GenerationPanel({ schema, onJobStarted }: Props): React.ReactEle
 function Section({ title, children }: { title: string; children: React.ReactNode }): React.ReactElement {
   return (
     <div>
-      <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-        {title}
-      </div>
+      <h3 className="mb-2 text-[13px] font-medium">{title}</h3>
       <div>{children}</div>
-    </div>
-  );
-}
-
-function Field({
-  label,
-  hint,
-  error,
-  children,
-}: {
-  label: string;
-  hint?: string;
-  error?: string;
-  children: React.ReactNode;
-}): React.ReactElement {
-  return (
-    <div>
-      <div className="mb-1 flex items-baseline justify-between">
-        <Label className={cn("text-[10px] uppercase tracking-wider", error ? "text-danger" : "text-muted-foreground")}>
-          {label}
-        </Label>
-        {hint && <span className="text-[9px] text-muted-foreground">{hint}</span>}
-      </div>
-      {children}
-      {error && (
-        <p className="mt-1 flex items-center gap-1 text-[11px] text-danger">
-          <XCircle className="h-3 w-3 shrink-0" />
-          {error}
-        </p>
-      )}
     </div>
   );
 }
@@ -366,8 +334,8 @@ function Field({
 function Stat({ label, value, highlight }: { label: string; value: string; highlight?: boolean }): React.ReactElement {
   return (
     <div>
-      <div className="text-[10px] uppercase text-muted-foreground">{label}</div>
-      <div className={cn("font-mono text-sm", highlight ? "text-primary" : "text-foreground")}>{value}</div>
+      <div className="text-xs font-medium text-muted-foreground">{label}</div>
+      <div className={cn("font-mono text-sm", highlight ? "text-brand" : "text-foreground")}>{value}</div>
     </div>
   );
 }

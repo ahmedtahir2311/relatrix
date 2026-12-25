@@ -2,7 +2,6 @@
 
 import { http, HttpResponse } from "msw";
 import { z, type ZodType } from "zod";
-import { uid } from "@/lib/utils";
 import { validateSchema } from "@/features/schemas";
 import { getMockDb } from "./db";
 import {
@@ -27,9 +26,12 @@ import {
   type Schema,
   type SignInRequest,
   type SignUpRequest,
-  type TestConnectionResult,
+  type QueryResult,
+  TestConnectionResult,
   type UpdateProfileRequest,
 } from "@relatrix/contracts";
+
+const USERS_SAMPLE = ["Ada Lovelace", "Grace Hopper", "Alan Turing"];
 
 const ok = <T,>(data: T, message = "OK"): Response =>
   HttpResponse.json({ success: true, message, data });
@@ -131,7 +133,7 @@ export const handlers = [
       return fail("EMAIL_TAKEN", "An account with that email already exists", 409);
     }
     const newUser = {
-      id: uid("user"),
+      id: crypto.randomUUID(),
       email: body.email,
       password: body.password,
       name: body.name,
@@ -277,7 +279,7 @@ export const handlers = [
     if (body instanceof Response) return body;
     const now = new Date().toISOString();
     const schema: Schema = {
-      id: uid("sch"),
+      id: crypto.randomUUID(),
       name: body.name,
       description: body.description ?? null,
       version: 1,
@@ -332,7 +334,7 @@ export const handlers = [
     if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
     const body = await parseBody(request, createTableSchema);
     if (body instanceof Response) return body;
-    const tableId = uid("t");
+    const tableId = crypto.randomUUID();
     schema.tables.push({
       id: tableId,
       schemaId: schema.id,
@@ -341,21 +343,7 @@ export const handlers = [
       color: body.color ?? "#6366f1",
       positionX: body.positionX ?? 200 + Math.random() * 100,
       positionY: body.positionY ?? 200 + Math.random() * 100,
-      columns: [
-        {
-          id: uid("c"),
-          tableId,
-          name: "id",
-          dataType: "UUID",
-          isPrimaryKey: true,
-          isNullable: false,
-          isUnique: true,
-          isForeignKey: false,
-          defaultValue: null,
-          fakerProvider: null,
-          position: 0,
-        },
-      ],
+      columns: [], // like the API: a new table starts empty
     });
     schema.updatedAt = new Date().toISOString();
     return ok(schema);
@@ -392,7 +380,7 @@ export const handlers = [
     const table = schema.tables.find((t) => t.id === body.tableId);
     if (!table) return fail("NOT_FOUND", "Table not found", 404);
     table.columns.push({
-      id: uid("c"),
+      id: crypto.randomUUID(),
       tableId: table.id,
       name: body.name,
       dataType: body.dataType,
@@ -447,9 +435,9 @@ export const handlers = [
       if (!sourceTable || !targetTable) {
         return fail("NOT_FOUND", "Source or target table missing", 404);
       }
-      const joinTableId = uid("t");
-      const sourceFkId = uid("c");
-      const targetFkId = uid("c");
+      const joinTableId = crypto.randomUUID();
+      const sourceFkId = crypto.randomUUID();
+      const targetFkId = crypto.randomUUID();
       const sourcePk = sourceTable.columns.find((c) => c.isPrimaryKey);
       const targetPk = targetTable.columns.find((c) => c.isPrimaryKey);
       const joinTable = {
@@ -494,7 +482,7 @@ export const handlers = [
       // point FROM the join table's FK columns TO each original table's PK
       // — matching the create handler above and the real backend's DDL.
       schema.relationships.push({
-        id: uid("r"),
+        id: crypto.randomUUID(),
         schemaId: schema.id,
         sourceTableId: joinTableId,
         sourceColumnId: sourceFkId,
@@ -506,7 +494,7 @@ export const handlers = [
         onDelete: body.onDelete ?? "CASCADE",
       });
       schema.relationships.push({
-        id: uid("r"),
+        id: crypto.randomUUID(),
         schemaId: schema.id,
         sourceTableId: joinTableId,
         sourceColumnId: targetFkId,
@@ -522,7 +510,7 @@ export const handlers = [
     }
 
     schema.relationships.push({
-      id: uid("r"),
+      id: crypto.randomUUID(),
       schemaId: schema.id,
       ...body,
       onDelete: body.onDelete ?? "CASCADE",
@@ -621,7 +609,7 @@ export const handlers = [
     const schema = findSchema(cfg.schemaId);
     if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
     const job: GenerationJob = {
-      id: uid("job"),
+      id: crypto.randomUUID(),
       schemaId: cfg.schemaId,
       schemaName: schema.name,
       status: "pending",
@@ -720,7 +708,7 @@ export const handlers = [
     const body = await parseBody(request, createConnectionSchema);
     if (body instanceof Response) return body;
     const conn = {
-      id: uid("conn"),
+      id: crypto.randomUUID(),
       name: body.name,
       dialect: body.dialect,
       host: body.host,
@@ -764,6 +752,19 @@ export const handlers = [
     conn.status = result.ok ? "ok" : "failed";
     conn.lastTestedAt = new Date().toISOString();
     conn.lastError = result.error ?? null;
+    return ok(result);
+  }),
+
+  // Sample rows: there is no database behind the mock
+  http.post("/api/connections/:id/execute", () => {
+    const rows = USERS_SAMPLE.map((name, i) => ({ id: i + 1, name, created_at: "2026-01-15T09:30:00.000Z", deleted_at: null }));
+    const result: QueryResult = {
+      rows,
+      fields: ["id", "name", "created_at", "deleted_at"].map((name) => ({ name })),
+      rowCount: rows.length,
+      command: "SELECT",
+      executionTimeMs: 8,
+    };
     return ok(result);
   }),
 
@@ -845,7 +846,7 @@ export const handlers = [
     const schema = findSchema(cfg.schemaId);
     if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
     const now = new Date().toISOString();
-    const jobId = uid("mig");
+    const jobId = crypto.randomUUID();
     const job: MigrationJob = {
       id: jobId,
       schemaId: cfg.schemaId,

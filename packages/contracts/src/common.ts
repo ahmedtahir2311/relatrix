@@ -19,6 +19,15 @@ export const DATA_TYPES = [
 ] as const;
 export type DataType = (typeof DATA_TYPES)[number];
 
+/**
+ * Whether a foreign key column can reference a key column. The types must be
+ * equal, except that SERIAL is an INTEGER that numbers itself: a column that
+ * references one is a plain INTEGER.
+ */
+export function canReference(foreignKey: DataType, key: DataType): boolean {
+  return foreignKey === key || (foreignKey === 'INTEGER' && key === 'SERIAL');
+}
+
 export const RELATIONSHIP_TYPES = ['ONE_TO_ONE', 'ONE_TO_MANY', 'MANY_TO_MANY'] as const;
 export type RelationshipType = (typeof RELATIONSHIP_TYPES)[number];
 

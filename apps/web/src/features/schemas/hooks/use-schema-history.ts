@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { queryKeys } from "@/lib/api-client";
 import { useHistoryStore } from "../stores/history.store";
 import { useReplaceSchema } from "./use-schemas";
 import type { Schema } from "@relatrix/contracts";
@@ -30,6 +32,7 @@ export function useSchemaHistory(schema: Schema | null | undefined): Api {
     schema ? s.canRedo(schema.id) : false,
   );
 
+  const qc = useQueryClient();
   const replace = useReplaceSchema(schema?.id ?? "");
   const lastSnapshot = useRef<Schema | null>(null);
 
@@ -51,11 +54,18 @@ export function useSchemaHistory(schema: Schema | null | undefined): Api {
     lastSnapshot.current = schema;
   }, [schema, recordChange]);
 
+  // An "Undo" button in a toast outlives the render that made it, so `schema`
+  // may be out of date by the time it runs
+  const live = (): Schema | undefined =>
+    schema ? (qc.getQueryData<Schema>(queryKeys.schema(schema.id)) ?? schema) : undefined;
+
   const apply = async (target: Schema | null): Promise<void> => {
     if (!target || !schema) return;
     setApplying(true);
     try {
       await replace.mutateAsync(target);
+    } catch {
+      // Already reported: useReplaceSchema has meta.errorTitle
     } finally {
       // Allow the resulting query update to settle before re-enabling capture.
       setTimeout(() => setApplying(false), 0);
@@ -67,13 +77,15 @@ export function useSchemaHistory(schema: Schema | null | undefined): Api {
     canRedo,
     pending: replace.isPending,
     undo: () => {
-      if (!schema) return;
-      const prev = undoStore(schema);
+      const current = live();
+      if (!current) return;
+      const prev = undoStore(current);
       void apply(prev);
     },
     redo: () => {
-      if (!schema) return;
-      const next = redoStore(schema);
+      const current = live();
+      if (!current) return;
+      const next = redoStore(current);
       void apply(next);
     },
   };

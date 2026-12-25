@@ -1,6 +1,6 @@
 "use client";
 
-import { Play, Sparkles } from "lucide-react";
+import { Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -38,9 +38,7 @@ export function EstimateDialog({
       <DialogContent className="sm:max-w-[520px]">
         <DialogHeader>
           <DialogTitle>
-            <span className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-primary" /> Confirm Generation
-            </span>
+            Start this generation?
           </DialogTitle>
           <DialogDescription className="sr-only">
             Review estimated rows and insert order, then confirm to start generation.
@@ -49,31 +47,31 @@ export function EstimateDialog({
 
         {!estimate ? (
           <div className="py-6 text-center text-sm text-muted-foreground">
-            Computing estimate…
+            Estimating…
           </div>
         ) : (
           <div className="space-y-4 py-2">
-            <div className="grid grid-cols-3 gap-3 text-[11px]">
-              <Stat label="Total rows" value={formatNumber(estimate.totalRows)} highlight />
-              <Stat label="Est. duration" value={formatDuration(estimate.estimatedDurationMs)} />
-              <Stat label="Est. size" value={formatBytes(estimate.estimatedSizeBytes)} />
-            </div>
+            <dl className="grid grid-cols-3 gap-3">
+              <Stat label="Rows" value={formatNumber(estimate.totalRows)} />
+              <Stat label="Estimated time" value={formatDuration(estimate.estimatedDurationMs)} />
+              <Stat label="Estimated size" value={formatBytes(estimate.estimatedSizeBytes)} />
+            </dl>
 
             <div>
-              <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Insert order
+              <div className="mb-1.5 text-xs font-medium text-muted-foreground">
+                Tables, in insert order
               </div>
-              <div className="rounded-md border border-border bg-panel-2 p-2 font-mono text-[10px]">
+              <div className="max-h-60 overflow-y-auto rounded-md border border-border bg-panel-2 px-3 py-1.5 font-mono text-xs">
                 {estimate.insertOrder.map((tid, i) => {
                   const t = schema.tables.find((x) => x.id === tid);
                   return (
-                    <div key={tid} className="flex items-center justify-between py-0.5">
+                    <div key={tid} className="flex items-center justify-between gap-3 py-1 tabular-nums">
                       <span>
                         <span className="mr-2 text-muted-foreground">{i + 1}.</span>
                         {t?.name ?? tid}
                       </span>
                       <span className="text-muted-foreground">
-                        {formatNumber(estimate.perTable[tid] ?? 0)} rows
+                        {formatNumber(estimate.perTable[tid] ?? 0)}
                       </span>
                     </div>
                   );
@@ -81,9 +79,8 @@ export function EstimateDialog({
               </div>
             </div>
 
-            <p className="text-[11px] text-muted-foreground">
-              The job will run in the background. You can navigate away — the running
-              indicator stays in the header.
+            <p className="text-xs text-pretty text-muted-foreground">
+              This runs in the background. You can leave the page; the header shows its progress.
             </p>
           </div>
         )}
@@ -93,8 +90,8 @@ export function EstimateDialog({
             Cancel
           </Button>
           <Button onClick={onConfirm} disabled={!estimate || pending}>
-            <Play className="mr-2 h-3.5 w-3.5" />
-            {pending ? "Starting…" : "Start Generation"}
+            <Play className="h-3.5 w-3.5" />
+            {pending ? "Starting…" : "Start generation"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -102,21 +99,11 @@ export function EstimateDialog({
   );
 }
 
-function Stat({
-  label,
-  value,
-  highlight,
-}: {
-  label: string;
-  value: string;
-  highlight?: boolean;
-}): React.ReactElement {
+function Stat({ label, value }: { label: string; value: string }): React.ReactElement {
   return (
     <div>
-      <div className="text-[10px] uppercase text-muted-foreground">{label}</div>
-      <div className={highlight ? "font-mono text-sm text-primary" : "font-mono text-sm"}>
-        {value}
-      </div>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="mt-0.5 text-base font-semibold tabular-nums">{value}</dd>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import type { DataType } from "@relatrix/contracts";
+import { MAX_ROWS_PER_TABLE, type DataType } from "@relatrix/contracts";
 
 export const TABLE_COLORS: string[] = [
   "#6366f1",
@@ -44,3 +44,17 @@ export const RELATIONSHIP_LABELS: Record<string, string> = {
   ONE_TO_MANY: "1:N",
   MANY_TO_MANY: "M:N",
 };
+
+export const TABLE_COLOR_NAMES: Record<string, string> = {
+  "#6366f1": "Indigo",
+  "#8b5cf6": "Violet",
+  "#22c55e": "Green",
+  "#f59e0b": "Amber",
+  "#ef4444": "Red",
+  "#06b6d4": "Cyan",
+  "#ec4899": "Pink",
+  "#84cc16": "Lime",
+};
+
+/** Most children one parent row can get. A table can't hold more rows than this anyway. */
+export const MAX_CHILDREN = MAX_ROWS_PER_TABLE;

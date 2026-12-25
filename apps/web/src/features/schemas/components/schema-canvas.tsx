@@ -13,8 +13,10 @@ import ReactFlow, {
   type Node,
   type NodeChange,
 } from "reactflow";
-import { Database, LayoutGrid } from "lucide-react";
+import { LayoutGrid, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useCreateColumn, useCreateTable, useReplaceSchema, useUpdateTable } from "../hooks/use-schemas";
+import { useSchemaDeletion } from "../hooks/use-schema-deletion";
 import { useSchemaEditorStore } from "../stores/schema.store";
 import { useGenerationStore } from "@/features/generation";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
@@ -102,9 +104,10 @@ function computeLayout(
 // ---------------------------------------------------------------------------
 interface CanvasProps {
   schema: Schema;
+  onUndo: () => void;
 }
 
-export function SchemaCanvas({ schema }: CanvasProps): React.ReactElement {
+export function SchemaCanvas({ schema, onUndo }: CanvasProps): React.ReactElement {
   const { fitView, project } = useReactFlow();
 
   const selectedTableId = useSchemaEditorStore((s) => s.selectedTableId);
@@ -117,6 +120,7 @@ export function SchemaCanvas({ schema }: CanvasProps): React.ReactElement {
   const createColumn = useCreateColumn(schema.id);
   const createTable = useCreateTable(schema.id);
   const replaceSchema = useReplaceSchema(schema.id);
+  const { deleteRelationship } = useSchemaDeletion(schema, onUndo);
 
   const rowCounts = useGenerationStore((s) => s.tableRowCounts);
   const setRowCount = useGenerationStore((s) => s.setTableRowCount);
@@ -214,9 +218,9 @@ export function SchemaCanvas({ schema }: CanvasProps): React.ReactElement {
         sourceHandle: `${r.sourceColumnId}-s`,
         targetHandle: `${r.targetColumnId}-t`,
         type: "relationship",
-        data: { relationship: r, schemaId: schema.id },
+        data: { relationship: r, schemaId: schema.id, onDelete: deleteRelationship },
       })),
-    [schema.relationships, schema.id],
+    [schema.relationships, schema.id, deleteRelationship],
   );
 
   const onNodesChange = useCallback(
@@ -258,7 +262,7 @@ export function SchemaCanvas({ schema }: CanvasProps): React.ReactElement {
   return (
     <div
       ref={containerRef}
-      className="relative flex-1 bg-background"
+      className="relative min-h-0 flex-1 bg-background"
       onMouseMove={onContainerMouseMove}
     >
       <ReactFlow
@@ -273,11 +277,14 @@ export function SchemaCanvas({ schema }: CanvasProps): React.ReactElement {
         fitView
         proOptions={{ hideAttribution: true }}
       >
-        <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="#232836" />
+        <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="var(--border)" />
         <Controls position="bottom-right" showInteractive={false} />
         <MiniMap
-          nodeColor="#1a1f2c"
-          nodeStrokeColor="#6366f1"
+          ariaLabel="Overview of the canvas"
+          className="max-md:hidden!"
+          position="bottom-left"
+          nodeColor="var(--panel-3)"
+          nodeStrokeColor="var(--primary)"
           maskColor="rgba(11,13,18,0.6)"
           pannable
           zoomable
@@ -287,29 +294,19 @@ export function SchemaCanvas({ schema }: CanvasProps): React.ReactElement {
       {/* Empty state */}
       {schema.tables.length === 0 && !prompt && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <div className="flex flex-col items-center gap-4 rounded-xl border border-border bg-panel/90 p-8 text-center backdrop-blur-sm">
-            <Database className="h-10 w-10 text-primary/40" />
-            <div>
-              <p className="text-sm font-semibold">No tables yet</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Press{" "}
-                <kbd className="rounded border border-border bg-panel-2 px-1.5 py-0.5 font-mono text-[10px]">
-                  T
-                </kbd>{" "}
-                or click <strong className="text-foreground">+</strong> in the sidebar to add your
-                first table.
-              </p>
-            </div>
-            <div className="flex gap-3 opacity-25">
-              {["users", "orders", "products"].map((name) => (
-                <div key={name} className="w-20 rounded border border-border bg-panel-2 p-2">
-                  <div className="mb-1.5 h-1.5 w-10 rounded-full bg-primary/60" />
-                  {[0, 1, 2].map((i) => (
-                    <div key={i} className="mb-1 h-1 w-full rounded-full bg-muted-foreground/40" />
-                  ))}
-                </div>
-              ))}
-            </div>
+          <div className="pointer-events-auto max-w-xs p-6 text-center">
+            <p className="text-sm font-medium">No tables yet</p>
+            <p className="mt-1.5 text-[13px] text-pretty text-muted-foreground">
+              Tables you add appear on this canvas. Drag between columns to relate them.
+            </p>
+            <Button
+              className="mt-4"
+              disabled={createTable.isPending}
+              onClick={() => createTable.mutate({ name: "table_1", positionX: 0, positionY: 0 })}
+            >
+              <Plus aria-hidden="true" />
+              Add a table
+            </Button>
           </div>
         </div>
       )}
@@ -322,14 +319,16 @@ export function SchemaCanvas({ schema }: CanvasProps): React.ReactElement {
           onClick={onAutoLayout}
           disabled={replaceSchema.isPending || schema.tables.length < 2}
           variant="outline"
-          className="h-8 w-8 border-border bg-panel/80 shadow-sm backdrop-blur hover:bg-panel-2"
+          className="bg-panel hover:bg-panel-2"
         />
       </div>
 
-      {/* Hint bar */}
-      <div className="pointer-events-none absolute left-4 top-4 rounded-md border border-border bg-panel/80 px-3 py-1.5 text-[10px] text-muted-foreground backdrop-blur">
-        Press <kbd className="font-mono">T</kbd> to add a table · Drag column handles for FK links · Double-click a column to edit
-      </div>
+      {/* Pointer and keyboard hints: no use on touch screens */}
+      {schema.tables.length > 0 && (
+        <p className="pointer-events-none absolute top-4 left-4 hidden rounded-md border border-border bg-panel px-3 py-1.5 text-[11px] text-muted-foreground xl:pointer-fine:block">
+          Press <kbd className="font-sans text-foreground">T</kbd> to add a table. Drag from column to column to relate them. Double-click a column to edit it.
+        </p>
+      )}
 
       {/* Inline table-creation prompt */}
       {prompt && (
@@ -338,14 +337,12 @@ export function SchemaCanvas({ schema }: CanvasProps): React.ReactElement {
           style={{ left: prompt.screenX + 12, top: prompt.screenY + 12 }}
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="border-b border-border px-3 py-1.5">
-            <span className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">
-              New Table
-            </span>
-          </div>
           <div className="p-2">
             <input
               autoFocus
+              aria-label="New table name"
+              autoComplete="off"
+              spellCheck={false}
               value={promptName}
               onChange={(e) => setPromptName(e.target.value)}
               onKeyDown={(e) => {
@@ -362,12 +359,12 @@ export function SchemaCanvas({ schema }: CanvasProps): React.ReactElement {
               placeholder="table_name"
               className={cn(
                 "w-44 rounded bg-panel-2 px-2 py-1.5 font-mono text-xs focus:outline-none",
-                "ring-1 ring-primary/40 focus:ring-primary",
+                "ring-1 ring-primary",
               )}
             />
           </div>
-          <div className="border-t border-border px-3 py-1 text-[9px] text-muted-foreground">
-            Enter to confirm · Esc to cancel
+          <div className="border-t border-border px-3 py-1 text-[11px] text-muted-foreground">
+            Enter to add, Esc to cancel
           </div>
         </div>
       )}

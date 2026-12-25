@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { XCircle } from "lucide-react";
+import { } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -106,30 +106,29 @@ export function ColumnForm({ schema }: Props): React.ReactElement | null {
       <DialogContent className="sm:max-w-[480px]">
         <DialogHeader>
           <DialogTitle>
-            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
-              Column · {table.name}
-            </span>
-            <div className="mt-0.5 font-mono text-sm">{draft.name}</div>
+            Edit <span translate="no" className="font-mono">{table.name}.{column?.name}</span>
           </DialogTitle>
           <DialogDescription className="sr-only">
             Edit column name, type, constraints, and faker provider.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4 py-2">
-          <FieldWrapper label="Name" error={nameError ?? undefined}>
+        <form
+          onSubmit={(e) => { e.preventDefault(); save(); }}
+          noValidate
+          className="grid gap-4"
+        >
+          <Field label="Name" error={nameError}>
             <Input
-              id="col-name"
               value={draft.name}
               onChange={(e) => { setField("name", e.target.value); setNameError(null); }}
-              className={cn("font-mono", nameError && "border-danger/60 focus-visible:ring-danger/40")}
+              className="font-mono"
             />
-          </FieldWrapper>
+          </Field>
 
-          <div className="space-y-1.5">
-            <Label>Type</Label>
+          <Field label="Type">
             <Select value={draft.dataType} onValueChange={(v) => setField("dataType", v as DataType)}>
-              <SelectTrigger className="font-mono">
+              <SelectTrigger className="w-full font-mono">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -138,51 +137,49 @@ export function ColumnForm({ schema }: Props): React.ReactElement | null {
                 ))}
               </SelectContent>
             </Select>
-          </div>
+          </Field>
 
           <div className="grid grid-cols-3 gap-2">
-            <Toggle label="Primary Key" value={draft.isPrimaryKey} onChange={(v) => setField("isPrimaryKey", v)} />
+            <Toggle label="Primary key" value={draft.isPrimaryKey} onChange={(v) => setField("isPrimaryKey", v)} />
             <Toggle label="Unique" value={draft.isUnique} onChange={(v) => setField("isUnique", v)} />
             <Toggle label="Nullable" value={draft.isNullable} onChange={(v) => setField("isNullable", v)} />
           </div>
 
-          <FieldWrapper label="Default Value" error={defaultError ?? undefined}>
+          <Field label="Default value" error={defaultError}>
             <Input
-              id="col-default"
               value={draft.defaultValue ?? ""}
               placeholder="e.g. now() · 'pending' · 0"
               onChange={(e) => { setField("defaultValue", e.target.value || null); setDefaultError(null); }}
-              className={cn("font-mono", defaultError && "border-danger/60 focus-visible:ring-danger/40")}
+              className="font-mono"
             />
-          </FieldWrapper>
+          </Field>
 
           {providers.length > 0 && (
-            <div className="space-y-1.5">
-              <Label>Faker Provider</Label>
+            <Field label="Fake data">
               <Select
                 value={draft.fakerProvider ?? "auto"}
                 onValueChange={(v) => setField("fakerProvider", v === "auto" ? null : v)}
               >
-                <SelectTrigger className="font-mono">
+                <SelectTrigger className="w-full font-mono">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="auto">Auto (by type)</SelectItem>
+                  <SelectItem value="auto">Automatic (by type)</SelectItem>
                   {providers.map((p) => (
                     <SelectItem key={p} value={p} className="font-mono">{p}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-            </div>
+          </Field>
           )}
-        </div>
 
-        <DialogFooter>
-          <Button variant="ghost" onClick={() => selectColumn(table.id, null)}>Cancel</Button>
-          <Button onClick={save} disabled={update.isPending}>
-            {update.isPending ? "Saving…" : "Save"}
-          </Button>
-        </DialogFooter>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => selectColumn(table.id, null)}>Cancel</Button>
+            <Button type="submit" disabled={update.isPending}>
+              {update.isPending ? "Saving…" : "Save column"}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );
@@ -192,28 +189,14 @@ function Toggle({ label, value, onChange }: { label: string; value: boolean; onC
   return (
     <button
       type="button"
+      aria-pressed={value}
       onClick={() => onChange(!value)}
       className={cn(
-        "rounded-md border px-2 py-1.5 text-[11px] transition",
+        "rounded-md border min-h-9 px-2 py-1.5 text-xs transition-colors",
         value ? "border-primary bg-primary/15 text-foreground" : "border-border bg-panel-2 text-muted-foreground hover:text-foreground",
       )}
     >
       {label}
     </button>
-  );
-}
-
-function FieldWrapper({ label, error, children }: { label: string; error?: string; children: React.ReactNode }): React.ReactElement {
-  return (
-    <div className="space-y-1.5">
-      <Label className={cn("text-sm", error && "text-danger")}>{label}</Label>
-      {children}
-      {error && (
-        <p className="flex items-center gap-1 text-[11px] text-danger">
-          <XCircle className="h-3 w-3 shrink-0" />
-          {error}
-        </p>
-      )}
-    </div>
   );
 }

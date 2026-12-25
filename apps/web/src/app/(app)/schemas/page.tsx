@@ -1,146 +1,132 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { ArrowRight, Database, Search, Table2, Trash2 } from "lucide-react";
-import { formatDistanceToNow } from "date-fns";
+import { useDeferredValue, useState } from "react";
+import { Database, SearchX, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { CreateSchemaDialog, useDeleteSchema, useSchemasList } from "@/features/schemas";
+import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
+import { ErrorState } from "@/components/ui/error-state";
+import { SearchInput } from "@/components/ui/search-input";
+import { TooltipIconButton } from "@/components/ui/tooltip-icon-button";
+import { PageHeader } from "@/components/layout/page-header";
+import { CreateSchemaDialog, useDeleteSchema, useSchemasList } from "@/features/schemas";
+import { cn, formatRelative, plural } from "@/lib/utils";
+import type { SchemaSummary } from "@relatrix/contracts";
 
 export default function SchemasPage(): React.ReactElement {
   const [search, setSearch] = useState("");
-  const schemas = useSchemasList(search);
+  const query = useDeferredValue(search.trim());
+  const schemas = useSchemasList(query || undefined);
   const remove = useDeleteSchema();
+  const [deleting, setDeleting] = useState<SchemaSummary | null>(null);
 
-  useKeyboardShortcuts([
-    {
-      combo: "mod+n",
-      handler: () => {
-        const trigger = document.querySelector<HTMLButtonElement>(
-          'button[aria-haspopup="dialog"]',
-        );
-        trigger?.click();
-      },
-    },
-  ]);
-
-  const onDelete = async (id: string, name: string): Promise<void> => {
-    if (!confirm(`Delete schema "${name}"? This cannot be undone.`)) return;
+  const onDelete = async (): Promise<void> => {
+    if (!deleting) return;
     try {
-      await remove.mutateAsync(id);
-      toast.success(`Deleted ${name}`);
+      await remove.mutateAsync(deleting.id);
+      toast.success(`Deleted ${deleting.name}`);
+      setDeleting(null);
     } catch (err) {
-      toast.error("Could not delete", {
-        description: String((err as Error).message ?? err),
-      });
+      toast.error(`Couldn’t delete ${deleting.name}`, { description: (err as Error).message });
     }
   };
 
   return (
-    <div className='flex-1 overflow-y-auto'>
-      <div className='mx-auto max-w-6xl space-y-6 p-8'>
-        <div className='flex items-end justify-between'>
-          <div>
-            <h1 className='text-2xl font-semibold tracking-tight'>Schemas</h1>
-            <p className='mt-1 text-sm text-muted-foreground'>
-              Visually model relational schemas, then generate
-              referentially-correct datasets at scale.
-            </p>
+    <div className="flex-1 overflow-y-auto">
+      <div className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6 lg:p-8">
+        <PageHeader
+          title="Schemas"
+          description="Visually model relational schemas, then generate referentially-correct datasets at scale."
+          action={<CreateSchemaDialog shortcut />}
+        />
+
+        <SearchInput label="Search schemas" value={search} onValueChange={setSearch} placeholder="Search schemas…" />
+
+        {schemas.isPending ? (
+          <div role="status" aria-label="Loading schemas" className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="h-36 animate-pulse rounded-lg bg-panel" />
+            ))}
           </div>
-          <CreateSchemaDialog />
-        </div>
-
-        <div className='relative'>
-          <Search className='absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground' />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder='Search schemas…'
-            className='pl-9'
+        ) : schemas.isError ? (
+          <ErrorState
+            title="Couldn’t load your schemas"
+            error={schemas.error}
+            onRetry={() => void schemas.refetch()}
+            retrying={schemas.isFetching}
           />
-        </div>
-
-        <div className='grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3'>
-          {schemas.isLoading
-            ? Array.from({ length: 3 }).map((_, i) => (
-                <div
-                  key={i}
-                  className='h-36 animate-pulse rounded-lg bg-muted/40'
-                />
-              ))
-            : schemas.data?.map((s) => (
-                <div key={s.id} className='group relative'>
-                  <Link href={`/schemas/${s.id}`}>
-                    <Card className='h-full cursor-pointer p-5 transition hover:border-primary/60 hover:bg-panel-2'>
-                      <div className='mb-3 flex items-start justify-between'>
-                        <div className='flex h-9 w-9 items-center justify-center rounded-md bg-gradient-to-br from-primary/20 to-accent-2/20'>
-                          <Database className='h-4 w-4 text-primary' />
-                        </div>
-                        <ArrowRight className='h-3.5 w-3.5 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-foreground' />
-                      </div>
-                      <div className='font-mono text-sm font-semibold'>
-                        {s.name}
-                      </div>
-                      <p className='mt-1 line-clamp-2 text-xs text-muted-foreground'>
-                        {s.description ?? "No description"}
-                      </p>
-                      <div className='mt-4 flex items-center gap-2 text-[10px] text-muted-foreground'>
-                        <Badge variant='secondary' className='text-[10px]'>
-                          <Table2 className='mr-1 h-2.5 w-2.5' />
-                          {s.tableCount} tables
-                        </Badge>
-                        <Badge variant='secondary' className='text-[10px]'>
-                          {s.relationshipCount} rels
-                        </Badge>
-                        <span className='ml-auto'>
-                          Updated{" "}
-                          {formatDistanceToNow(new Date(s.updatedAt), {
-                            addSuffix: true,
-                          })}
-                        </span>
-                      </div>
-                    </Card>
-                  </Link>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <button
-                        type='button'
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          void onDelete(s.id, s.name);
-                        }}
-                        className='absolute right-3 top-3 hidden rounded-md border border-border bg-panel/80 p-1.5 text-muted-foreground hover:text-danger group-hover:block'
-                        aria-label={`Delete ${s.name}`}
-                      >
-                        <Trash2 className='h-3.5 w-3.5' />
-                      </button>
-                    </TooltipTrigger>
-                    <TooltipContent side='left'>Delete schema</TooltipContent>
-                  </Tooltip>
-                </div>
-              ))}
-        </div>
-
-        {!schemas.isLoading && schemas.data?.length === 0 && (
+        ) : schemas.data.length > 0 ? (
+          <ul
+            className={cn(
+              "grid grid-cols-1 gap-4 transition-opacity md:grid-cols-2 xl:grid-cols-3",
+              schemas.isPlaceholderData && "opacity-60",
+            )}
+          >
+            {schemas.data.map((s) => (
+              <SchemaCard key={s.id} schema={s} onDelete={() => setDeleting(s)} />
+            ))}
+          </ul>
+        ) : query ? (
+          <EmptyState
+            icon={SearchX}
+            title={`No schemas match “${query}”`}
+            description="Check the spelling, or search for part of the name."
+            action={<Button size="sm" variant="outline" onClick={() => setSearch("")}>Clear search</Button>}
+          />
+        ) : (
           <EmptyState
             icon={Database}
-            title='No schemas yet'
-            description='Create your first schema to start modeling tables and relationships.'
+            title="No schemas yet"
+            description="Create your first schema to start modeling tables and relationships."
             action={<CreateSchemaDialog />}
           />
         )}
       </div>
+
+      <ConfirmDialog
+        open={deleting !== null}
+        onOpenChange={(open) => !open && setDeleting(null)}
+        title={`Delete ${deleting?.name ?? "schema"}?`}
+        description={
+          deleting?.tableCount
+            ? `Its ${plural(deleting.tableCount, "table")} and ${plural(deleting.relationshipCount, "relationship")} will be deleted too. This can’t be undone.`
+            : "This can’t be undone."
+        }
+        confirmLabel="Delete schema"
+        pendingLabel="Deleting…"
+        pending={remove.isPending}
+        onConfirm={() => void onDelete()}
+      />
     </div>
+  );
+}
+
+function SchemaCard({ schema: s, onDelete }: { schema: SchemaSummary; onDelete: () => void }): React.ReactElement {
+  return (
+    <li className="group relative flex flex-col rounded-lg border border-border bg-panel p-5 transition-colors focus-within:border-primary/60 hover:border-primary/60 hover:bg-panel-2">
+      <h2 className="pr-8 font-mono text-sm font-semibold">
+        {/* The link covers the card; the delete button sits above it */}
+        <Link href={`/schemas/${s.id}`} translate="no" className="block truncate after:absolute after:inset-0 after:rounded-lg">
+          {s.name}
+        </Link>
+      </h2>
+      <p className="mt-1.5 line-clamp-2 min-h-10 text-[13px] leading-5 text-pretty text-muted-foreground">
+        {s.description || "No description"}
+      </p>
+      <div className="mt-4 flex items-center justify-between gap-3 text-xs text-muted-foreground tabular-nums">
+        <span>{plural(s.tableCount, "table")}, {plural(s.relationshipCount, "relationship")}</span>
+        <span className="shrink-0" title={new Date(s.updatedAt).toLocaleString()}>{formatRelative(s.updatedAt)}</span>
+      </div>
+      <TooltipIconButton
+        icon={<Trash2 />}
+        label={`Delete ${s.name}`}
+        side="left"
+        onClick={onDelete}
+        // Always visible on touch screens, where there is no hover
+        className="absolute top-3.5 right-3 z-10 text-muted-foreground transition-opacity hover:text-danger focus-visible:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:opacity-100"
+      />
+    </li>
   );
 }

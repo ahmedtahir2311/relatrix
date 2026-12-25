@@ -1,6 +1,8 @@
 @import "tailwindcss";
 @import "reactflow/dist/style.css";
 @import "tw-animate-css";
+/* Defines data-open:, data-closed:, data-active:, data-horizontal: … used in components/ui */
+@import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -19,6 +21,11 @@
   --popover-foreground: #e6e8ee;
   --primary: #6366f1;
   --primary-foreground: #ffffff;
+  /* Solid buttons: the brand indigo, a step darker so white text passes 4.5:1 */
+  --primary-strong: #5b5ee6;
+  --primary-hover: #4f52d6;
+  /* Indigo for text and icons on dark surfaces, where --primary is too dim to read */
+  --brand: #8b90fa;
   --secondary: #161a23;
   --secondary-foreground: #e6e8ee;
   --muted: #161a23;
@@ -37,7 +44,8 @@
   --success: #22c55e;
   --warn: #f59e0b;
   --danger: #ef4444;
-  --info: #2e75b6;
+  --danger-soft: #f87171;
+  --info: #5aa2e6;
 
   --sidebar: #0e1118;
   --sidebar-foreground: #e6e8ee;
@@ -66,6 +74,9 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-strong: var(--primary-strong);
+  --color-primary-hover: var(--primary-hover);
+  --color-brand: var(--brand);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -84,6 +95,7 @@
   --color-success: var(--success);
   --color-warn: var(--warn);
   --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
   --color-info: var(--info);
 
   --color-sidebar: var(--sidebar);
@@ -107,6 +119,7 @@
   --radius-xl: calc(var(--radius) * 1.4);
   --font-sans: var(--font-inter);
   --font-mono: var(--font-jetbrains-mono);
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 html, body {
@@ -116,6 +129,8 @@ html, body {
 }
 
 html {
+  color-scheme: dark;
+  -webkit-tap-highlight-color: transparent;
   font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
@@ -125,6 +140,11 @@ body {
 
 * { box-sizing: border-box; }
 
+::selection { background: color-mix(in srgb, var(--primary) 45%, transparent); }
+
+/* Tone the native clear button down to match the muted icons */
+input[type="search"]::-webkit-search-cancel-button { filter: grayscale(1) invert(0.6); }
+
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: #2a2f3d; border-radius: 4px; }
@@ -133,6 +153,17 @@ body {
 @layer base {
   * {
     @apply border-border outline-ring/50;
+  }
+
+  /* Every control shows keyboard focus, including plain buttons and links */
+  :where(a, button, select, summary, [role="button"], [tabindex="0"]):focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
   }
 }
 

@@ -17,9 +17,9 @@ export function LoadingSpinner({
 }: Props): React.ReactElement {
   const dim = size === "sm" ? "h-4 w-4" : size === "lg" ? "h-8 w-8" : "h-6 w-6";
   const spinner = (
-    <div className={cn("flex flex-col items-center justify-center gap-2", className)}>
+    <div role="status" className={cn("flex flex-col items-center justify-center gap-2", className)}>
       <div className={cn(dim, "animate-spin rounded-full border-2 border-border border-t-primary")} />
-      {label && <span className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</span>}
+      {label && <span className="text-xs font-medium text-muted-foreground">{label}</span>}
     </div>
   );
   if (fullscreen) {

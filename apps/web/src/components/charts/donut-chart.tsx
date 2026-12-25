@@ -20,8 +20,8 @@ export function DonutChart({
   slices,
   centerLabel,
   centerValue,
-  size = 160,
-  thickness = 24,
+  size = 132,
+  thickness = 16,
 }: Props): React.ReactElement {
   const total = slices.reduce((a, b) => a + b.value, 0) || 1;
   const radius = size / 2 - thickness / 2;
@@ -43,9 +43,9 @@ export function DonutChart({
   );
 
   return (
-    <div className="flex items-center gap-6">
+    <div className="flex flex-wrap items-center justify-center gap-6">
       <div className="relative shrink-0" style={{ width: size, height: size }}>
-        <svg width={size} height={size} className="-rotate-90">
+        <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
           {/* Background ring */}
           <circle
             cx={cx}
@@ -53,7 +53,7 @@ export function DonutChart({
             r={radius}
             fill="none"
             strokeWidth={thickness}
-            className="stroke-border/40"
+            className="stroke-panel-3"
           />
           {segments.map(({ slice: s, dash, offset }, i) => (
             <circle
@@ -67,36 +67,35 @@ export function DonutChart({
               strokeDasharray={`${dash} ${circumference - dash}`}
               strokeDashoffset={-offset}
               strokeLinecap="butt"
-              className="transition-all duration-500"
             />
           ))}
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
           {centerValue && (
-            <span className="font-mono text-xl font-semibold">{centerValue}</span>
+            <span className="text-xl leading-tight font-semibold tabular-nums">{centerValue}</span>
           )}
           {centerLabel && (
-            <span className="mt-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">
+            <span className="text-xs text-muted-foreground">
               {centerLabel}
             </span>
           )}
         </div>
       </div>
 
-      <div className="flex-1 space-y-1.5">
+      <div className="min-w-40 flex-1 space-y-2.5">
         {slices.map((s) => {
-          const pct = ((s.value / total) * 100).toFixed(1);
+          const pct = ((s.value / total) * 100).toFixed(0);
           return (
-            <div key={s.label} className="flex items-center gap-2 text-[11px]">
+            <div key={s.label} className="flex items-center gap-2 text-xs tabular-nums">
               <span
                 className="h-2 w-2 shrink-0 rounded-sm"
                 style={{ backgroundColor: s.color }}
               />
               <span className="min-w-0 flex-1 truncate text-muted-foreground">{s.label}</span>
-              <span className={cn("font-mono", s.value > 0 ? "text-foreground" : "text-muted-foreground")}>
+              <span className={cn(s.value > 0 ? "text-foreground" : "text-muted-foreground")}>
                 {s.value.toLocaleString()}
               </span>
-              <span className="w-10 text-right font-mono text-[10px] text-muted-foreground">
+              <span className="w-9 text-right text-muted-foreground">
                 {pct}%
               </span>
             </div>

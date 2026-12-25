@@ -15,86 +15,99 @@ const NAV = [
   { href: "/sql", label: "SQL Editor", icon: Terminal },
 ];
 
-export function Sidebar(): React.ReactElement {
+interface Props {
+  /** Taller rows, for the overlay on phones and tablets. */
+  touch?: boolean;
+  onNavigate?: () => void;
+}
+
+export function SidebarContent({ touch = false, onNavigate }: Props): React.ReactElement {
   const pathname = usePathname();
   const schemas = useSchemasList();
 
-  return (
-    <aside className="flex w-60 shrink-0 flex-col border-r border-border bg-sidebar">
-      <div className="flex h-14 items-center gap-2.5 border-b border-border px-4">
-        {/* Source: design/brand/logo/relatrix-mark.svg (copied by pnpm design:export) */}
-        <Image src="/brand/relatrix-mark.svg" alt="" width={32} height={32} loading="eager" />
-        <div className="flex flex-col leading-none">
-          <span className="text-sm font-semibold tracking-tight">Relatrix</span>
-          <span className="text-[10px] text-muted-foreground">DB Generator</span>
-        </div>
-      </div>
+  const row = (active: boolean): string =>
+    cn(
+      "flex items-center rounded-md px-2.5 text-[13px] transition-colors",
+      touch ? "min-h-11" : "min-h-8",
+      active
+        ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
+        : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
+    );
 
-      <nav className="flex flex-col gap-0.5 p-2">
-        {NAV.map((n) => {
-          const active =
-            n.href === "/" ? pathname === "/" : pathname === n.href || pathname?.startsWith(`${n.href}/`);
-          const Icon = n.icon;
+  return (
+    <>
+      <Link
+        href="/"
+        onClick={onNavigate}
+        className="flex h-14 shrink-0 items-center gap-2.5 border-b border-border px-4 -outline-offset-2!"
+      >
+        {/* Source: design/brand/logo/relatrix-mark.svg (copied by pnpm design:export) */}
+        <Image src="/brand/relatrix-mark.svg" alt="" width={28} height={28} loading="eager" />
+        <span translate="no" className="text-[15px] font-semibold tracking-tight">Relatrix</span>
+      </Link>
+
+      <nav aria-label="Main" className="flex flex-col gap-0.5 p-2">
+        {NAV.map(({ href, label, icon: Icon }) => {
+          const active = href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
           return (
             <Link
-              key={n.href}
-              href={n.href}
-              className={cn(
-                "flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs transition",
-                active
-                  ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                  : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
-              )}
+              key={href}
+              href={href}
+              onClick={onNavigate}
+              aria-current={active ? "page" : undefined}
+              className={cn(row(active), "gap-2.5")}
             >
-              <Icon className="h-3.5 w-3.5" />
-              {n.label}
+              <Icon className={cn("size-4", active && "text-brand")} aria-hidden="true" />
+              {label}
             </Link>
           );
         })}
       </nav>
 
-      <div className="mt-2 flex items-center justify-between border-t border-border px-3 py-2">
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-          Schemas
-        </span>
-      </div>
+      <nav aria-labelledby={touch ? "nav-schemas-touch" : "nav-schemas"} className="flex min-h-0 flex-1 flex-col border-t border-border">
+        <h2 id={touch ? "nav-schemas-touch" : "nav-schemas"} className="px-4.5 pt-3 pb-1.5 text-xs font-medium text-muted-foreground">
+          Your schemas
+        </h2>
+        <div className="flex-1 overflow-y-auto overscroll-contain px-2 pb-2">
+          {schemas.isPending ? (
+            <div className="space-y-1" aria-hidden="true">
+              <div className="h-8 animate-pulse rounded-md bg-muted" />
+              <div className="h-8 animate-pulse rounded-md bg-muted" />
+            </div>
+          ) : schemas.isError ? (
+            <button type="button" onClick={() => void schemas.refetch()} className={cn(row(false), "w-full text-left")}>
+              Couldn’t load schemas. Try again
+            </button>
+          ) : schemas.data.length === 0 ? (
+            <p className="px-2.5 py-1 text-xs text-muted-foreground">Schemas you create appear here.</p>
+          ) : (
+            schemas.data.map((s) => {
+              const active = pathname === `/schemas/${s.id}` || pathname.startsWith(`/schemas/${s.id}/`);
+              return (
+                <Link
+                  key={s.id}
+                  href={`/schemas/${s.id}`}
+                  onClick={onNavigate}
+                  aria-current={active ? "page" : undefined}
+                  title={s.name}
+                  className={cn(row(active), "mb-0.5 justify-between gap-2")}
+                >
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <Database className="size-3.5 shrink-0" aria-hidden="true" />
+                    <span translate="no" className="truncate font-mono text-xs">{s.name}</span>
+                  </span>
+                  <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                    {s.tableCount}
+                    <span className="sr-only">{s.tableCount === 1 ? " table" : " tables"}</span>
+                  </span>
+                </Link>
+              );
+            })
+          )}
+        </div>
+      </nav>
 
-      <div className="flex-1 overflow-y-auto px-2">
-        {schemas.isLoading ? (
-          <div className="space-y-1 px-1">
-            <div className="h-7 w-full animate-pulse rounded-md bg-muted/40" />
-            <div className="h-7 w-full animate-pulse rounded-md bg-muted/40" />
-          </div>
-        ) : (
-          schemas.data?.map((s) => {
-            const active = pathname?.startsWith(`/schemas/${s.id}`);
-            return (
-              <Link
-                key={s.id}
-                href={`/schemas/${s.id}`}
-                className={cn(
-                  "mb-0.5 flex items-center justify-between rounded-md px-2.5 py-1.5 text-xs",
-                  active
-                    ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                    : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
-                )}
-              >
-                <span className="flex min-w-0 items-center gap-2">
-                  <Database className="h-3 w-3 shrink-0" />
-                  <span className="truncate font-mono">{s.name}</span>
-                </span>
-                <span className="shrink-0 text-[10px] text-muted-foreground/70">
-                  {s.tableCount}
-                </span>
-              </Link>
-            );
-          })
-        )}
-      </div>
-
-      <div className="border-t border-border px-4 py-3 text-[10px] text-muted-foreground">
-        v1.0 · MVP · open-source
-      </div>
-    </aside>
+      <div className="shrink-0 border-t border-border px-4.5 py-3 text-xs text-muted-foreground">v0.1 · Preview build</div>
+    </>
   );
 }

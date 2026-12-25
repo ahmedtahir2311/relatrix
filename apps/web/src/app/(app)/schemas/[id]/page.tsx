@@ -1,11 +1,16 @@
 "use client";
 
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { use, useState } from "react";
 import { GitBranch, Play, Redo2, ShieldCheck, Terminal, Undo2 } from "lucide-react";
+import { ReactFlowProvider } from "reactflow";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
+import { ErrorState } from "@/components/ui/error-state";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
+import { TooltipIconButton } from "@/components/ui/tooltip-icon-button";
 import {
   ColumnForm,
   PropertyPanel,
@@ -13,10 +18,8 @@ import {
   SqlDrawer,
   TablePanel,
   useCreateTable,
-  useDeleteColumn,
-  useDeleteRelationship,
-  useDeleteTable,
   useSchema,
+  useSchemaDeletion,
   useSchemaEditorStore,
   useSchemaHistory,
   useValidateSchema,
@@ -24,198 +27,178 @@ import {
 } from "@/features/schemas";
 import { GenerationDrawer } from "@/features/generation";
 import { MigrationDrawer } from "@/features/migration";
-import { ReactFlowProvider } from "reactflow";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
-import { TooltipIconButton } from "@/components/ui/tooltip-icon-button";
+import { plural } from "@/lib/utils";
 
 interface Props {
   params: Promise<{ id: string }>;
 }
 
+type Drawer = "generate" | "migrate" | "sql";
+type SidePanel = "tables" | "properties";
+
+/** Tailwind's lg. Below it the side panels lie over the canvas, so they start closed, one at a time. */
+function isWide(): boolean {
+  return typeof window === "undefined" || window.matchMedia("(min-width: 1024px)").matches;
+}
+
 export default function SchemaEditorPage({ params }: Props): React.ReactElement {
   const { id } = use(params);
+  const startPanel = useSearchParams().get("panel");
   const schema = useSchema(id);
   const validate = useValidateSchema(id);
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [migrateOpen, setMigrateOpen] = useState(false);
-  const [sqlOpen, setSqlOpen] = useState(false);
-  const [leftCollapsed, setLeftCollapsed] = useState(false);
-  const [rightCollapsed, setRightCollapsed] = useState(false);
+  const [drawer, setDrawer] = useState<Drawer | null>(startPanel === "generate" ? "generate" : null);
+  const [panels, setPanels] = useState<Record<SidePanel, boolean>>(() => ({ tables: isWide(), properties: isWide() }));
 
   const selTableId = useSchemaEditorStore((s) => s.selectedTableId);
   const selColumnId = useSchemaEditorStore((s) => s.selectedColumnId);
   const selRelId = useSchemaEditorStore((s) => s.selectedRelationshipId);
   const clearSelection = useSchemaEditorStore((s) => s.clearSelection);
 
-  const deleteTable = useDeleteTable(id);
-  const deleteColumn = useDeleteColumn(id);
-  const deleteRelationship = useDeleteRelationship(id);
   const createTable = useCreateTable(id);
   const history = useSchemaHistory(schema.data);
+  const { deleteTable, deleteColumn, deleteRelationship } = useSchemaDeletion(schema.data, history.undo);
 
-  const handleDelete = (): void => {
-    if (selColumnId && selTableId) {
-      const col = schema.data?.tables.flatMap((t) => t.columns).find((c) => c.id === selColumnId);
-      deleteColumn.mutate(selColumnId);
-      toast.success(`Column "${col?.name ?? selColumnId}" deleted`, {
-        action: { label: "Undo", onClick: () => history.undo() },
-      });
-    } else if (selRelId) {
-      deleteRelationship.mutate(selRelId);
-      toast.success("Relationship deleted", {
-        action: { label: "Undo", onClick: () => history.undo() },
-      });
-    } else if (selTableId) {
-      const tbl = schema.data?.tables.find((t) => t.id === selTableId);
-      deleteTable.mutate(selTableId);
-      toast.success(`Table "${tbl?.name ?? selTableId}" deleted`, {
-        action: { label: "Undo", onClick: () => history.undo() },
-      });
-    }
+  const toggleDrawer = (name: Drawer): void => setDrawer((open) => (open === name ? null : name));
+  const togglePanel = (name: SidePanel): void =>
+    setPanels((open) =>
+      isWide() ? { ...open, [name]: !open[name] } : { tables: false, properties: false, [name]: !open[name] },
+    );
+
+  const deleteSelection = (): void => {
+    if (selColumnId) deleteColumn(selColumnId);
+    else if (selRelId) deleteRelationship(selRelId);
+    else if (selTableId) deleteTable(selTableId);
+    else return;
+    clearSelection();
+  };
+
+  const duplicateTable = (): void => {
+    const table = schema.data?.tables.find((t) => t.id === selTableId);
+    if (!table) return;
+    createTable.mutate({
+      name: `${table.name}_copy`,
+      displayName: `${table.displayName} (copy)`,
+      color: table.color,
+      positionX: table.positionX + 60,
+      positionY: table.positionY + 60,
+    });
   };
 
   useKeyboardShortcuts([
-    { combo: "mod+.", handler: () => setLeftCollapsed((c) => !c) },
-    { combo: "mod+enter", handler: () => { setDrawerOpen((o) => !o); setMigrateOpen(false); setSqlOpen(false); } },
-    { combo: "mod+s", handler: () => toast.success("All edits saved (auto-save is on)") },
-    { combo: "delete", handler: handleDelete },
-    { combo: "backspace", handler: handleDelete },
-    {
-      combo: "escape",
-      handler: () => clearSelection(),
-    },
-    {
-      combo: "mod+z",
-      handler: () => history.undo(),
-    },
-    {
-      combo: "mod+shift+z",
-      handler: () => history.redo(),
-    },
-    {
-      combo: "mod+d",
-      handler: () => {
-        if (!schema.data) return;
-        const t = schema.data.tables.find((x) => x.id === selTableId);
-        if (!t) return;
-        createTable.mutate({
-          name: `${t.name}_copy`,
-          displayName: `${t.displayName} (copy)`,
-          color: t.color,
-          positionX: t.positionX + 60,
-          positionY: t.positionY + 60,
-        });
-      },
-    },
+    { combo: "mod+enter", handler: () => toggleDrawer("generate") },
+    // Stops the browser's "save page" dialog; every edit is saved as it's made
+    { combo: "mod+s", handler: () => toast.info("Edits save automatically") },
+    { combo: "delete", handler: deleteSelection },
+    { combo: "backspace", handler: deleteSelection },
+    { combo: "escape", handler: () => (drawer ? setDrawer(null) : clearSelection()) },
+    { combo: "mod+z", handler: () => history.undo() },
+    { combo: "mod+shift+z", handler: () => history.redo() },
+    { combo: "mod+d", handler: duplicateTable },
   ]);
 
-  if (schema.isLoading || !schema.data) {
-    return <LoadingSpinner fullscreen label="Loading schema" />;
+  if (schema.isError && !schema.data) {
+    return (
+      <div className="flex-1 p-4 sm:p-6 lg:p-8">
+        <ErrorState
+          title="Couldn’t open this schema"
+          error={schema.error}
+          onRetry={() => void schema.refetch()}
+          retrying={schema.isFetching}
+          action={<Button asChild size="sm" variant="ghost"><Link href="/schemas">All schemas</Link></Button>}
+        />
+      </div>
+    );
   }
+  if (!schema.data) return <LoadingSpinner fullscreen label="Loading schema" />;
 
   const onValidate = async (): Promise<void> => {
     try {
-      const r = await validate.mutateAsync();
-      if (r.valid) toast.success("Schema valid", { description: "All constraints check out" });
-      else
-        toast.error(`${r.issues.filter((i) => i.level === "error").length} errors`, {
-          description: r.issues[0]?.message,
-        });
+      const { valid, issues } = await validate.mutateAsync();
+      if (valid) toast.success("The schema is valid");
+      else {
+        const errors = issues.filter((i) => i.level === "error");
+        toast.error(`Found ${plural(errors.length, "error")}`, { description: errors[0]?.message });
+      }
     } catch (err) {
-      toast.error("Validation failed", { description: String((err as Error).message ?? err) });
+      toast.error("Couldn’t validate the schema", { description: (err as Error).message });
     }
   };
 
   return (
     <ErrorBoundary>
-      <div className="flex flex-1 flex-col overflow-hidden">
-        <div className="flex h-12 items-center justify-between border-b border-border bg-panel/60 px-4">
-          <div className="flex items-center gap-3">
-            <span className="font-mono text-sm font-semibold">{schema.data.name}</span>
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <div className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border bg-panel px-3 sm:px-4">
+          <div className="flex min-w-0 items-baseline gap-3">
+            <h1 translate="no" className="truncate font-mono text-sm font-semibold">{schema.data.name}</h1>
             {schema.data.description && (
-              <span className="text-xs text-muted-foreground">· {schema.data.description}</span>
+              <p className="hidden min-w-0 truncate text-xs text-muted-foreground xl:block">{schema.data.description}</p>
             )}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
             <TooltipIconButton
-              icon={<Undo2 className="h-3.5 w-3.5" />}
-              label="Undo (⌘Z)"
+              icon={<Undo2 />}
+              label="Undo (Ctrl/⌘ Z)"
               onClick={history.undo}
               disabled={!history.canUndo || history.pending}
             />
             <TooltipIconButton
-              icon={<Redo2 className="h-3.5 w-3.5" />}
-              label="Redo (⇧⌘Z)"
+              icon={<Redo2 />}
+              label="Redo (Ctrl/⌘ Shift Z)"
               onClick={history.redo}
               disabled={!history.canRedo || history.pending}
             />
-            <span className="mx-1 h-4 w-px bg-border" />
-            <Button size="sm" variant="ghost" onClick={onValidate} disabled={validate.isPending}>
-              <ShieldCheck className="mr-2 h-3.5 w-3.5" />
-              Validate
+            <Button variant="ghost" onClick={() => void onValidate()} disabled={validate.isPending} aria-label="Validate">
+              <ShieldCheck aria-hidden="true" />
+              <span className="hidden lg:inline">Validate</span>
             </Button>
             <Button
-              size="sm"
-              variant={migrateOpen ? "secondary" : "ghost"}
-              onClick={() => { setMigrateOpen((o) => !o); setDrawerOpen(false); }}
+              variant={drawer === "migrate" ? "secondary" : "ghost"}
+              aria-expanded={drawer === "migrate"}
+              aria-label="Migrate"
+              onClick={() => toggleDrawer("migrate")}
             >
-              <GitBranch className="mr-2 h-3.5 w-3.5" />
-              Migrate
+              <GitBranch aria-hidden="true" />
+              <span className="hidden lg:inline">Migrate</span>
             </Button>
             <Button
-              size="sm"
-              variant={sqlOpen ? "secondary" : "ghost"}
-              onClick={() => { setSqlOpen((o) => !o); setDrawerOpen(false); setMigrateOpen(false); }}
+              variant={drawer === "sql" ? "secondary" : "ghost"}
+              aria-expanded={drawer === "sql"}
+              aria-label="SQL"
+              onClick={() => toggleDrawer("sql")}
             >
-              <Terminal className="mr-2 h-3.5 w-3.5" />
-              SQL
+              <Terminal aria-hidden="true" />
+              <span className="hidden lg:inline">SQL</span>
             </Button>
-            <Button
-              size="sm"
-              onClick={() => { setDrawerOpen((o) => !o); setMigrateOpen(false); setSqlOpen(false); }}
-              variant={drawerOpen ? "secondary" : "default"}
-            >
-              <Play className="mr-2 h-3.5 w-3.5" />
-              Generate
+            <Button aria-expanded={drawer === "generate"} aria-label="Generate" onClick={() => toggleDrawer("generate")}>
+              <Play aria-hidden="true" />
+              <span className="hidden sm:inline">Generate</span>
             </Button>
           </div>
         </div>
 
-        <div className="flex flex-1 overflow-hidden">
+        <div className="relative flex min-h-0 flex-1 overflow-hidden">
           <TablePanel
             schema={schema.data}
             onUndo={history.undo}
-            collapsed={leftCollapsed}
-            onToggle={() => setLeftCollapsed((c) => !c)}
+            collapsed={!panels.tables}
+            onToggle={() => togglePanel("tables")}
           />
-
-          <div className="relative flex flex-1 flex-col overflow-hidden">
+          <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
             <ReactFlowProvider>
-              <SchemaCanvas schema={schema.data} />
+              <SchemaCanvas schema={schema.data} onUndo={history.undo} />
             </ReactFlowProvider>
-            <SqlDrawer
-              open={sqlOpen}
-              onClose={() => setSqlOpen(false)}
-              schema={schema.data}
-            />
-            <GenerationDrawer
-              schema={schema.data}
-              open={drawerOpen}
-              onClose={() => setDrawerOpen(false)}
-            />
-            <MigrationDrawer
-              schema={schema.data}
-              open={migrateOpen}
-              onClose={() => setMigrateOpen(false)}
-            />
             <ValidationBar schema={schema.data} />
+            <SqlDrawer open={drawer === "sql"} onClose={() => setDrawer(null)} schema={schema.data} />
           </div>
-
           <PropertyPanel
             schema={schema.data}
-            collapsed={rightCollapsed}
-            onToggle={() => setRightCollapsed((c) => !c)}
+            collapsed={!panels.properties}
+            onToggle={() => togglePanel("properties")}
           />
+          {/* Over the side panels too, so the forms get their full width */}
+          <GenerationDrawer schema={schema.data} open={drawer === "generate"} onClose={() => setDrawer(null)} />
+          <MigrationDrawer schema={schema.data} open={drawer === "migrate"} onClose={() => setDrawer(null)} />
         </div>
 
         <ColumnForm schema={schema.data} />

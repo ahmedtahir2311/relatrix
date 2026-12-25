@@ -1,30 +1,17 @@
 "use client";
 
 import { useEffect } from "react";
-import { getGenerationTransport } from "../api/generation-transport";
 import { useGenerationStore } from "../stores/generation.store";
 
 /**
- * Subscribes to live generation events for the given job.
- * Transport is pluggable via setGenerationTransport (mock now, real WS later).
+ * Makes `jobId` the job the store follows. <GenerationWatcher>, mounted once
+ * in the app shell, holds the subscription, so progress keeps arriving after
+ * the user leaves the progress page.
  */
 export function useGenerationProgress(jobId: string | null): void {
   const startJob = useGenerationStore((s) => s.startJob);
-  const applyEvent = useGenerationStore((s) => s.applyEvent);
-  const status = useGenerationStore((s) => s.status);
-  const currentJobId = useGenerationStore((s) => s.jobId);
 
   useEffect(() => {
-    if (!jobId) return;
-    if (currentJobId !== jobId) {
-      startJob(jobId);
-      const transport = getGenerationTransport();
-      const unsubscribe = transport.subscribe(jobId, applyEvent);
-      return () => unsubscribe();
-    }
-    return undefined;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [jobId]);
-
-  void status;
+    if (jobId && useGenerationStore.getState().jobId !== jobId) startJob(jobId);
+  }, [jobId, startJob]);
 }

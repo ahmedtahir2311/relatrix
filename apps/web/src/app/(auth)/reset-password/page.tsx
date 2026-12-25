@@ -5,12 +5,11 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { z } from "zod";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useResetPassword } from "@/features/auth";
-import { cn } from "@/lib/utils";
+import { focusFirstError } from "@/lib/focus-first-error";
 import { passwordSchema } from "@relatrix/contracts";
 
 const schema = z
@@ -44,19 +43,20 @@ function ResetPasswordForm(): React.ReactElement {
   if (!token) {
     return (
       <div className="w-full max-w-sm space-y-4 text-center">
-        <h2 className="text-xl font-semibold">Reset link missing</h2>
-        <p className="text-xs text-muted-foreground">
-          This page expects a <code className="font-mono">?token=</code> parameter. Start from the forgot password page.
+        <h1 className="text-2xl font-semibold tracking-tight">This link is incomplete</h1>
+        <p className="text-sm text-pretty text-muted-foreground">
+          Open the link from your email again, or request a new one.
         </p>
-        <Link href="/forgot-password" className="block">
-          <Button variant="secondary" className="w-full">Go to forgot password</Button>
-        </Link>
+        <Button asChild variant="secondary" className="w-full">
+          <Link href="/forgot-password">Request a new link</Link>
+        </Button>
       </div>
     );
   }
 
-  const onSubmit = async (e: React.FormEvent): Promise<void> => {
+  const onSubmit = async (e: React.FormEvent<HTMLFormElement>): Promise<void> => {
     e.preventDefault();
+    const form = e.currentTarget;
     const result = schema.safeParse({ password, confirmPassword });
     if (!result.success) {
       const errs: FieldErrors = {};
@@ -65,6 +65,7 @@ function ResetPasswordForm(): React.ReactElement {
         if (!errs[f]) errs[f] = issue.message;
       }
       setErrors(errs);
+      focusFirstError(form);
       return;
     }
     setErrors({});
@@ -78,7 +79,6 @@ function ResetPasswordForm(): React.ReactElement {
       const lc = message.toLowerCase();
       if (lc.includes("token") || lc.includes("expired") || lc.includes("invalid")) {
         setFormError(message);
-        toast.error("Could not reset password", { description: message });
       } else if (lc.includes("password")) {
         setErrors({ password: message });
       } else {
@@ -93,8 +93,8 @@ function ResetPasswordForm(): React.ReactElement {
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-success/15 text-success">
           <CheckCircle2 className="h-6 w-6" />
         </div>
-        <h2 className="text-xl font-semibold">Password updated</h2>
-        <p className="text-xs text-muted-foreground">Your password has been reset. Redirecting you to sign in…</p>
+        <h1 className="text-2xl font-semibold tracking-tight">Password updated</h1>
+        <p className="text-sm text-pretty text-muted-foreground">Your password has been reset. Redirecting you to sign in…</p>
       </div>
     );
   }
@@ -102,68 +102,50 @@ function ResetPasswordForm(): React.ReactElement {
   return (
     <div className="w-full max-w-sm space-y-6">
       <div className="space-y-2 text-center">
-        <h2 className="text-xl font-semibold">Set a new password</h2>
-        <p className="text-xs text-muted-foreground">Choose a strong password you don&apos;t use anywhere else.</p>
+        <h1 className="text-2xl font-semibold tracking-tight">Set a new password</h1>
+        <p className="text-sm text-pretty text-muted-foreground">Choose a strong password you don&apos;t use anywhere else.</p>
       </div>
 
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         {formError && (
-          <div className="flex items-center gap-2 rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">
+          <div role="alert" className="flex items-center gap-2 rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">
             <XCircle className="h-3.5 w-3.5 shrink-0" />
             {formError}
           </div>
         )}
 
-        <FieldWrapper label="New Password" error={errors.password}>
+        <Field label="New Password" error={errors.password}>
           <Input
             type="password"
             value={password}
             onChange={(e) => { setPassword(e.target.value); clearError("password"); }}
             placeholder="At least 8 characters"
             autoComplete="new-password"
-            autoFocus
-            className={cn("font-mono text-sm", errors.password && "border-danger/60 focus-visible:ring-danger/40")}
+           
           />
-        </FieldWrapper>
+        </Field>
 
-        <FieldWrapper label="Confirm Password" error={errors.confirmPassword}>
+        <Field label="Confirm Password" error={errors.confirmPassword}>
           <Input
             type="password"
             value={confirmPassword}
             onChange={(e) => { setConfirmPassword(e.target.value); clearError("confirmPassword"); }}
             placeholder="Repeat password"
             autoComplete="new-password"
-            className={cn("font-mono text-sm", errors.confirmPassword && "border-danger/60 focus-visible:ring-danger/40")}
+           
           />
-        </FieldWrapper>
+        </Field>
 
-        <Button type="submit" className="w-full gap-2" disabled={reset.isPending}>
+        <Button type="submit" size="lg" className="w-full" disabled={reset.isPending}>
           {reset.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
           {reset.isPending ? "Resetting…" : "Reset password"}
         </Button>
       </form>
 
-      <Link href="/sign-in" className="block text-center text-xs text-muted-foreground hover:text-foreground">
+      <Link href="/sign-in" className="block text-center text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="mr-1 inline h-3 w-3" />
         Back to sign in
       </Link>
-    </div>
-  );
-}
-
-function FieldWrapper({ label, error, children }: { label: string; error?: string; children: React.ReactNode }): React.ReactElement {
-  return (
-    <div className="space-y-1.5">
-      <Label className={cn("text-[11px] uppercase tracking-wider", error ? "text-danger" : "text-muted-foreground")}>
-        {label}
-      </Label>
-      {children}
-      {error && (
-        <p className="flex items-center gap-1 text-[11px] text-danger">
-          <XCircle className="h-3 w-3 shrink-0" />
-          {error}
-        </p>
-      )}
     </div>
   );
 }

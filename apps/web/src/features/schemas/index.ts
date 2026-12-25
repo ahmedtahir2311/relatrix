@@ -2,12 +2,10 @@
 // imports only from here (enforced by pnpm lint).
 export { getSchema } from "./api/schemas.api";
 export { useSchemaHistory } from "./hooks/use-schema-history";
+export { useSchemaDeletion } from "./hooks/use-schema-deletion";
 export {
   useCreateTable,
-  useDeleteColumn,
-  useDeleteRelationship,
   useDeleteSchema,
-  useDeleteTable,
   useSchema,
   useSchemasList,
   useValidateSchema,

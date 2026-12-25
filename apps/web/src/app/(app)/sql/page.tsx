@@ -1,313 +1,194 @@
 "use client";
 
-import { useRef, useState, useCallback } from "react";
-import {
-  AlertCircle,
-  CheckCircle2,
-  ChevronDown,
-  Clock,
-  Database,
-  Play,
-  RotateCcw,
-  Terminal,
-} from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+import { CircleAlert, CircleCheck, Loader2, Play, Plug, Terminal } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { CodeEditor } from "@/components/ui/code-editor";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
-import { useConnectionsList, useExecuteQuery } from "@/features/connections";
+import { ErrorState } from "@/components/ui/error-state";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { dialectLabel, useConnectionsList, useExecuteQuery } from "@/features/connections";
+import { cn, plural } from "@/lib/utils";
 import type { QueryResult } from "@relatrix/contracts";
-import { cn } from "@/lib/utils";
 
-const PLACEHOLDER = `-- SQL Query Runner
--- Select a connection above, write your query, then press Run or Ctrl+Enter
+const PLACEHOLDER = `-- Runs against the selected database, for real.
+-- Ctrl/⌘ + Enter runs everything here.
 
-CREATE TABLE users (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  email VARCHAR(255) NOT NULL UNIQUE,
-  name VARCHAR(100) NOT NULL,
-  created_at TIMESTAMP DEFAULT NOW()
-);`;
+SELECT *
+FROM users
+LIMIT 20;`;
 
 export default function SqlPage(): React.ReactElement {
-  const [connectionId, setConnectionId] = useState<string>("");
+  const [connectionId, setConnectionId] = useState("");
   const [sql, setSql] = useState("");
-  const [result, setResult] = useState<QueryResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-
   const connections = useConnectionsList();
-  const executeMut = useExecuteQuery();
+  const query = useExecuteQuery();
 
-  const selectedConn = connections.data?.find((c) => c.id === connectionId);
+  const selected = connections.data?.find((c) => c.id === connectionId);
+  const canRun = selected !== undefined && sql.trim() !== "" && !query.isPending;
 
-  const run = useCallback(async () => {
-    if (!connectionId || !sql.trim()) return;
-    setResult(null);
-    setError(null);
-    try {
-      const data = await executeMut.mutateAsync({ id: connectionId, sql: sql.trim() });
-      setResult(data);
-    } catch (err: unknown) {
-      const msg =
-        (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error
-          ?.message ?? (err as Error)?.message ?? "Unknown error";
-      setError(msg);
-    }
-  }, [connectionId, sql, executeMut]);
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
-      e.preventDefault();
-      run();
-    }
-    // Tab inserts spaces instead of focusing next element
-    if (e.key === "Tab") {
-      e.preventDefault();
-      const ta = e.currentTarget;
-      const start = ta.selectionStart;
-      const end = ta.selectionEnd;
-      const next = sql.slice(0, start) + "  " + sql.slice(end);
-      setSql(next);
-      requestAnimationFrame(() => {
-        ta.selectionStart = ta.selectionEnd = start + 2;
-      });
-    }
+  const run = (): void => {
+    if (canRun) query.mutate({ id: connectionId, sql: sql.trim() });
   };
-
-  const isRunnable = !!connectionId && !!sql.trim() && !executeMut.isPending;
 
   return (
     <ErrorBoundary>
-      <div className="flex h-full flex-col overflow-hidden">
-        {/* Toolbar */}
-        <div className="flex h-12 shrink-0 items-center gap-3 border-b border-border bg-panel/60 px-4">
-          <Terminal className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <span className="text-sm font-semibold">SQL Editor</span>
-          <span className="mx-1 h-4 w-px bg-border" />
-
-          {/* Connection picker */}
-          <div className="flex items-center gap-2">
-            <Database className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-            <Select value={connectionId} onValueChange={setConnectionId}>
-              <SelectTrigger className="h-7 w-56 text-xs">
-                <SelectValue placeholder="Select a connection…" />
-              </SelectTrigger>
-              <SelectContent>
-                {connections.isLoading ? (
-                  <div className="px-3 py-2 text-xs text-muted-foreground">Loading…</div>
-                ) : !connections.data?.length ? (
-                  <div className="px-3 py-2 text-xs text-muted-foreground">No connections saved</div>
-                ) : (
-                  connections.data.map((c) => (
-                    <SelectItem key={c.id} value={c.id} className="text-xs">
-                      <span className="font-medium">{c.name}</span>
-                      <span className="ml-1.5 text-muted-foreground">
-                        {c.host}/{c.database}
-                      </span>
-                    </SelectItem>
-                  ))
-                )}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {selectedConn && (
-            <span className="rounded-md border border-border bg-panel-2 px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
-              {selectedConn.dialect}
-            </span>
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <h1 className="sr-only">SQL editor</h1>
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border bg-panel px-4 py-2">
+          <Select value={connectionId} onValueChange={setConnectionId} disabled={!connections.data?.length}>
+            <SelectTrigger aria-label="Connection" className="min-w-0 flex-1 sm:w-72 sm:flex-none">
+              <SelectValue placeholder={connections.isPending ? "Loading connections…" : "Choose a connection"} />
+            </SelectTrigger>
+            <SelectContent>
+              {connections.data?.map((c) => (
+                <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {selected && (
+            <p className="hidden min-w-0 truncate text-xs text-muted-foreground md:block">
+              {dialectLabel(selected.dialect)}, <span translate="no" className="font-mono">{selected.host}/{selected.database}</span>
+            </p>
           )}
-
           <div className="ml-auto flex items-center gap-2">
             <Button
-              size="sm"
               variant="ghost"
-              className="h-7 px-2 text-xs text-muted-foreground"
-              onClick={() => { setSql(""); setResult(null); setError(null); }}
-              disabled={!sql && !result && !error}
+              onClick={() => { setSql(""); query.reset(); }}
+              disabled={query.isPending || (!sql && !query.data && !query.error)}
             >
-              <RotateCcw className="mr-1.5 h-3 w-3" />
               Clear
             </Button>
-            <Button
-              size="sm"
-              className="h-7 px-3 text-xs"
-              onClick={run}
-              disabled={!isRunnable}
-            >
-              <Play className="mr-1.5 h-3 w-3" />
-              {executeMut.isPending ? "Running…" : "Run"}
-              <kbd className="ml-2 hidden rounded border border-white/20 bg-white/10 px-1 text-[9px] sm:inline">
-                ⌘↵
-              </kbd>
+            <Button onClick={run} disabled={!canRun} title="Ctrl/⌘ + Enter">
+              {query.isPending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Play aria-hidden="true" />}
+              {query.isPending ? "Running…" : "Run"}
             </Button>
           </div>
         </div>
 
-        {/* Editor + Results split */}
-        <div className="flex flex-1 flex-col overflow-hidden">
-          {/* SQL textarea */}
-          <div className="relative flex-1 overflow-hidden border-b border-border min-h-0" style={{ flex: "0 0 50%" }}>
-            <textarea
-              ref={textareaRef}
+        {connections.isError ? (
+          <ErrorState
+            title="Couldn’t load your connections"
+            error={connections.error}
+            onRetry={() => void connections.refetch()}
+            retrying={connections.isFetching}
+            className="m-4"
+          />
+        ) : connections.data?.length === 0 ? (
+          <EmptyState
+            icon={Plug}
+            title="Connect a database first"
+            description="The SQL editor runs queries on a saved connection."
+            action={<Button asChild size="sm"><Link href="/connections">Go to connections</Link></Button>}
+            className="m-4 flex-1"
+          />
+        ) : (
+          <>
+            <CodeEditor
+              label="SQL query"
               value={sql}
-              onChange={(e) => setSql(e.target.value)}
-              onKeyDown={handleKeyDown}
+              onValueChange={setSql}
+              onRun={run}
               placeholder={PLACEHOLDER}
-              spellCheck={false}
-              className={cn(
-                "h-full w-full resize-none bg-[#0d1117] p-5 font-mono text-sm text-[#e6edf3] outline-none",
-                "placeholder:text-[#484f58]",
-                "selection:bg-[#264f78]",
-              )}
-              style={{ caretColor: "#58a6ff" }}
+              className="basis-1/2 border-b border-border"
             />
-            {/* Line numbers overlay (decorative) */}
-            <div className="pointer-events-none absolute left-0 top-0 h-full w-10 border-r border-[#21262d] bg-[#0d1117]">
-              {sql.split("\n").map((_, i) => (
-                <div
-                  key={i}
-                  className="flex h-[21px] items-center justify-end pr-2 font-mono text-[11px] text-[#484f58]"
-                >
-                  {i + 1}
-                </div>
-              ))}
-            </div>
-            {/* Shift textarea right to make room for line numbers */}
-            <style>{`textarea { padding-left: 3rem !important; }`}</style>
-          </div>
-
-          {/* Results panel */}
-          <div className="flex flex-1 flex-col overflow-hidden bg-panel min-h-0" style={{ flex: "0 0 50%" }}>
-            {/* Results header */}
-            <div className="flex h-9 shrink-0 items-center justify-between border-b border-border px-4">
-              <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                <ChevronDown className="h-3 w-3" />
-                Results
-              </div>
-              {result && (
-                <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
-                  <span className="flex items-center gap-1">
-                    <Clock className="h-3 w-3" />
-                    {result.executionTimeMs}ms
-                  </span>
-                  <span className="font-mono">{result.command}</span>
-                  <span>{result.rowCount} row{result.rowCount !== 1 ? "s" : ""}</span>
-                </div>
-              )}
-            </div>
-
-            <div className="flex-1 overflow-auto">
-              {/* Idle state */}
-              {!result && !error && !executeMut.isPending && (
-                <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
-                  <Terminal className="h-8 w-8 text-muted-foreground/20" />
-                  <p className="text-sm text-muted-foreground/50">
-                    {connectionId ? "Write a query and press Run" : "Select a connection to get started"}
+            <section aria-label="Results" className="flex min-h-0 basis-1/2 flex-col bg-panel">
+              <div className="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-border px-4 text-xs">
+                <h2 className="font-medium">Results</h2>
+                {query.data && (
+                  <p className="text-muted-foreground tabular-nums">
+                    {plural(query.data.rowCount, "row")} in {query.data.executionTimeMs} ms
                   </p>
-                </div>
-              )}
-
-              {/* Loading */}
-              {executeMut.isPending && (
-                <div className="flex h-full items-center justify-center">
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-border border-t-primary" />
-                    Executing…
+                )}
+              </div>
+              <div className="min-h-0 flex-1 overflow-auto" aria-live="polite">
+                {query.isPending ? (
+                  <Message icon={<Loader2 className="size-5 animate-spin" />} text="Running your query…" />
+                ) : query.error ? (
+                  <div className="m-4 flex items-start gap-2.5 rounded-md border border-danger/30 bg-danger/10 p-3 text-danger-soft">
+                    <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                    <pre className="min-w-0 font-mono text-xs leading-5 break-words whitespace-pre-wrap">
+                      {(query.error as Error).message || "The query failed without a message."}
+                    </pre>
                   </div>
-                </div>
-              )}
-
-              {/* Error */}
-              {error && !executeMut.isPending && (
-                <div className="m-4 rounded-md border border-danger/30 bg-danger/10 p-4">
-                  <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-danger">
-                    <AlertCircle className="h-4 w-4 shrink-0" />
-                    Error
-                  </div>
-                  <pre className="whitespace-pre-wrap font-mono text-xs text-danger/90">{error}</pre>
-                </div>
-              )}
-
-              {/* Success — no rows (DDL / DML) */}
-              {result && !executeMut.isPending && result.rows.length === 0 && (
-                <div className="m-4 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-4">
-                  <div className="flex items-center gap-2 text-sm font-semibold text-emerald-400">
-                    <CheckCircle2 className="h-4 w-4 shrink-0" />
-                    {result.command} — {result.rowCount} row{result.rowCount !== 1 ? "s" : ""} affected
-                    <span className="ml-auto font-normal text-[11px] text-emerald-400/60">
-                      {result.executionTimeMs}ms
-                    </span>
-                  </div>
-                </div>
-              )}
-
-              {/* Success — rows table */}
-              {result && !executeMut.isPending && result.rows.length > 0 && (
-                <div className="overflow-auto">
-                  <table className="w-full border-collapse text-xs">
-                    <thead className="sticky top-0 z-10">
-                      <tr className="bg-panel-2">
-                        <th className="border-b border-r border-border px-3 py-2 text-left font-mono text-[10px] font-semibold text-muted-foreground/60 w-10">
-                          #
-                        </th>
-                        {result.fields.map((f) => (
-                          <th
-                            key={f.name}
-                            className="border-b border-r border-border px-3 py-2 text-left font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground"
-                          >
-                            {f.name}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border/40">
-                      {result.rows.map((row, i) => (
-                        <tr
-                          key={i}
-                          className="bg-panel transition-colors hover:bg-panel-2"
-                        >
-                          <td className="border-r border-border/40 px-3 py-2 font-mono text-[10px] text-muted-foreground/40">
-                            {i + 1}
-                          </td>
-                          {result.fields.map((f) => {
-                            const val = row[f.name];
-                            const display =
-                              val === null
-                                ? "NULL"
-                                : val === undefined
-                                ? ""
-                                : typeof val === "object"
-                                ? JSON.stringify(val)
-                                : String(val);
-                            return (
-                              <td
-                                key={f.name}
-                                className={cn(
-                                  "max-w-xs truncate border-r border-border/40 px-3 py-2 font-mono",
-                                  val === null && "italic text-muted-foreground/40",
-                                )}
-                                title={display}
-                              >
-                                {display}
-                              </td>
-                            );
-                          })}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
+                ) : query.data ? (
+                  <ResultView result={query.data} />
+                ) : (
+                  <Message
+                    icon={<Terminal className="size-5" />}
+                    text={selected ? "Write a query, then press Run." : "Choose a connection to get started."}
+                  />
+                )}
+              </div>
+            </section>
+          </>
+        )}
       </div>
     </ErrorBoundary>
+  );
+}
+
+function Message({ icon, text }: { icon: React.ReactNode; text: string }): React.ReactElement {
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center text-[13px] text-muted-foreground">
+      <span aria-hidden="true">{icon}</span>
+      {text}
+    </div>
+  );
+}
+
+function display(value: unknown): string {
+  if (value === null) return "NULL";
+  if (value === undefined) return "";
+  return typeof value === "object" ? JSON.stringify(value) : String(value);
+}
+
+const CELL = "border-r border-b border-border/60 px-3 py-2 text-left font-mono";
+
+function ResultView({ result }: { result: QueryResult }): React.ReactElement {
+  if (result.fields.length === 0) {
+    return (
+      <p className="m-4 flex items-center gap-2.5 rounded-md border border-success/30 bg-success/10 p-3 text-[13px] text-success">
+        <CircleCheck className="size-4 shrink-0" aria-hidden="true" />
+        {result.command} finished. {plural(result.rowCount, "row")} affected.
+      </p>
+    );
+  }
+  if (result.rows.length === 0) {
+    return <Message icon={<CircleCheck className="size-5" />} text="The query ran and returned no rows." />;
+  }
+  return (
+    // Separate borders: collapsed ones scroll away from a sticky header
+    <table className="min-w-full border-separate border-spacing-0 text-xs">
+      <thead className="sticky top-0 z-10 bg-panel-2 text-muted-foreground">
+        <tr>
+          <th scope="col" className={cn(CELL, "w-10 font-medium")}><span className="sr-only">Row</span></th>
+          {result.fields.map((f, i) => (
+            <th key={`${i}-${f.name}`} scope="col" translate="no" className={cn(CELL, "font-medium whitespace-nowrap")}>{f.name}</th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {result.rows.map((row, i) => (
+          <tr key={i} className="hover:bg-panel-2">
+            <td className={cn(CELL, "text-right text-muted-foreground tabular-nums")}>{i + 1}</td>
+            {result.fields.map((f, j) => {
+              const text = display(row[f.name]);
+              return (
+                <td
+                  key={`${j}-${f.name}`}
+                  title={text}
+                  className={cn(CELL, "max-w-xs truncate", row[f.name] === null && "text-muted-foreground italic")}
+                >
+                  {text}
+                </td>
+              );
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

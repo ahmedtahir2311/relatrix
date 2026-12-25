@@ -68,14 +68,14 @@ export function ExportHistory({ schemaId, limit }: Props): React.ReactElement {
               <div>
                 <div className="flex items-center gap-2">
                   <span className="font-mono text-xs">{j.schemaName}</span>
-                  <Badge variant="secondary" className="text-[10px]">
+                  <Badge variant="secondary" className="text-[11px]">
                     {j.config.exportFormat}
                   </Badge>
-                  <Badge variant="secondary" className="text-[10px]">
+                  <Badge variant="secondary" className="text-[11px]">
                     seed {j.config.seed}
                   </Badge>
                 </div>
-                <div className="text-[10px] text-muted-foreground">
+                <div className="text-[11px] text-muted-foreground">
                   {formatNumber(j.rowsGenerated)} rows ·{" "}
                   {j.exportInfo?.fileSizeBytes != null
                     ? `${formatBytes(j.exportInfo.fileSizeBytes)} · `
@@ -94,7 +94,7 @@ export function ExportHistory({ schemaId, limit }: Props): React.ReactElement {
                     onDownload(j.id, j.exportInfo?.fileName, j.config.exportFormat)
                   }
                 >
-                  <Download className="mr-1 h-3 w-3" />
+                  <Download className="h-3 w-3" />
                   Download
                 </Button>
               )}
