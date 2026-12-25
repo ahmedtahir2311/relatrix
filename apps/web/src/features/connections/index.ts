@@ -3,4 +3,4 @@
 export { useConnectionsList, useExecuteQuery } from "./hooks/use-connections";
 export { ConnectionForm } from "./components/connection-form";
 export { ConnectionList } from "./components/connection-list";
-export { dialectLabel } from "./lib/dialects";
+export { DIALECTS, dialectLabel } from "./lib/dialects";

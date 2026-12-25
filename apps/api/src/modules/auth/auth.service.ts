@@ -11,6 +11,7 @@ import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
 import { eq, and, gt, isNull } from 'drizzle-orm';
 import { DrizzleService } from '../../database/drizzle.service';
+import { isUniqueViolation } from '../../database/errors';
 import { passwordResetTokens } from '../../database/schema';
 import { RedisService } from '../../redis/redis.service';
 import { UsersService, toUser } from '../users';
@@ -33,6 +34,16 @@ import {
 const BCRYPT_ROUNDS = 12;
 const RESET_TOKEN_EXPIRES_MINUTES = 60;
 
+/**
+ * Two requests can both find an email free; the unique index stops the second
+ * one. Answers 409 for it, like the check does.
+ */
+function rethrowTaken(message: string) {
+  return (err: unknown): never => {
+    throw isUniqueViolation(err) ? new ConflictException(message) : err;
+  };
+}
+
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
@@ -52,9 +63,12 @@ export class AuthService {
     if (existing) throw new ConflictException('An account with this email already exists');
 
     const passwordHash = await bcrypt.hash(dto.password, BCRYPT_ROUNDS);
-    const user = await this.users.create({ email: dto.email, name: dto.name, passwordHash });
+    const user = await this.users
+      .create({ email: dto.email, name: dto.name, passwordHash })
+      .catch(rethrowTaken('An account with this email already exists'));
 
-    await this.email.sendWelcome(user.email, user.name);
+    // Not awaited: the answer shouldn't wait for the mail server
+    void this.email.sendWelcome(user.email, user.name);
 
     return this.startSession(user);
   }
@@ -133,11 +147,13 @@ export class AuthService {
       }
     }
 
-    const updated = await this.users.update(userId, {
-      ...(dto.name && { name: dto.name }),
-      ...(dto.email && { email: dto.email }),
-      ...(dto.avatarUrl !== undefined && { avatarUrl: dto.avatarUrl }),
-    });
+    const updated = await this.users
+      .update(userId, {
+        ...(dto.name && { name: dto.name }),
+        ...(dto.email && { email: dto.email }),
+        ...(dto.avatarUrl !== undefined && { avatarUrl: dto.avatarUrl }),
+      })
+      .catch(rethrowTaken('This email is already taken'));
 
     return toUser(updated);
   }
@@ -168,7 +184,8 @@ export class AuthService {
       expiresAt,
     });
 
-    await this.email.sendPasswordReset(user.email, rawToken);
+    // Not awaited: the wait would tell which emails exist
+    void this.email.sendPasswordReset(user.email, rawToken);
   }
 
   // ── Reset password ─────────────────────────────────────────────────────────

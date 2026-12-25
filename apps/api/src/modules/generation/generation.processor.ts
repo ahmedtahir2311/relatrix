@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Job } from 'bullmq';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, ne } from 'drizzle-orm';
 import { DrizzleService } from '../../database/drizzle.service';
 import { generationJobs, dbConnections } from '../../database/schema';
 import type { GenerationJobConfig } from '@relatrix/contracts';
@@ -34,7 +34,9 @@ export class GenerationProcessor extends WorkerHost {
   async process(job: Job<GenerationJobData>): Promise<void> {
     const { jobId, userId, config, schemaName } = job.data;
 
-    await this.patchJob(jobId, { status: 'running', startedAt: new Date() });
+    // Each write to the job is refused once it is cancelled, so the work
+    // stops at the next one
+    if (!(await this.patchJob(jobId, { status: 'running', startedAt: new Date() }))) return;
 
     try {
       // Load schema with tables + columns + relationships
@@ -81,7 +83,7 @@ export class GenerationProcessor extends WorkerHost {
         0,
       );
 
-      const engine = new FakerEngine(config.seed);
+      const engine = new FakerEngine(config.seed, config.locale);
       const generatedData: GeneratedData = new Map();
       let totalGenerated = 0;
 
@@ -101,7 +103,7 @@ export class GenerationProcessor extends WorkerHost {
           percentComplete: Math.round((totalGenerated / totalRows) * 90),
         });
 
-        await this.patchJob(jobId, { rowsGenerated: totalGenerated });
+        if (!(await this.patchJob(jobId, { rowsGenerated: totalGenerated }))) return;
       }
 
       // ── Export phase ────────────────────────────────────────────────────────
@@ -121,12 +123,13 @@ export class GenerationProcessor extends WorkerHost {
         userId,
       );
 
-      await this.patchJob(jobId, {
+      const saved = await this.patchJob(jobId, {
         status: 'completed',
         rowsGenerated: totalGenerated,
         exportInfo,
         completedAt: new Date(),
       });
+      if (!saved) return;
 
       this.gateway.emitCompleted(jobId, { rowsGenerated: totalGenerated });
       this.logger.log(`Job ${jobId} completed — ${totalGenerated} rows`);
@@ -156,7 +159,7 @@ export class GenerationProcessor extends WorkerHost {
     const downloadUrl = `/api/generation/jobs/${jobId}/export`;
 
     if (config.exportFormat === 'SQL') {
-      const sql = formatSQL(tables, data);
+      const sql = formatSQL(tables, data, config.dialect);
       return {
         format: 'SQL',
         fileName: `${baseName}.sql`,
@@ -215,7 +218,7 @@ export class GenerationProcessor extends WorkerHost {
       });
 
       const driver = await this.driverFactory.createFromConnection(conn);
-      const sql = formatSQL(tables, data);
+      const sql = formatSQL(tables, data, conn.dialect);
       try {
         await driver.executeSql(sql);
       } finally {
@@ -239,10 +242,13 @@ export class GenerationProcessor extends WorkerHost {
     throw new Error(`Unknown export format: ${config.exportFormat}`);
   }
 
-  private async patchJob(jobId: string, patch: Record<string, unknown>) {
-    await this.db.db
+  /** Returns false, and changes nothing, when the job is cancelled or gone. */
+  private async patchJob(jobId: string, patch: Record<string, unknown>): Promise<boolean> {
+    const updated = await this.db.db
       .update(generationJobs)
       .set(patch)
-      .where(eq(generationJobs.id, jobId));
+      .where(and(eq(generationJobs.id, jobId), ne(generationJobs.status, 'cancelled')))
+      .returning({ id: generationJobs.id });
+    return updated.length > 0;
   }
 }

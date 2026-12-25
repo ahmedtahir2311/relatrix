@@ -28,6 +28,7 @@ export function topologicalSortTables<T extends TopoSortTable>(
 
   for (const rel of relationships) {
     if (rel.sourceTableId === rel.targetTableId) continue; // skip self-refs
+    if (!inDegree.has(rel.sourceTableId) || !inDegree.has(rel.targetTableId)) continue; // broken link
     // targetTable provides a value that sourceTable references → target must come first
     adj.get(rel.targetTableId)?.push(rel.sourceTableId);
     inDegree.set(rel.sourceTableId, (inDegree.get(rel.sourceTableId) ?? 0) + 1);

@@ -7,6 +7,7 @@ import { cn, plural } from "@/lib/utils";
 import { useCreateColumn, useCreateTable } from "../hooks/use-schemas";
 import { useSchemaDeletion } from "../hooks/use-schema-deletion";
 import { TABLE_COLORS } from "../lib/constants";
+import { freeNumberedName } from "../lib/free-name";
 import { useSchemaEditorStore } from "../stores/schema.store";
 import { PanelRail } from "./panel-rail";
 import type { Schema } from "@relatrix/contracts";
@@ -52,7 +53,7 @@ export function TablePanel({ schema, onUndo, collapsed, onToggle }: Props): Reac
             disabled={createTable.isPending}
             onClick={() =>
               createTable.mutate({
-                name: `new_table_${schema.tables.length + 1}`,
+                name: freeNumberedName("new_table_", schema.tables.length + 1, schema.tables),
                 color: TABLE_COLORS[schema.tables.length % TABLE_COLORS.length],
               })
             }
@@ -109,7 +110,7 @@ export function TablePanel({ schema, onUndo, collapsed, onToggle }: Props): Reac
               onClick={() =>
                 createColumn.mutate({
                   tableId: selected.id,
-                  name: `column_${selected.columns.length + 1}`,
+                  name: freeNumberedName("column_", selected.columns.length + 1, selected.columns),
                   dataType: "VARCHAR",
                   isPrimaryKey: false,
                   isNullable: true,

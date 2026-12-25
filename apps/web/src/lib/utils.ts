@@ -21,13 +21,12 @@ export function formatBytes(bytes: number): string {
 export function formatDuration(ms: number): string {
   if (ms < 1000) return `${Math.round(ms)}ms`;
   const s = ms / 1000;
-  if (s < 60) return `${s.toFixed(1)}s`;
-  const m = Math.floor(s / 60);
-  const rs = Math.round(s - m * 60);
-  if (m < 60) return `${m}m ${rs}s`;
-  const h = Math.floor(m / 60);
-  const rm = m - h * 60;
-  return `${h}h ${rm}m`;
+  if (s < 59.95) return `${s.toFixed(1)}s`;
+  // Round first: rounding what is left after the minutes could give 60
+  const seconds = Math.round(s);
+  const m = Math.floor(seconds / 60);
+  if (m < 60) return `${m}m ${seconds % 60}s`;
+  return `${Math.floor(m / 60)}h ${m % 60}m`;
 }
 
 export function uid(prefix = "id"): string {

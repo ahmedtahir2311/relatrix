@@ -13,6 +13,7 @@ import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { TooltipIconButton } from "@/components/ui/tooltip-icon-button";
 import {
   ColumnForm,
+  freeCopyName,
   PropertyPanel,
   SchemaCanvas,
   SqlDrawer,
@@ -77,11 +78,23 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
     const table = schema.data?.tables.find((t) => t.id === selTableId);
     if (!table) return;
     createTable.mutate({
-      name: `${table.name}_copy`,
+      name: freeCopyName(table.name, schema.data?.tables ?? []),
       displayName: `${table.displayName} (copy)`,
       color: table.color,
       positionX: table.positionX + 60,
       positionY: table.positionY + 60,
+      // Relationships aren't copied, so nothing in the copy is a foreign key
+      columns: table.columns.map((c) => ({
+        name: c.name,
+        dataType: c.dataType,
+        isPrimaryKey: c.isPrimaryKey,
+        isNullable: c.isNullable,
+        isUnique: c.isUnique,
+        isForeignKey: false,
+        defaultValue: c.defaultValue,
+        fakerProvider: c.fakerProvider,
+        position: c.position,
+      })),
     });
   };
 

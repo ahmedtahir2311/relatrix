@@ -74,6 +74,15 @@ describe("GenerationPanel", () => {
     expect(posts()[0].body).toMatchObject({ exportFormat: "CSV", seed: 7, batchSize: 500 });
   });
 
+  it("sends the database for a SQL file and the language", async () => {
+    const { posts } = open();
+    await choose(screen.getByRole("combobox"), "MySQL");
+    click("Advanced");
+    await choose(screen.getAllByRole("combobox")[1], "German");
+    click("Estimate");
+    await waitFor(() => expect(posts()[0]?.body).toMatchObject({ exportFormat: "SQL", dialect: "mysql", locale: "de" }));
+  });
+
   it("refuses a batch size out of range", async () => {
     const { posts } = open();
     click("Advanced");

@@ -83,7 +83,7 @@ describe("TablePanel", () => {
   });
 
   // The name comes from the number of tables, so deleting one repeats a name
-  it.fails("BUG: gives a new table a name that is free", async () => {
+  it("gives a new table a name that is free", async () => {
     const calls = api();
     open(shop({ tables: [table("new_table_2")], relationships: [] }));
     click("Add table");
@@ -206,7 +206,7 @@ describe("SchemaCanvas", () => {
   // React Flow 11 ends a drag with { dragging: false } and no position
   // (updateNodePositions(items, false, false) in @reactflow/core), and the
   // canvas skips changes without one: the move is lost on reload
-  it.fails("BUG: saves where a dragged table was dropped", async () => {
+  it("saves where a dragged table was dropped", async () => {
     const calls = api();
     open();
     act(() => canvas().onNodesChange([{ id: "users", type: "position", dragging: true, position: { x: 5, y: 6 } }]));

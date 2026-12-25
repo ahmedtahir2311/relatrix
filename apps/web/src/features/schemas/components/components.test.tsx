@@ -197,14 +197,23 @@ describe("SqlDrawer", () => {
   });
 
   // The constraint check matches the start of the column's name
-  it.fails("BUG: keeps columns whose names start with a keyword", async () => {
+  it("keeps columns whose names start with a keyword", async () => {
     const { find } = await run("CREATE TABLE t (unique_code TEXT, check_in DATE, index_no INT)");
     expect(find("t")?.columns.map((c) => c.name)).toEqual(["unique_code", "check_in", "index_no"]);
   });
 
   // Splits on the space (and comma) inside the quotes
-  it.fails("BUG: keeps a quoted default whole", async () => {
+  it("keeps a quoted default whole", async () => {
     const { find } = await run("CREATE TABLE t (label TEXT DEFAULT 'not set')");
     expect(find("t")?.columns[0].defaultValue).toBe("'not set'");
+  });
+
+  it("does not split or read into quoted text", async () => {
+    const { find } = await run("CREATE TABLE t (a TEXT DEFAULT 'x, y (z', b TEXT DEFAULT 'NOT NULL UNIQUE', c INT)");
+    expect(find("t")?.columns).toMatchObject([
+      { name: "a", defaultValue: "'x, y (z'" },
+      { name: "b", isNullable: true, isUnique: false },
+      { name: "c", dataType: "INTEGER" },
+    ]);
   });
 });

@@ -1,13 +1,38 @@
 import { z } from 'zod';
 import {
+  DB_DIALECTS,
   EXPORT_FORMATS,
   paginationQuerySchema,
+  type DbDialect,
   type ExportFormat,
   type GenerationJobStatus,
 } from './common';
 
 /** Most rows one table can get in a single job. */
 export const MAX_ROWS_PER_TABLE = 10_000;
+
+/** The languages generated names, addresses and so on can be in, by Faker's locale code. */
+export const GENERATION_LOCALES = {
+  en: 'English',
+  en_US: 'English (United States)',
+  en_GB: 'English (United Kingdom)',
+  en_IN: 'English (India)',
+  ar: 'Arabic',
+  zh_CN: 'Chinese (Simplified)',
+  nl: 'Dutch',
+  fr: 'French',
+  de: 'German',
+  it: 'Italian',
+  ja: 'Japanese',
+  ko: 'Korean',
+  pl: 'Polish',
+  pt_BR: 'Portuguese (Brazil)',
+  ru: 'Russian',
+  es: 'Spanish',
+  tr: 'Turkish',
+  ur: 'Urdu',
+} as const;
+export type GenerationLocale = keyof typeof GENERATION_LOCALES;
 
 export const startGenerationSchema = z
   .object({
@@ -16,8 +41,10 @@ export const startGenerationSchema = z
     tableRowCounts: z.record(z.uuid(), z.number().int().min(1).max(MAX_ROWS_PER_TABLE)).default({}),
     batchSize: z.number().int().min(1).max(10_000).default(10),
     exportFormat: z.enum(EXPORT_FORMATS).default('SQL'),
+    /** For SQL files. DIRECT_SEED uses the connection's. */
+    dialect: z.enum(DB_DIALECTS).default('postgresql'),
     connectionId: z.uuid().optional(),
-    locale: z.string().default('en'),
+    locale: z.enum(Object.keys(GENERATION_LOCALES) as GenerationLocale[]).default('en'),
     seed: z.number().int().optional(),
   })
   .refine((d) => d.exportFormat !== 'DIRECT_SEED' || !!d.connectionId, {
@@ -50,6 +77,8 @@ export interface GenerationJobConfig {
   batchSize: number;
   locale: string;
   exportFormat: ExportFormat;
+  /** Missing on jobs from before it could be chosen; those are PostgreSQL. */
+  dialect?: DbDialect;
   connectionId?: string;
 }
 

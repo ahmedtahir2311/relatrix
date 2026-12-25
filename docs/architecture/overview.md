@@ -98,4 +98,5 @@ Saving a column, for example:
 ## Further reading
 
 - [Security model](../security/security-model.md)
+- [Roadmap](../plans/roadmap.md)
 - [Decisions](../decisions/README.md)

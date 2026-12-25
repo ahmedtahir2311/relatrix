@@ -10,11 +10,11 @@ import { ColumnForm } from "./column-form";
 const server = startServer();
 const editor = () => useSchemaEditorStore.getState();
 
-function open(reply = () => ok({ ...shop() })) {
+function open(reply = () => ok({ ...shop() }), schema = shop()) {
   const { calls, handler } = recordCalls(reply);
   server.use(handler);
   editor().selectColumn("orders", "orders.user_id");
-  renderUi(<ColumnForm schema={shop()} />);
+  renderUi(<ColumnForm schema={schema} />);
   return calls;
 }
 
@@ -68,7 +68,7 @@ describe("ColumnForm", () => {
 
   // The draft keeps the provider picked for the old type (text for an
   // INTEGER column, for example), and the select no longer shows it
-  it.fails("BUG: drops the fake data provider when the type no longer offers it", async () => {
+  it("drops the fake data provider when the type no longer offers it", async () => {
     const calls = open();
     await choose(screen.getAllByRole("combobox")[0], "TEXT");
     const [typeSelect, provider] = screen.getAllByRole("combobox");
@@ -77,6 +77,14 @@ describe("ColumnForm", () => {
     click("Save column");
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0].body).toMatchObject({ fakerProvider: null });
+  });
+
+  it("keeps a provider saved under an old name", async () => {
+    const s = shop();
+    s.tables[1].columns.find((c) => c.name === "user_id")!.fakerProvider = "datatype.uuid";
+    const calls = open(undefined, s);
+    click("Save column");
+    await waitFor(() => expect(calls[0]?.body).toMatchObject({ fakerProvider: "datatype.uuid" }));
   });
 
   it("links the labels to the inputs", () => {

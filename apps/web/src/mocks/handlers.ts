@@ -115,6 +115,11 @@ function makeSession(user: (typeof DUMMY_USERS)[number]): AuthSession {
   };
 }
 
+/** The user ID in a mock token: `<kind>_<user ID>_<time>`. The ID may contain "_" itself. */
+function userIdOf(token: string): string {
+  return token.replace(/^(mock_refresh|mock|reset)_/, "").replace(/_\d+$/, "");
+}
+
 export const handlers = [
   // ── Auth ──────────────────────────────────────────────────
   http.post("/api/auth/sign-in", async ({ request }) => {
@@ -150,7 +155,7 @@ export const handlers = [
     if (!token.startsWith("mock_refresh_")) {
       return fail("INVALID_TOKEN", "Refresh token is invalid or expired", 401);
     }
-    const userId = token.split("_")[2];
+    const userId = userIdOf(token);
     const found = DUMMY_USERS.find((u) => u.id === userId);
     if (!found) return fail("INVALID_TOKEN", "Refresh token is invalid or expired", 401);
     return ok(makeSession(found), "Session refreshed");
@@ -162,7 +167,7 @@ export const handlers = [
     const auth = request.headers.get("authorization") ?? "";
     if (!auth.startsWith("Bearer ")) return fail("UNAUTHENTICATED", "No session", 401);
     const token = auth.slice(7);
-    const userId = token.split("_")[1];
+    const userId = userIdOf(token);
     const found = DUMMY_USERS.find((u) => u.id === userId);
     if (!found) return fail("UNAUTHENTICATED", "Session not found", 401);
     return ok({
@@ -179,7 +184,7 @@ export const handlers = [
     const auth = request.headers.get("authorization") ?? "";
     if (!auth.startsWith("Bearer ")) return fail("UNAUTHENTICATED", "No session", 401);
     const token = auth.slice(7);
-    const userId = token.split("_")[1];
+    const userId = userIdOf(token);
     const found = DUMMY_USERS.find((u) => u.id === userId);
     if (!found) return fail("UNAUTHENTICATED", "Session not found", 401);
     const body = (await request.json()) as UpdateProfileRequest;
@@ -205,7 +210,7 @@ export const handlers = [
     const auth = request.headers.get("authorization") ?? "";
     if (!auth.startsWith("Bearer ")) return fail("UNAUTHENTICATED", "No session", 401);
     const token = auth.slice(7);
-    const userId = token.split("_")[1];
+    const userId = userIdOf(token);
     const found = DUMMY_USERS.find((u) => u.id === userId);
     if (!found) return fail("UNAUTHENTICATED", "Session not found", 401);
     const body = (await request.json()) as ChangePasswordRequest;
@@ -237,7 +242,7 @@ export const handlers = [
     if (!body.token.startsWith("reset_")) {
       return fail("INVALID_TOKEN", "Reset link is invalid or expired", 400);
     }
-    const userId = body.token.split("_")[1];
+    const userId = userIdOf(body.token);
     if (userId === "unknown") {
       return fail("INVALID_TOKEN", "Reset link is invalid or expired", 400);
     }
@@ -343,7 +348,13 @@ export const handlers = [
       color: body.color ?? "#6366f1",
       positionX: body.positionX ?? 200 + Math.random() * 100,
       positionY: body.positionY ?? 200 + Math.random() * 100,
-      columns: [], // like the API: a new table starts empty
+      columns: body.columns.map((c) => ({
+        ...c,
+        id: crypto.randomUUID(),
+        tableId,
+        defaultValue: c.defaultValue ?? null,
+        fakerProvider: c.fakerProvider ?? null,
+      })),
     });
     schema.updatedAt = new Date().toISOString();
     return ok(schema);

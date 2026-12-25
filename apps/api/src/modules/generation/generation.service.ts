@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { DrizzleService } from '../../database/drizzle.service';
 import { EXPORT_CONTENT_KEYS, generationJobs, type StoredExportInfo } from '../../database/schema';
 import { Paginated } from '../../common/paginated';
@@ -95,6 +95,7 @@ export class GenerationService {
       batchSize: dto.batchSize,
       locale: dto.locale,
       exportFormat: dto.exportFormat,
+      dialect: dto.dialect,
       connectionId: dto.connectionId,
     };
 
@@ -178,12 +179,14 @@ export class GenerationService {
       }
     }
 
-    await this.db.db
+    // The worker may have finished it in the meantime; then it stays as it is
+    const [cancelled] = await this.db.db
       .update(generationJobs)
       .set({ status: 'cancelled', completedAt: new Date() })
-      .where(eq(generationJobs.id, id));
+      .where(and(eq(generationJobs.id, id), inArray(generationJobs.status, ['pending', 'running'])))
+      .returning({ id: generationJobs.id });
 
-    return { id, status: 'cancelled' };
+    return { id, status: cancelled ? 'cancelled' : (await this.getOne(id, userId)).status };
   }
 
   private async loadSchema(schemaId: string, userId: string) {

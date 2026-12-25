@@ -59,14 +59,28 @@ describe('schemas', () => {
     });
 
     // _ is a wildcard in ILIKE and the most common separator in these names
-    it.failing('BUG: search takes _ literally', async () => {
+    it('search takes _ literally', async () => {
       await create('user_data');
       await create('userXdata');
       expect((await user.get('/schemas?search=user_data')).body.meta.total).toBe(1);
     });
+    it.each(['%', '\\\\'])('search takes %s literally', async (search) => {
+      await create('user_data');
+      expect((await user.get(`/schemas?search=${encodeURIComponent(search)}`).expect(200)).body.meta.total).toBe(0);
+    });
   });
 
   describe('tables', () => {
+    it('adds one with its columns, or nothing if a column is refused', async () => {
+      const { id } = await create();
+      const cols = [{ name: 'id', dataType: 'UUID', isPrimaryKey: true, isNullable: false }, { name: 'email', position: 1 }];
+      const added = (await user.post(`/schemas/${id}/tables`, { name: 'users', columns: cols }).expect(201)).body.data as Schema;
+      expect(added.version).toBe(2);
+      expect(added.tables[0].columns).toMatchObject([cols[0], { name: 'email', dataType: 'TEXT' }]);
+      await user.post(`/schemas/${id}/tables`, { name: 'x', columns: [{ name: '1 bad' }] }).expect(400);
+      expect((await user.get(`/schemas/${id}`)).body.data.tables).toHaveLength(1);
+    });
+
     it('adds with defaults, updates and deletes, bumping the version', async () => {
       const { id } = await create();
       const added = (await user.post(`/schemas/${id}/tables`, { name: 'users' }).expect(201)).body.data as Schema;
@@ -168,7 +182,18 @@ describe('schemas', () => {
     });
 
     // Tables and relationships missing from a save are deleted; columns are not
-    it.failing('BUG: removes a column that is missing from the save (undo depends on it)', async () => {
+    it('removes every column of a table saved without any, and moves one between tables', async () => {
+      const { schema, id, body } = await createShop(user);
+      const email = body.tables.find((x) => x.id === id.users)!.columns[1];
+      const tables = body.tables.map((x) =>
+        x.id === id.everything ? { ...x, columns: [email] } : x.id === id.orders ? { ...x, columns: [] } : { ...x, columns: x.columns.slice(0, 1) },
+      );
+      const saved = (await user.put(`/schemas/${schema.id}`, { ...body, tables, relationships: [] }).expect(200)).body.data as Schema;
+      const names = Object.fromEntries(saved.tables.map((x) => [x.name, x.columns.map((c) => c.name)]));
+      expect(names).toEqual({ users: ['id'], orders: [], everything: ['email'] });
+    });
+
+    it('removes a column that is missing from the save (undo depends on it)', async () => {
       const { schema, id, body } = await createShop(user);
       const tables = body.tables.map((x) => (x.id === id.users ? { ...x, columns: x.columns.slice(0, 1) } : x));
       const saved = (await user.put(`/schemas/${schema.id}`, { ...body, tables }).expect(200)).body.data as Schema;

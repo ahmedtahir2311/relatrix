@@ -10,6 +10,8 @@ function detectCycles(schema: Schema): string[][] {
   schema.tables.forEach((t) => adj.set(t.id, []));
   schema.relationships.forEach((r) => {
     if (r.relationshipType === "MANY_TO_MANY") return;
+    // A row can point at another row of its own table; that orders nothing
+    if (r.sourceTableId === r.targetTableId) return;
     // target = parent (referenced side), source = child (FK-holding side) —
     // edges point parent → child, the same direction generation/migration
     // ordering depends on, so a cycle here means those can't be sorted.

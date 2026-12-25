@@ -19,3 +19,4 @@ export { SqlDrawer } from "./components/sql-drawer";
 export { TablePanel } from "./components/table-panel";
 export { ValidationBar } from "./components/validation-bar";
 export { validateSchema } from "./lib/schema-validation";
+export { freeCopyName } from "./lib/free-name";

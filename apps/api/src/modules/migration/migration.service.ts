@@ -54,7 +54,8 @@ export class MigrationService {
     });
 
     const tableMap = new Map(tables.map((t) => [t.id, t]));
-    const totalStatements = sql.split(';').filter((s) => s.trim().length > 0).length;
+    // Each starts a line; safe mode may wrap one in a check, after a quote
+    const totalStatements = sql.match(/^'?(CREATE|ALTER|DROP)\b/gm)?.length ?? 0;
 
     return {
       fullSql: sql,

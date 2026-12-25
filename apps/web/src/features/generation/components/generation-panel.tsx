@@ -16,20 +16,22 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useConnectionsList } from "@/features/connections";
+import { DIALECTS, useConnectionsList } from "@/features/connections";
 import {
   useEstimateGeneration,
   useStartGeneration,
 } from "../hooks/use-generations";
 import { useGenerationStore } from "../stores/generation.store";
-import { DEFAULT_BATCH_SIZE, DEFAULT_LOCALES, DEFAULT_SEED } from "../lib/constants";
+import { DEFAULT_BATCH_SIZE, DEFAULT_SEED } from "../lib/constants";
 import { formatBytes, formatDuration, formatNumber } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import { EstimateDialog } from "./estimate-dialog";
-import { MAX_ROWS_PER_TABLE } from "@relatrix/contracts";
+import { GENERATION_LOCALES, MAX_ROWS_PER_TABLE } from "@relatrix/contracts";
 import type {
+  DbDialect,
   ExportFormat,
   GenerationEstimate,
+  GenerationLocale,
   Schema,
   StartGenerationRequest,
 } from "@relatrix/contracts";
@@ -40,10 +42,10 @@ interface Props {
 }
 
 const FORMATS: Array<{ id: ExportFormat; label: string; desc: string; icon: React.ReactNode }> = [
-  { id: "SQL", label: "SQL dump", desc: "PostgreSQL INSERT statements", icon: <FileCode2 className="h-4 w-4" /> },
+  { id: "SQL", label: "SQL dump", desc: "INSERT statements", icon: <FileCode2 className="h-4 w-4" /> },
   { id: "CSV", label: "CSV", desc: "One file per table", icon: <FileSpreadsheet className="h-4 w-4" /> },
   { id: "JSON", label: "JSON", desc: "Full schema + data", icon: <FileJson className="h-4 w-4" /> },
-  { id: "DIRECT_SEED", label: "Direct seed", desc: "Stream into PostgreSQL", icon: <Database className="h-4 w-4" /> },
+  { id: "DIRECT_SEED", label: "Direct seed", desc: "Insert into your database", icon: <Database className="h-4 w-4" /> },
 ];
 
 export function GenerationPanel({ schema, onJobStarted }: Props): React.ReactElement {
@@ -54,7 +56,8 @@ export function GenerationPanel({ schema, onJobStarted }: Props): React.ReactEle
 
   const [seed, setSeed] = useState(DEFAULT_SEED);
   const [batchSize, setBatchSize] = useState(DEFAULT_BATCH_SIZE);
-  const [locale, setLocale] = useState("en_US");
+  const [locale, setLocale] = useState<GenerationLocale>("en");
+  const [dialect, setDialect] = useState<DbDialect>("postgresql");
   const [format, setFormat] = useState<ExportFormat>("SQL");
   const [connectionId, setConnectionId] = useState<string | undefined>();
   const [estimate, setEstimate] = useState<GenerationEstimate | null>(null);
@@ -78,6 +81,7 @@ export function GenerationPanel({ schema, onJobStarted }: Props): React.ReactEle
     batchSize,
     locale,
     exportFormat: format,
+    dialect,
     connectionId: format === "DIRECT_SEED" ? connectionId : undefined,
   };
 
@@ -184,6 +188,21 @@ export function GenerationPanel({ schema, onJobStarted }: Props): React.ReactEle
           ))}
         </div>
 
+        {format === "SQL" && (
+          <Field label="Database" className="mt-4">
+            <Select value={dialect} onValueChange={(v) => setDialect(v as DbDialect)}>
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {DIALECTS.map((d) => (
+                  <SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+        )}
+
         {format === "DIRECT_SEED" && (
           <>
           <Field label="Target connection" error={connError} className="mt-4">
@@ -267,16 +286,14 @@ export function GenerationPanel({ schema, onJobStarted }: Props): React.ReactEle
                 className="tabular-nums"
               />
             </Field>
-            <Field label="Locale" hint="Language style for names, addresses, etc.">
-              <Select value={locale} onValueChange={setLocale}>
-                <SelectTrigger className="w-full font-mono">
+            <Field label="Language" hint="For names, addresses and similar text">
+              <Select value={locale} onValueChange={(v) => setLocale(v as GenerationLocale)}>
+                <SelectTrigger className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {DEFAULT_LOCALES.map((l) => (
-                    <SelectItem key={l} value={l} className="font-mono">
-                      {l}
-                    </SelectItem>
+                  {Object.entries(GENERATION_LOCALES).map(([code, label]) => (
+                    <SelectItem key={code} value={code}>{label}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>

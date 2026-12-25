@@ -17,6 +17,7 @@ import { LayoutGrid, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCreateColumn, useCreateTable, useReplaceSchema, useUpdateTable } from "../hooks/use-schemas";
 import { useSchemaDeletion } from "../hooks/use-schema-deletion";
+import { freeNumberedName } from "../lib/free-name";
 import { useSchemaEditorStore } from "../stores/schema.store";
 import { useGenerationStore } from "@/features/generation";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
@@ -156,10 +157,10 @@ export function SchemaCanvas({ schema, onUndo }: CanvasProps): React.ReactElemen
 
   const confirmCreate = useCallback((): void => {
     if (!prompt) return;
-    const name = promptName.trim() || `table_${schema.tables.length + 1}`;
+    const name = promptName.trim() || freeNumberedName("table_", schema.tables.length + 1, schema.tables);
     createTable.mutate({ name, positionX: prompt.flowX, positionY: prompt.flowY });
     setPrompt(null);
-  }, [prompt, promptName, schema.tables.length, createTable]);
+  }, [prompt, promptName, schema.tables, createTable]);
 
   useKeyboardShortcuts([
     {
@@ -227,11 +228,13 @@ export function SchemaCanvas({ schema, onUndo }: CanvasProps): React.ReactElemen
     (changes: NodeChange[]) => {
       applyNodeChanges(changes, nodes);
       changes.forEach((ch) => {
-        if (ch.type === "position" && ch.position) {
-          stagePosition(ch.id, ch.position.x, ch.position.y);
-          if (ch.dragging === false) {
-            updateTable.mutate({ id: ch.id, positionX: ch.position.x, positionY: ch.position.y });
-          }
+        if (ch.type !== "position") return;
+        if (ch.position) stagePosition(ch.id, ch.position.x, ch.position.y);
+        if (ch.dragging === false) {
+          // The change that ends a drag has no position: the last one staged
+          // is where the table was dropped
+          const dropped = useSchemaEditorStore.getState().pendingTablePositions[ch.id];
+          if (dropped) updateTable.mutate({ id: ch.id, positionX: dropped.x, positionY: dropped.y });
         }
       });
     },

@@ -31,6 +31,11 @@ import {
 } from '@relatrix/contracts';
 import type { FullSchemaRow, SchemaSummaryRow } from './schema.presenter';
 
+/** Makes LIKE's wildcards (% and _) match only themselves. */
+function escapeLike(text: string): string {
+  return text.replace(/[\\%_]/g, '\\$&');
+}
+
 @Injectable()
 export class SchemasService {
   constructor(private readonly db: DrizzleService) {}
@@ -41,7 +46,7 @@ export class SchemasService {
     const { offset, limit, search } = query;
 
     const conditions = [eq(schemas.userId, userId)];
-    if (search) conditions.push(ilike(schemas.name, `%${search}%`));
+    if (search) conditions.push(ilike(schemas.name, `%${escapeLike(search)}%`));
     const where = and(...conditions);
 
     const [rows, [{ total }]] = await Promise.all([
@@ -160,7 +165,18 @@ export class SchemasService {
         await tx.delete(tables).where(eq(tables.schemaId, id));
       }
 
-      // 4 — upsert columns
+      // 4 — delete removed columns (cascades their relationships)
+      if (incomingTableIds.length > 0) {
+        const incomingColumnIds = allIncomingColumns.map((c) => c.id);
+        await tx.delete(columns).where(
+          and(
+            inArray(columns.tableId, incomingTableIds),
+            incomingColumnIds.length > 0 ? notInArray(columns.id, incomingColumnIds) : undefined,
+          ),
+        );
+      }
+
+      // 5 — upsert columns
       if (allIncomingColumns.length > 0) {
         await tx
           .insert(columns)
@@ -180,6 +196,7 @@ export class SchemasService {
           .onConflictDoUpdate({
             target: columns.id,
             set: {
+              tableId: sql`excluded.table_id`,
               name: sql`excluded.name`,
               dataType: sql`excluded.data_type`,
               isPrimaryKey: sql`excluded.is_primary_key`,
@@ -194,7 +211,7 @@ export class SchemasService {
           });
       }
 
-      // 5 — upsert relationships
+      // 6 — upsert relationships
       if (dto.relationships.length > 0) {
         await tx
           .insert(relationships)
@@ -215,7 +232,7 @@ export class SchemasService {
           });
       }
 
-      // 6 — delete removed relationships
+      // 7 — delete removed relationships
       if (incomingRelIds.length > 0) {
         await tx.delete(relationships).where(
           and(eq(relationships.schemaId, id), notInArray(relationships.id, incomingRelIds)),
@@ -337,13 +354,21 @@ export class SchemasService {
 
   async addTable(schemaId: string, userId: string, dto: CreateTableDto) {
     await this.assertOwnership(schemaId, userId);
-    await this.db.db.insert(tables).values({
-      schemaId,
-      name: dto.name,
-      displayName: dto.displayName ?? dto.name,
-      color: dto.color,
-      positionX: dto.positionX,
-      positionY: dto.positionY,
+    await this.db.db.transaction(async (tx) => {
+      const [table] = await tx
+        .insert(tables)
+        .values({
+          schemaId,
+          name: dto.name,
+          displayName: dto.displayName ?? dto.name,
+          color: dto.color,
+          positionX: dto.positionX,
+          positionY: dto.positionY,
+        })
+        .returning({ id: tables.id });
+      if (dto.columns.length > 0) {
+        await tx.insert(columns).values(dto.columns.map((c) => ({ ...c, tableId: table.id })));
+      }
     });
     await this.bumpVersion(schemaId);
     return this.buildFullSchema(schemaId);

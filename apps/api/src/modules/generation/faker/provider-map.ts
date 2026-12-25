@@ -58,12 +58,39 @@ export function valueFromNamePattern(faker: Faker, columnName: string): unknown 
   return null; // no pattern matched → caller falls back to data-type generator
 }
 
+/**
+ * Names from older Faker versions, which the column form used to offer, so
+ * saved schemas contain them; and number providers that need a range.
+ */
+const PROVIDER_OVERRIDES: Record<string, (f: Faker) => unknown> = {
+  'name.full': (f) => f.person.fullName(),
+  'name.first': (f) => f.person.firstName(),
+  'name.last': (f) => f.person.lastName(),
+  'address.street': (f) => f.location.streetAddress(),
+  'address.city': (f) => f.location.city(),
+  'random.int': (f) => f.number.int({ min: 1, max: 100_000 }),
+  'datatype.number': (f) => f.number.int({ min: 1, max: 100_000 }),
+  'datatype.float': (f) => f.number.float({ min: 0, max: 10_000, fractionDigits: 2 }),
+  'datatype.uuid': (f) => f.string.uuid(),
+  'datatype.json': () => ({}),
+  // Without a range these go far past what the column types hold
+  'number.int': (f) => f.number.int({ min: 1, max: 100_000 }),
+  'number.float': (f) => f.number.float({ min: 0, max: 10_000, fractionDigits: 2 }),
+};
+
+function hasOwn(object: object, key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(object, key);
+}
+
 export function callFakerProvider(faker: Faker, provider: string): unknown {
-  const dotIdx = provider.indexOf('.');
-  if (dotIdx === -1) return faker.lorem.word();
-  const module = provider.slice(0, dotIdx);
-  const method = provider.slice(dotIdx + 1);
-  const mod = (faker as unknown as Record<string, Record<string, () => unknown>>)[module];
-  if (!mod || typeof mod[method] !== 'function') return faker.lorem.word();
-  return mod[method]();
+  if (hasOwn(PROVIDER_OVERRIDES, provider)) return PROVIDER_OVERRIDES[provider](faker);
+
+  const [module, method, ...rest] = provider.split('.');
+  if (!method || rest.length > 0) return faker.lorem.word();
+  // Own properties only: the name comes from the user, and inherited ones
+  // (constructor, __proto__) lead out of Faker
+  const modules = faker as unknown as Record<string, Record<string, unknown>>;
+  if (!hasOwn(modules, module) || !hasOwn(modules[module], method)) return faker.lorem.word();
+  const call = modules[module][method];
+  return typeof call === 'function' ? call() : faker.lorem.word();
 }

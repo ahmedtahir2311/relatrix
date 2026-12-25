@@ -55,21 +55,21 @@ describe('callFakerProvider', () => {
     expect(typeof callFakerProvider(faker, provider)).toBe('string');
   });
 
-  it.failing('BUG: only reaches the modules of Faker, not object internals', () => {
-    expect(typeof callFakerProvider(faker, 'constructor.constructor')).toBe('string');
-  });
+  it.each(['constructor.constructor', '__proto__.toString', 'internet.constructor', 'internet.email.call'])(
+    'only reaches the modules of Faker, not object internals: %s',
+    (provider) => expect(typeof callFakerProvider(faker, provider)).toBe('string'),
+  );
 
-  // These are what the web app offers in FAKER_PROVIDERS_BY_TYPE
-  // (features/schemas/lib/constants.ts). They are names from an older Faker, so
-  // the column gets a random word, which a numeric or UUID column cannot store.
-  it.failing.each([
+  // Names from an older Faker that the column form used to offer; saved
+  // schemas still have them
+  it.each([
     ['random.int', 'number'],
     ['datatype.number', 'number'],
     ['datatype.float', 'number'],
-  ])('BUG: %s, offered in the column form, gives a %s', (provider, type) => {
+  ])('%s gives a %s', (provider, type) => {
     expect(typeof callFakerProvider(faker, provider)).toBe(type);
   });
-  it.failing('BUG: datatype.uuid, offered in the column form, gives a UUID', () => {
+  it('datatype.uuid gives a UUID', () => {
     expect(callFakerProvider(faker, 'datatype.uuid')).toMatch(/^[0-9a-f-]{36}$/);
   });
 });
@@ -99,8 +99,7 @@ describe('FakerEngine values', () => {
     expect(new Set(values(col, 300)).size).toBe(300);
   });
 
-  // `true_x7Pq` is what a BOOLEAN column gets for its third row
-  it.failing('BUG: keeps the column type once unique values run out', () => {
+  it('keeps the column type once unique values run out', () => {
     const types = new Set(values(column({ dataType: 'INTEGER', name: 'rating', isUnique: true }), 50).map((v) => typeof v));
     expect([...types]).toEqual(['number']);
   });

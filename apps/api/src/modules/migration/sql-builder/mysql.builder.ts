@@ -1,4 +1,4 @@
-import type { ColumnDef, TableDef, RelationshipDef, BuildOptions, DataType } from './types';
+import { commentText, type ColumnDef, type TableDef, type RelationshipDef, type BuildOptions, type DataType } from './types';
 import { topologicalSortTables } from '../../../common/utils/topological-sort';
 
 const MYSQL_TYPE_MAP: Record<DataType, string> = {
@@ -20,25 +20,48 @@ function q(id: string): string {
   return `\`${id.replace(/`/g, '``')}\``;
 }
 
+/** A string literal. */
+function text(value: string): string {
+  return `'${value.replace(/\\/g, '\\\\').replace(/'/g, "''")}'`;
+}
+
 function trunc(name: string, max = 64): string {
   return name.length <= max ? name : name.slice(0, max);
 }
 
+/** MySQL cannot index a TEXT column without a length, so an indexed one becomes a VARCHAR. */
+function mysqlType(col: ColumnDef): string {
+  const indexed = col.isPrimaryKey || col.isUnique || col.isForeignKey;
+  return MYSQL_TYPE_MAP[indexed && col.dataType === 'TEXT' ? 'VARCHAR' : col.dataType] ?? 'TEXT';
+}
+
 function mysqlDefault(col: ColumnDef): string | null {
-  if (col.defaultValue) return formatLiteral(col.defaultValue);
+  // Numbered by AUTO_INCREMENT, which allows no default
+  if (col.dataType === 'SERIAL') return null;
+  if (col.defaultValue) {
+    if (/^gen_random_uuid\(\)$/i.test(col.defaultValue)) return '(UUID())';
+    const literal = formatLiteral(col.defaultValue);
+    if (/^(now|current_timestamp)(\(\))?$/i.test(col.defaultValue)) return col.defaultValue;
+    // TEXT and JSON take a default only as an expression, and any other
+    // expression needs the parentheses too (MySQL 8.0.13+)
+    const isExpression = literal === col.defaultValue && /[()\s]/.test(literal) && !/^['(]/.test(literal);
+    const needsExpression = ['TEXT', 'JSON'].includes(mysqlType(col)) && !literal.startsWith('(');
+    return isExpression || needsExpression ? `(${literal})` : literal;
+  }
   if (col.dataType === 'TIMESTAMP') return 'NOW()';
   return null;
 }
 
 function formatLiteral(val: string): string {
   if (/^-?\d+(\.\d+)?$/.test(val)) return val;
+  if (/^'([^']|'')*'$/.test(val)) return val; // already quoted
   if (/^(true|false|null)$/i.test(val)) return val.toUpperCase();
   if (/[\(\)\s]/.test(val)) return val;
   return `'${val.replace(/'/g, "''")}'`;
 }
 
 function buildColumn(col: ColumnDef): string {
-  const type = MYSQL_TYPE_MAP[col.dataType] ?? 'TEXT';
+  const type = mysqlType(col);
   const autoIncrement = col.dataType === 'SERIAL' ? ' AUTO_INCREMENT' : '';
   const notNull = col.isPrimaryKey || !col.isNullable ? ' NOT NULL' : '';
   const def = mysqlDefault(col);
@@ -54,7 +77,8 @@ function buildTableConstraints(table: TableDef): string[] {
     constraints.push(`  CONSTRAINT ${q(trunc(`pk_${table.name}`))} PRIMARY KEY (${cols})`);
   }
   for (const col of table.columns) {
-    if (col.isUnique && !col.isPrimaryKey) {
+    // An AUTO_INCREMENT column must be a key
+    if ((col.isUnique || col.dataType === 'SERIAL') && !col.isPrimaryKey) {
       constraints.push(
         `  CONSTRAINT ${q(trunc(`uq_${table.name}_${col.name}`))} UNIQUE (${q(col.name)})`,
       );
@@ -72,9 +96,24 @@ export function buildTableStatement(table: TableDef, ifNotExists: boolean): stri
   );
 }
 
+/**
+ * Wraps a statement that has no IF NOT EXISTS in MySQL, so running the script
+ * again skips it. `existing` is a query that finds what the statement creates.
+ */
+function unlessExists(existing: string, statement: string): string {
+  const quoted = statement.replace(/\\/g, '\\\\').replace(/'/g, "''");
+  return (
+    `SET @relatrix_sql = IF(EXISTS(${existing}), 'DO 0',\n'${quoted}');\n` +
+    `PREPARE relatrix_stmt FROM @relatrix_sql;\n` +
+    `EXECUTE relatrix_stmt;\n` +
+    `DEALLOCATE PREPARE relatrix_stmt;`
+  );
+}
+
 function buildFkConstraint(
   tables: Map<string, TableDef>,
   rel: RelationshipDef,
+  ifNotExists: boolean,
 ): string | null {
   const srcTable = tables.get(rel.sourceTableId);
   const tgtTable = tables.get(rel.targetTableId);
@@ -87,23 +126,33 @@ function buildFkConstraint(
   const constraintName = trunc(`fk_${srcTable.name}_${srcCol.name}`);
   const onDelete = rel.onDelete === 'NO_ACTION' ? 'NO ACTION' : rel.onDelete.replace('_', ' ');
 
-  return (
+  const statement =
     `ALTER TABLE ${q(srcTable.name)}\n` +
     `  ADD CONSTRAINT ${q(constraintName)}\n` +
     `  FOREIGN KEY (${q(srcCol.name)}) REFERENCES ${q(tgtTable.name)} (${q(tgtCol.name)})\n` +
-    `  ON DELETE ${onDelete};`
+    `  ON DELETE ${onDelete};`;
+  if (!ifNotExists) return statement;
+  return unlessExists(
+    `SELECT 1 FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE()` +
+      ` AND TABLE_NAME = ${text(srcTable.name)} AND CONSTRAINT_NAME = ${text(constraintName)}`,
+    statement,
   );
 }
 
-function buildIndex(tables: Map<string, TableDef>, rel: RelationshipDef): string | null {
+function buildIndex(tables: Map<string, TableDef>, rel: RelationshipDef, ifNotExists: boolean): string | null {
   const srcTable = tables.get(rel.sourceTableId);
   if (!srcTable) return null;
   const srcCol = srcTable.columns.find((c) => c.id === rel.sourceColumnId);
   if (!srcCol) return null;
 
   const indexName = trunc(`idx_${srcTable.name}_${srcCol.name}`);
-  // MySQL 8.0.12+ supports IF NOT EXISTS on CREATE INDEX, omit for compatibility
-  return `CREATE INDEX ${q(indexName)} ON ${q(srcTable.name)} (${q(srcCol.name)});`;
+  const statement = `CREATE INDEX ${q(indexName)} ON ${q(srcTable.name)} (${q(srcCol.name)});`;
+  if (!ifNotExists) return statement;
+  return unlessExists(
+    `SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE()` +
+      ` AND TABLE_NAME = ${text(srcTable.name)} AND INDEX_NAME = ${text(indexName)}`,
+    statement,
+  );
 }
 
 export function buildMysqlSQL(
@@ -116,7 +165,7 @@ export function buildMysqlSQL(
   const ifNotExists = options.mode === 'safe';
   const parts: string[] = [
     `-- Generated by Relatrix Migration Engine`,
-    `-- Schema: ${options.schemaName}`,
+    `-- Schema: ${commentText(options.schemaName)}`,
     `-- Dialect: MySQL`,
     `-- Mode: ${options.mode}`,
     `-- Generated at: ${new Date().toISOString()}`,
@@ -138,12 +187,12 @@ export function buildMysqlSQL(
   parts.push('-- ── Table definitions ─────────────────────────────────────────────────────');
   for (const table of sorted) {
     parts.push('');
-    parts.push(`-- ${table.displayName}`);
+    parts.push(`-- ${commentText(table.displayName)}`);
     parts.push(buildTableStatement(table, ifNotExists));
   }
 
   const fkStatements = relationships
-    .map((r) => buildFkConstraint(tableMap, r))
+    .map((r) => buildFkConstraint(tableMap, r, ifNotExists))
     .filter((s): s is string => s !== null);
 
   if (fkStatements.length > 0) {
@@ -156,7 +205,7 @@ export function buildMysqlSQL(
   const indexStatements = [
     ...new Set(
       relationships
-        .map((r) => buildIndex(tableMap, r))
+        .map((r) => buildIndex(tableMap, r, ifNotExists))
         .filter((s): s is string => s !== null),
     ),
   ];

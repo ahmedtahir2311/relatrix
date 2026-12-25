@@ -137,6 +137,13 @@ describe('MysqlDriver', () => {
     await expect(new MysqlDriver(config).testConnection()).resolves.toMatchObject({ ok: false, error: 'ETIMEDOUT' });
   });
 
+  it('says to turn on SSL when the password cannot be sent safely without it', async () => {
+    (createConnection as jest.Mock).mockRejectedValue(new Error("needs the server's RSA public key. Retrieving that key ..."));
+    await expect(new MysqlDriver(config).testConnection()).resolves.toMatchObject({ ok: false, error: expect.stringContaining('Turn on SSL') });
+    await expect(new MysqlDriver({ ...config, ssl: true }).testConnection()).resolves.toMatchObject({ error: expect.stringContaining('RSA') });
+    expect((createConnection as jest.Mock).mock.calls[0][0]).not.toHaveProperty('allowPublicKeyRetrieval');
+  });
+
   it('returns rows for a SELECT', async () => {
     myConn.query.mockResolvedValue([[{ id: 1 }], [{ name: 'id', type: 3 }]]);
     await expect(new MysqlDriver(config).executeQuery('select')).resolves.toMatchObject({
@@ -145,7 +152,7 @@ describe('MysqlDriver', () => {
   });
 
   // For a statement with no result set, mysql2 gives fields as undefined
-  it.failing('BUG: returns the affected row count for a write', async () => {
+  it('returns the affected row count for a write', async () => {
     myConn.query.mockResolvedValue([{ affectedRows: 3 }, undefined]);
     await expect(new MysqlDriver(config).executeQuery('update')).resolves.toMatchObject({ rows: [], rowCount: 3 });
   });

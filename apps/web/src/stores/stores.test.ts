@@ -27,15 +27,13 @@ describe("auth store", () => {
     expect(localStorage.getItem(AUTH_STORAGE_KEY)).toBeNull();
   });
 
-  it.each([null, "{broken"])("hydrates as signed out from %j", (stored) => {
+  it.each([null, "{broken", "{}"])("hydrates as signed out from %j", (stored) => {
     if (stored) localStorage.setItem(AUTH_STORAGE_KEY, stored);
     useAuthStore.getState().hydrate();
     expect(useAuthStore.getState()).toMatchObject({ ...signedOut, hydrated: true });
   });
 
-  // The access token lasts 15 minutes and the refresh token 7 days, but a
-  // reload after 15 minutes drops both and sends the user to sign in
-  it.fails("BUG: keeps a session whose access token expired but can be renewed", () => {
+  it("keeps a session whose access token expired but can be renewed", () => {
     useAuthStore.getState().setSession(session({ expiresAt: new Date(Date.now() - 1000).toISOString() }));
     useAuthStore.setState({ ...signedOut, hydrated: false });
     useAuthStore.getState().hydrate();

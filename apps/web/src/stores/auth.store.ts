@@ -34,8 +34,9 @@ function readStorage(): PersistedSession | null {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as PersistedSession;
-    if (new Date(parsed.expiresAt).getTime() < Date.now()) return null;
-    return parsed;
+    // An expired access token is fine: the API client renews it on the first
+    // 401, and signs out only if the refresh token no longer works either
+    return parsed.refreshToken ? parsed : null;
   } catch {
     return null;
   }

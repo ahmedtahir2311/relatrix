@@ -32,7 +32,8 @@ export class UsersService {
   async update(id: string, data: Partial<Pick<User, 'name' | 'email' | 'avatarUrl'>>): Promise<User> {
     const [updated] = await this.db.db
       .update(users)
-      .set({ ...data, updatedAt: new Date() })
+      // Sign-in looks up the lowercase form
+      .set({ ...data, ...(data.email && { email: data.email.toLowerCase() }), updatedAt: new Date() })
       .where(eq(users.id, id))
       .returning();
 

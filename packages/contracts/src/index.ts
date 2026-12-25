@@ -6,3 +6,4 @@ export * from './schemas';
 export * from './generation';
 export * from './migration';
 export * from './realtime';
+export * from './providers';

@@ -42,6 +42,24 @@ services:
       timeout: 5s
       retries: 10
 
+  # Only for the MySQL integration tests: pnpm services:mysql. Keeps nothing.
+  mysql:
+    image: mysql:9
+    profiles: ["mysql"]
+    environment:
+      MYSQL_ROOT_PASSWORD: password
+      MYSQL_DATABASE: relatrix_test_target
+    ports:
+      - "127.0.0.1:${MYSQL_PORT:-3306}:3306"
+    tmpfs:
+      - /var/lib/mysql
+    healthcheck:
+      # Over TCP: the server that sets the database up first listens on a socket only
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-ppassword"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
 volumes:
   postgres-data:
   redis-data:

@@ -12,6 +12,12 @@ describe("connection strings", () => {
     });
   });
 
+  it("reads and writes MySQL's", () => {
+    const mysql = { ...target, dialect: "mysql" as const };
+    expect(parseConnectionString(buildConnectionString(mysql, "p"))).toEqual({ ok: true, fields: { ...mysql, password: "p" } });
+    expect(parseConnectionString("mysql://a:b@h/x")).toMatchObject({ ok: true, fields: { dialect: "mysql", port: 3306, ssl: false } });
+  });
+
   it("never includes a password that wasn't passed", () => {
     expect(buildConnectionString(target)).toContain(":••••••@");
   });
@@ -20,7 +26,7 @@ describe("connection strings", () => {
     expect(parseConnectionString("postgres://a:b@localhost/x")).toMatchObject({ ok: true, fields: { port: 5432, ssl: false } });
   });
 
-  it.each(["", "nonsense", "mysql://a:b@h/x", "redis://h/0", "postgresql://a:b@h:5432", "postgresql://a:50%@h/x"])(
+  it.each(["", "nonsense", "mysql://a:b@h:3306", "redis://h/0", "postgresql://a:b@h:5432", "postgresql://a:50%@h/x"])(
     "rejects %j",
     (raw) => expect(parseConnectionString(raw).ok).toBe(false),
   );

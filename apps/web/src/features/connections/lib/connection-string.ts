@@ -1,4 +1,5 @@
 import type { DbConnection, DbDialect } from "@relatrix/contracts";
+import { DIALECTS } from "./dialects";
 
 export interface ParsedFields {
   dialect: DbDialect;
@@ -24,25 +25,25 @@ export function parseConnectionString(raw: string): ParseResult {
   }
 
   const proto = url.protocol.replace(":", "");
-  if (proto === "mysql") return { ok: false, error: "MySQL connections aren’t available yet. Use a postgresql:// URL." };
-  if (proto !== "postgresql" && proto !== "postgres") {
-    return { ok: false, error: `“${proto}://” isn’t supported. Use a postgresql:// URL.` };
-  }
+  const known = DIALECTS.find((d) => d.value === (proto === "postgres" ? "postgresql" : proto));
+  if (!known) return { ok: false, error: `“${proto}://” isn’t supported. Use a postgresql:// or mysql:// URL.` };
 
   try {
     const database = decodeURIComponent(url.pathname.replace(/^\//, ""));
-    if (!database) return { ok: false, error: "The database name is missing. Add it after the port, like :5432/my_database." };
+    if (!database) return { ok: false, error: `The database name is missing. Add it after the port, like :${known.defaultPort}/my_database.` };
     const ssl = url.searchParams.get("ssl");
+    // PostgreSQL's name for it, then MySQL's
+    const mode = url.searchParams.get("sslmode") ?? url.searchParams.get("ssl-mode");
     return {
       ok: true,
       fields: {
-        dialect: "postgresql",
+        dialect: known.value,
         host: url.hostname || "localhost",
-        port: url.port ? Number(url.port) : 5432,
+        port: url.port ? Number(url.port) : known.defaultPort,
         database,
         username: decodeURIComponent(url.username),
         password: decodeURIComponent(url.password),
-        ssl: url.searchParams.get("sslmode") === "require" || ssl === "true" || ssl === "1",
+        ssl: mode?.toLowerCase() === "require" || mode?.toUpperCase() === "REQUIRED" || ssl === "true" || ssl === "1",
       },
     };
   } catch {
@@ -56,6 +57,6 @@ type Target = Pick<DbConnection, "dialect" | "host" | "port" | "database" | "use
 /** Without a password, the string shows dots in its place and is for display only. */
 export function buildConnectionString(c: Target, password?: string): string {
   const secret = password === undefined ? "••••••" : encodeURIComponent(password);
-  const query = c.ssl ? "?sslmode=require" : "";
+  const query = !c.ssl ? "" : c.dialect === "mysql" ? "?ssl-mode=REQUIRED" : "?sslmode=require";
   return `${c.dialect}://${encodeURIComponent(c.username)}:${secret}@${c.host}:${c.port}/${encodeURIComponent(c.database)}${query}`;
 }

@@ -8,6 +8,12 @@ const REQUIRED = {
   ENCRYPTION_KEY: 'aB'.repeat(32),
 };
 
+const EMAIL = {
+  SMTP_URL: 'smtps://u:p@smtp.example.com:465',
+  EMAIL_FROM: 'Relatrix <hi@example.com>',
+  WEB_APP_URL: 'https://app.example.com',
+};
+
 function load(vars: Record<string, string>): typeof import('./env') {
   process.env = vars as NodeJS.ProcessEnv;
   let mod!: typeof import('./env');
@@ -42,13 +48,15 @@ describe('env', () => {
       JWT_EXPIRES_IN: '15m',
       JWT_REFRESH_EXPIRES_IN: '7d',
       CORS_ORIGINS: 'http://localhost:3000',
+      WEB_APP_URL: 'http://localhost:3000',
+      EMAIL_FROM: 'Relatrix <no-reply@localhost>',
       LOG_LEVEL: 'debug',
     });
     expect([isDev, isProd]).toEqual([true, false]);
   });
 
   it('coerces the port and derives isProd', () => {
-    const { env, isDev, isProd } = load({ ...REQUIRED, PORT: '8080', NODE_ENV: 'production' });
+    const { env, isDev, isProd } = load({ ...REQUIRED, ...EMAIL, PORT: '8080', NODE_ENV: 'production' });
     expect(env.PORT).toBe(8080);
     expect([isDev, isProd]).toEqual([false, true]);
   });
@@ -67,9 +75,19 @@ describe('env', () => {
     ['PORT', '0'],
     ['PORT', 'http'],
     ['NODE_ENV', 'test'],
+    ['SMTP_URL', 'http://smtp.example.com'],
+    ['WEB_APP_URL', 'app.example.com'],
     ['LOG_LEVEL', 'verbose'],
   ])('refuses %s=%s', (key, value) => {
     expect(() => load({ ...REQUIRED, [key]: value })).toThrow('exit 1');
+  });
+
+  it.each(Object.keys(EMAIL))('production refuses to start without %s; staging does not', (key) => {
+    const vars: Record<string, string> = { ...REQUIRED, ...EMAIL };
+    delete vars[key];
+    expect(() => load({ ...vars, NODE_ENV: 'staging' })).not.toThrow();
+    expect(() => load({ ...vars, NODE_ENV: 'production' })).toThrow('exit 1');
+    expect(printed.mock.calls.flat().join('\n')).toContain(key);
   });
 
   it('never prints the rejected secret', () => {

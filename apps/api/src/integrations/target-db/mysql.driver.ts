@@ -26,7 +26,8 @@ export class MysqlDriver implements IDbDriver {
     const conn = await this.getConnection();
     const start = Date.now();
     const [rows, fieldPackets] = await conn.query<RowDataPacket[]>(sql);
-    const fields = (fieldPackets as FieldPacket[]).map((f) => ({ name: f.name }));
+    // undefined for a statement with no result set (INSERT, UPDATE, DDL)
+    const fields = ((fieldPackets ?? []) as FieldPacket[]).map((f) => ({ name: f.name }));
     const resultRows = Array.isArray(rows)
       ? (rows as RowDataPacket[]).map((r) => r as Record<string, unknown>)
       : [];
@@ -70,6 +71,14 @@ export class MysqlDriver implements IDbDriver {
         ssl: this.config.ssl ? {} : undefined,
         connectTimeout: 5_000,
         multipleStatements: true,
+      }).catch((err: Error) => {
+        // Without TLS, MySQL's default login would have to trust whatever key
+        // the network hands over, and could give the password away. mysql2
+        // refuses; allowPublicKeyRetrieval must stay off.
+        if (!this.config.ssl && /RSA public key/i.test(err.message)) {
+          throw new Error('This MySQL server only accepts the password over an encrypted connection. Turn on SSL for this connection.');
+        }
+        throw err;
       });
     }
     return this.connection;

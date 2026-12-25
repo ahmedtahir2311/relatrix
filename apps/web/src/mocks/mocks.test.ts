@@ -32,7 +32,7 @@ describe("mock API", () => {
   });
 
   // DUMMY_USERS has "user_001", and the handlers read the ID with split("_")[1]
-  it.fails("BUG: knows who the demo session belongs to", async () => {
+  it("knows who the demo session belongs to", async () => {
     const { data } = await auth.signIn({ email: "demo@relatrix.dev", password: "demo1234" });
     useAuthStore.getState().setSession(data);
     await expect(auth.getCurrentUser()).resolves.toMatchObject({ data: { name: "Demo User" } });

@@ -103,7 +103,7 @@ describe('auth', () => {
 
     // Sign-up lowercases the email; this update does not, and sign-in looks
     // up the lowercase form
-    it.failing('BUG: can still sign in after changing to an email with capitals', async () => {
+    it('can still sign in after changing to an email with capitals', async () => {
       const user = await t.newUser();
       const email = `Ada.${uniqueEmail()}`;
       await user.patch('/auth/me', { email }).expect(200);

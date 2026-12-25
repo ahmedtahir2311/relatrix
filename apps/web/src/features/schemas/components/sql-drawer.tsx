@@ -26,14 +26,18 @@ import type {
 
 // ── Tokeniser ─────────────────────────────────────────────────────────────────
 // Splits a column definition on whitespace, keeping (…) groups attached to
-// the preceding token so "DECIMAL(10,2)" stays as one token.
+// the preceding token so "DECIMAL(10,2)" stays as one token, and quoted text
+// whole.
 
 function tokeniseColDef(s: string): string[] {
   const out: string[] = [];
   let cur = "";
   let depth = 0;
+  let quote = "";
   for (const ch of s) {
-    if (ch === "(") { depth++; cur += ch; }
+    if (quote) { cur += ch; if (ch === quote) quote = ""; }
+    else if (ch === "'" || ch === '"' || ch === "`") { quote = ch; cur += ch; }
+    else if (ch === "(") { depth++; cur += ch; }
     else if (ch === ")") { depth--; cur += ch; }
     else if ((ch === " " || ch === "\t") && depth === 0) {
       if (cur) { out.push(cur); cur = ""; }
@@ -93,7 +97,7 @@ type ParsedColumn = {
 function parseColumnDef(def: string): ParsedColumn | null {
   const trimmed = def.trim();
   // Skip table-level constraints
-  if (/^(PRIMARY\s+KEY|UNIQUE|FOREIGN\s+KEY|CHECK|CONSTRAINT|INDEX)/i.test(trimmed)) return null;
+  if (/^(PRIMARY\s+KEY|UNIQUE|FOREIGN\s+KEY|CHECK|CONSTRAINT|INDEX)\b/i.test(trimmed)) return null;
 
   const tokens = tokeniseColDef(trimmed);
   if (tokens.length < 2) return null;
@@ -122,7 +126,8 @@ function parseColumnDef(def: string): ParsedColumn | null {
 
   const cTokens = tokens.slice(constraintStart);       // constraint tokens (original case)
   const cUp = cTokens.map((t) => t.toUpperCase());     // upper-cased for matching
-  const cStr = cUp.join(" ");
+  // Quoted text is a value, whatever it says
+  const cStr = cUp.filter((t) => !t.startsWith("'")).join(" ");
 
   const isPrimaryKey = /PRIMARY\s+KEY/.test(cStr);
   const isUnique = /\bUNIQUE\b/.test(cStr);
@@ -188,8 +193,11 @@ function splitByComma(s: string): string[] {
   const parts: string[] = [];
   let depth = 0;
   let start = 0;
+  let quote = "";
   for (let i = 0; i < s.length; i++) {
-    if (s[i] === "(") depth++;
+    if (quote) { if (s[i] === quote) quote = ""; }
+    else if (s[i] === "'" || s[i] === '"' || s[i] === "`") quote = s[i];
+    else if (s[i] === "(") depth++;
     else if (s[i] === ")") depth--;
     else if (s[i] === "," && depth === 0) {
       parts.push(s.slice(start, i).trim());

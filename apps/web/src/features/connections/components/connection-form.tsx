@@ -41,26 +41,28 @@ type View = "fields" | "url-import";
 
 // ── API error → field mapper ──────────────────────────────────────────────────
 
-const FIELD_KEYWORDS: [FieldKey, string[]][] = [
-  ["name",     ["name", "label", "title"]],
-  ["host",     ["host", "hostname", "address", "server"]],
-  ["port",     ["port"]],
-  ["database", ["database", "db", "schema"]],
-  ["username", ["username", "user", "login"]],
-  ["password", ["password", "credential", "auth"]],
+const FIELD_KEYWORDS: [FieldKey, RegExp][] = [
+  ["host",     /\b(host|hostname|address|server)\b/],
+  ["port",     /\bport\b/],
+  ["database", /\b(database|db|schema)\b/],
+  ["username", /\b(username|user|login)\b/],
+  ["password", /\b(password|credentials?|auth)\b/],
+  // Last: "host name" and "database name" are about the host and the database
+  ["name",     /\b(name|label|title)\b/],
 ];
 
 function mapApiErrorToField(err: unknown): { field: FieldKey | null; message: string } {
   const apiErr = err as ApiError;
   const message = apiErr?.message ?? "An error occurred";
+  // A body the API refused lists its messages by field
+  const details = apiErr?.details as Partial<Record<string, string[]>> | undefined;
+  for (const [field] of FIELD_KEYWORDS) {
+    const first = details?.[field]?.[0];
+    if (first) return { field, message: first };
+  }
   const lc = message.toLowerCase();
   for (const [field, keywords] of FIELD_KEYWORDS) {
-    if (keywords.some((kw) => lc.includes(kw))) return { field, message };
-  }
-  // Check structured details array
-  if (Array.isArray(apiErr?.details)) {
-    const first = (apiErr.details as { field?: string; message?: string }[])[0];
-    if (first?.field) return { field: first.field as FieldKey, message: first.message ?? message };
+    if (keywords.test(lc)) return { field, message };
   }
   return { field: null, message };
 }
@@ -366,7 +368,6 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
                     <button
                       key={d.value}
                       type="button"
-                      disabled={d.future}
                       aria-pressed={dialect === d.value}
                       onClick={() => { setDialect(d.value); setPort(d.defaultPort); }}
                       className={cn(
@@ -374,10 +375,9 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
                         dialect === d.value
                           ? "border-primary bg-primary/15 font-medium"
                           : "border-border text-muted-foreground",
-                        d.future && "cursor-not-allowed",
                       )}
                     >
-                      {d.label}{d.future && " (coming soon)"}
+                      {d.label}
                     </button>
                   ))}
                 </div>

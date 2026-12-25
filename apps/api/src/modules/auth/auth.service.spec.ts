@@ -108,11 +108,29 @@ describe('AuthService', () => {
   });
 
   // Two sign-ups can both pass the check; the unique index then stops one
-  it.failing('BUG: signUp answers 409 when it loses a race for the email', async () => {
+  it('signUp answers 409 when it loses a race for the email', async () => {
     const { service, users } = setup();
     users.findByEmail.mockResolvedValue(null);
     users.create.mockRejectedValue(Object.assign(new Error('duplicate key value'), { code: '23505' }));
     await expect(service.signUp({ email: user.email, name: 'Ada', password: PASSWORD })).rejects.toMatchObject({ status: 409 });
+  });
+
+  it.each([
+    ['a wrapped driver error', Object.assign(new Error('Failed query'), { cause: { code: '23505' } }), 409],
+    ['anything else', new Error('connection lost'), undefined],
+  ])('updateMe on %s', async (_case, error, status) => {
+    const { service, users } = setup();
+    users.findByEmail.mockResolvedValue(null);
+    (users as unknown as { update: jest.Mock }).update = jest.fn().mockRejectedValue(error);
+    const err = await service.updateMe('u1', { email: 'new@example.com' }).catch((e) => e);
+    expect(err.status).toBe(status);
+  });
+
+  it('does not wait for the mail server', async () => {
+    const { service, email } = setup();
+    email.sendPasswordReset.mockReturnValue(new Promise(() => undefined));
+    await expect(service.forgotPassword({ email: user.email })).resolves.toBeUndefined();
+    expect(email.sendPasswordReset).toHaveBeenCalled();
   });
 
   describe('signIn', () => {

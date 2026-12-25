@@ -41,6 +41,7 @@ Code: `apps/api/src/modules/auth`, `apps/api/src/common/auth`.
 | One check for every transport | `AccessTokenVerifier` checks type, sign-out list, user and `ver`. Both `JwtStrategy` (HTTP) and the generation gateway (WebSocket) use it. The socket takes the token from the handshake `auth` payload only, never the query string. |
 | Sign-out | Adds the access token's `jti` to `bl:<jti>` until it expires, and deletes the paired refresh token. |
 | Password change or reset | Increments `users.token_version`. Every token carries the version it was issued under, so all existing sessions end. Change-password returns a new session for the caller. |
+| Reset emails | Sent in the background, and a failure is only logged, so the answer doesn't show whether the account exists. The token is never logged outside development. |
 | Reset tokens | 32 random bytes, stored as SHA-256, valid 60 minutes, claimed atomically so each works once. `forgot-password` answers the same for known and unknown emails. |
 | Rate limits | `@Throttle` per route (`common/security/throttler.config.ts`): sign-up 10, sign-in 5, forgot-password 3, reset-password 5, change-password 5, refresh 30, credentials reveal 10 per minute per IP. |
 
@@ -64,6 +65,10 @@ Code: `apps/api/src/integrations/target-db`, `apps/api/src/common/security`.
 
 - Every body is validated by its Zod schema from `@relatrix/contracts`
   (`ZodValidationPipe`). Every id in a path goes through `ParseUUIDPipe`.
+- Fake data providers are looked up only among Faker's own functions, never
+  inherited properties (`callFakerProvider`).
+- Generated SQL escapes strings for its database: MySQL also needs
+  backslashes doubled.
 - Table and column names must be SQL identifiers of at most 63 characters.
   Generated SQL still escapes quote characters in names, and keeps display
   names inside their comments.
@@ -86,7 +91,9 @@ Code: `apps/api/src/integrations/target-db`, `apps/api/src/common/security`.
 | --- | --- |
 | Rate-limit counters are in process memory | Fine for one API process. With several, move them to Redis (`@nest-lab/throttler-storage-redis` or similar). |
 | Credentials reveal returns a plaintext password | Owner-only and rate-limited. Could require the account password first. |
-| Connections to users' databases skip certificate checks (`rejectUnauthorized: false`) | Common for self-signed databases, but allows interception on the path. Could become a per-connection option. |
+| PostgreSQL connections skip certificate checks (`rejectUnauthorized: false`) | Common for self-signed databases, but allows interception on the path. Could become a per-connection option. |
+| MySQL connections with SSL need a certificate from a known authority, but its host name isn't checked | The opposite trade-off: self-signed servers and private authorities (some hosted databases) can't connect. The per-connection option would settle both. |
+| MySQL without SSL works only if the server doesn't need its public key fetched | On purpose: fetching it over a plain connection could give the password away. The user is told to turn on SSL. |
 | Column defaults that look like expressions go into generated SQL as written | Affects only the user's own SQL and database. |
 | Users run any SQL they like against their own connections | Intended. The SSRF guard is what keeps it to their hosts. |
 | No Content-Security-Policy on the web app | Would limit the damage of an XSS bug. |

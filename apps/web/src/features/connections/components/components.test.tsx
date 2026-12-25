@@ -101,9 +101,27 @@ describe("ConnectionForm", () => {
     expect(screen.getByRole("switch")).toBeChecked();
   });
 
-  it("does not offer MySQL yet", () => {
+  it("saves a MySQL connection, on its usual port", async () => {
+    const calls = api(() => ok({ ...saved, dialect: "mysql" }));
     open();
-    expect(screen.getByRole("button", { name: /mysql/i })).toBeDisabled();
+    click("MySQL");
+    expect(screen.getByLabelText("Port")).toHaveValue("3306");
+    fill();
+    click("Save connection");
+    await waitFor(() => expect(calls[0]).toMatchObject({ method: "POST", path: "/connections", body: { dialect: "mysql" } }));
+  });
+
+  it.each([
+    ["The host name could not be found", "Host"],
+    ["The database name is taken", "Database"],
+    ["That name is taken", "Name"],
+  ])("puts “%s” under %s", async (message, label) => {
+    api(() => fail(400, "BAD_REQUEST", message));
+    open();
+    fill();
+    click("Save connection");
+    await screen.findByText(message);
+    expect(screen.getByLabelText(label)).toBeInvalid();
   });
 
   describe("editing", () => {
@@ -130,7 +148,7 @@ describe("ConnectionForm", () => {
   });
 
   // "username" and "hostname" contain "name", which is looked for first
-  it.fails("BUG: puts an API error about the username under Username", async () => {
+  it("puts an API error about the username under Username", async () => {
     api(() => fail(400, "BAD_REQUEST", "The username is not allowed"));
     open();
     fill();

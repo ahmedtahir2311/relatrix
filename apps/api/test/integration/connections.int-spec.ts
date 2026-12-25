@@ -112,7 +112,7 @@ describe('connections', () => {
     });
 
     // The SQL page shows error.message, so a typo reads "An unexpected error occurred"
-    it.failing('BUG: tells the user what is wrong with their SQL', async () => {
+    it('tells the user what is wrong with their SQL', async () => {
       const { id } = await save();
       const { status, body } = await run(id, 'SELEC 1');
       expect(status).toBeLessThan(500);

@@ -146,7 +146,7 @@ describe('jobs', () => {
       });
 
       // Only a waiting job is taken off the queue; the worker never checks
-      it.failing('BUG: a job the worker already holds stays cancelled', async () => {
+      it('a job the worker already holds stays cancelled', async () => {
         const data = await unqueued('running');
         await user.delete(`/generation/jobs/${data.jobId}`).expect(200);
         await t.app.get(GenerationProcessor).process({ data } as unknown as Job<GenerationJobData>);
@@ -246,7 +246,7 @@ describe('jobs', () => {
     });
 
     // CREATE TABLE has IF NOT EXISTS, ADD CONSTRAINT has nothing like it
-    it.failing('BUG: safe mode can run twice when there are foreign keys', async () => {
+    it('safe mode can run twice when there are foreign keys', async () => {
       const { schema } = await createShop(user);
       const body = { schemaId: schema.id, format: 'DIRECT_APPLY', connectionId: await saveConnection() };
       await user.post('/migration/jobs', body).expect(201);

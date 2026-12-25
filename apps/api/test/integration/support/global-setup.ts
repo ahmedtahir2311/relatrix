@@ -1,8 +1,6 @@
 import './env';
-import { join } from 'path';
-import { drizzle } from 'drizzle-orm/node-postgres';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { Client } from 'pg';
+import { runMigrations } from '../../../src/database/migrate';
 import { targetDbUrl } from './target-db';
 
 /** Creates the test databases if they are missing, migrates and empties them. */
@@ -25,8 +23,8 @@ export default async function globalSetup(): Promise<void> {
     throw new Error(`No test database at ${url.host} (${err.message}). Run pnpm services:up, or set TEST_DATABASE_URL.`);
   });
 
+  await runMigrations(url.href);
   await withClient(url.href, async (client) => {
-    await migrate(drizzle(client), { migrationsFolder: join(__dirname, '../../../src/database/migrations') });
     await client.query('TRUNCATE users CASCADE');
   });
 }

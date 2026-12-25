@@ -21,12 +21,17 @@ const schema = {
   relationships: [{ sourceTableId: 'orders', sourceColumnId: 'o2', targetTableId: 'users', targetColumnId: 'u1' }],
 };
 
-function setup(options: { schema?: unknown; connection?: unknown } = {}) {
+function setup(options: { schema?: unknown; connection?: unknown; cancelAfter?: number } = {}) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each patch sets different columns
   const patches: Array<Record<string, any>> = [];
   const db = {
     query: { schemas: { findFirst: jest.fn().mockResolvedValue('schema' in options ? options.schema : schema) } },
-    update: () => ({ set: (patch: object) => ({ where: async () => void patches.push(patch) }) }),
+    update: () => ({ set: (patch: object) => ({ where: () => ({ returning: async () => {
+      // A cancelled job matches no row
+      if (patches.length >= (options.cancelAfter ?? Infinity)) return [];
+      patches.push(patch);
+      return [{ id: 'j1' }];
+    } }) }) }),
     select: () => ({
       from: () => ({ where: () => ({ limit: async () => (options.connection ? [options.connection] : []) }) }),
     }),
@@ -108,6 +113,15 @@ describe('GenerationProcessor', () => {
     expect(a.patches.at(-1)!.exportInfo.csv).toEqual(b.patches.at(-1)!.exportInfo.csv);
   });
 
+  it.each([0, 1, 2])('stops quietly when cancelled after %i updates, before writing to the database', async (cancelAfter) => {
+    const { run, patches, driver, gateway } = setup({ cancelAfter, connection: { id: 'c1', dialect: 'postgresql' } });
+    await run('DIRECT_SEED', { connectionId: 'c1' });
+    expect(patches).toHaveLength(cancelAfter);
+    expect(driver.executeSql).not.toHaveBeenCalled();
+    expect(gateway.emitCompleted).not.toHaveBeenCalled();
+    expect(gateway.emitFailed).not.toHaveBeenCalled();
+  });
+
   describe('DIRECT_SEED', () => {
     it('writes the rows and closes the connection', async () => {
       const { run, patches, driver, gateway } = setup({ connection: { id: 'c1', dialect: 'postgresql' } });
@@ -138,8 +152,14 @@ describe('GenerationProcessor', () => {
       expect(factory.createFromConnection).not.toHaveBeenCalled();
     });
 
+    it('SQL: writes the file for the database that was asked for', async () => {
+      const { run, patches } = setup();
+      await run('SQL', { dialect: 'mysql' });
+      expect(patches.at(-1)!.exportInfo.sql).toContain('INSERT INTO `users`');
+    });
+
     // MySQL reads "users" as a string, not a table name, unless ANSI_QUOTES is on
-    it.failing('BUG: quotes names the way MySQL does for a MySQL connection', async () => {
+    it('quotes names the way MySQL does for a MySQL connection', async () => {
       const { run, driver } = setup({ connection: { id: 'c1', dialect: 'mysql' } });
       await run('DIRECT_SEED', { connectionId: 'c1' });
       expect(driver.executeSql).toHaveBeenCalledWith(expect.stringContaining('INSERT INTO `users`'));

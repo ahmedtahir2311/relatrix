@@ -25,20 +25,6 @@ export const DATA_TYPE_HINTS: Record<DataType, string> = {
   JSON: "Structured JSON document",
 };
 
-export const FAKER_PROVIDERS_BY_TYPE: Partial<Record<DataType, string[]>> = {
-  VARCHAR: ["name.full", "name.first", "name.last", "internet.email", "internet.url", "address.street", "address.city", "company.name", "phone.number", "lorem.word"],
-  TEXT: ["lorem.paragraph", "lorem.paragraphs", "company.catchPhrase"],
-  INTEGER: ["random.int", "datatype.number"],
-  BIGINT: ["random.int"],
-  DECIMAL: ["finance.amount", "datatype.float"],
-  BOOLEAN: ["datatype.boolean"],
-  TIMESTAMP: ["date.recent", "date.past", "date.future"],
-  DATE: ["date.birthdate", "date.recent"],
-  UUID: ["datatype.uuid"],
-  SERIAL: [],
-  JSON: ["datatype.json"],
-};
-
 export const RELATIONSHIP_LABELS: Record<string, string> = {
   ONE_TO_ONE: "1:1",
   ONE_TO_MANY: "1:N",

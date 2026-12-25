@@ -1,4 +1,6 @@
-import { Faker, en } from '@faker-js/faker';
+import { Faker, allLocales, base, en, type LocaleDefinition } from '@faker-js/faker';
+import type { DataType, DbDialect } from '@relatrix/contracts';
+import { fitToType } from './fit-to-type';
 import { valueFromNamePattern, callFakerProvider } from './provider-map';
 import { topologicalSortTables } from '../../../common/utils/topological-sort';
 
@@ -6,7 +8,7 @@ import { topologicalSortTables } from '../../../common/utils/topological-sort';
 export interface ColumnDef {
   id: string;
   name: string;
-  dataType: 'VARCHAR' | 'TEXT' | 'INTEGER' | 'BIGINT' | 'DECIMAL' | 'BOOLEAN' | 'TIMESTAMP' | 'DATE' | 'UUID' | 'SERIAL' | 'JSON';
+  dataType: DataType;
   isPrimaryKey: boolean;
   isNullable: boolean;
   isUnique: boolean;
@@ -32,11 +34,18 @@ export interface RelationshipDef {
 
 export type GeneratedData = Map<string, Array<Record<string, unknown>>>;
 
+/** The locale, its language, then English for whatever those leave out. */
+function localeChain(locale: string): LocaleDefinition[] {
+  const all = allLocales as Record<string, LocaleDefinition | undefined>;
+  const chain = [all[locale], all[locale.split('_')[0]], en, base];
+  return chain.filter((l, i): l is LocaleDefinition => l !== undefined && chain.indexOf(l) === i);
+}
+
 export class FakerEngine {
   private readonly faker: Faker;
 
-  constructor(seed?: number) {
-    this.faker = new Faker({ locale: [en] });
+  constructor(seed?: number, locale = 'en') {
+    this.faker = new Faker({ locale: localeChain(locale) });
     if (seed !== undefined) this.faker.seed(seed);
   }
 
@@ -101,7 +110,8 @@ export class FakerEngine {
 
     // 3. Explicit faker provider
     if (col.fakerProvider) {
-      return this.ensureUnique(col, () => callFakerProvider(this.faker, col.fakerProvider!), usedValues);
+      const provider = col.fakerProvider;
+      return this.pick(col, () => callFakerProvider(this.faker, provider), usedValues);
     }
 
     // 4. PK with UUID type
@@ -109,21 +119,19 @@ export class FakerEngine {
       return this.faker.string.uuid();
     }
 
-    // 5. PK with integer type
+    // 5. PK with a numeric or text type
     if (col.isPrimaryKey) {
-      return rowIndex + 1;
+      const value = fitToType(rowIndex + 1, col.dataType);
+      if (value !== undefined) return value;
     }
 
-    // 6. Name pattern match
-    const patternValue = valueFromNamePattern(this.faker, col.name);
-    if (patternValue !== null) {
-      return col.isUnique
-        ? this.ensureUnique(col, () => valueFromNamePattern(this.faker, col.name) as unknown, usedValues)
-        : patternValue;
-    }
+    // 6. Name pattern match, else 7. by data type
+    return this.pick(col, () => valueFromNamePattern(this.faker, col.name), usedValues);
+  }
 
-    // 7. Data-type fallback
-    return this.ensureUnique(col, () => this.fallbackByType(col), usedValues);
+  /** A value from `generate` if the column can store it, else one made for its type. */
+  private pick(col: ColumnDef, generate: () => unknown, usedValues: Map<string, Set<unknown>>): unknown {
+    return this.ensureUnique(col, () => fitToType(generate(), col.dataType) ?? this.fallbackByType(col), usedValues);
   }
 
   private fallbackByType(col: ColumnDef): unknown {
@@ -157,10 +165,40 @@ export class FakerEngine {
         return value;
       }
     }
-    // After 20 retries, append a suffix to guarantee uniqueness
-    const value = `${generate()}_${this.faker.string.alphanumeric(4)}`;
+    const value = this.unusedValue(col, tracked, generate);
     tracked.add(value);
     return value;
+  }
+
+  /** For when random picks keep repeating: a value of the column's type that is certainly new. */
+  private unusedValue(col: ColumnDef, used: Set<unknown>, generate: () => unknown): unknown {
+    switch (col.dataType) {
+      case 'SERIAL':
+      case 'INTEGER':
+      case 'BIGINT':
+      case 'DECIMAL': {
+        let max = 0;
+        for (const n of used) max = Math.max(max, n as number);
+        return Math.floor(max) + 1;
+      }
+      case 'DATE':
+      case 'TIMESTAMP': {
+        let earliest = Infinity;
+        for (const d of used) earliest = Math.min(earliest, Date.parse(d as string));
+        return fitToType(new Date(earliest - 86_400_000), col.dataType);
+      }
+      case 'VARCHAR':
+      case 'TEXT':
+        for (;;) {
+          // Room for the suffix within VARCHAR(255)
+          const value = `${String(generate()).slice(0, 246)}_${this.faker.string.alphanumeric(8)}`;
+          if (!used.has(value)) return value;
+        }
+      default:
+        // A BOOLEAN has two values. UNIQUE allows any number of NULLs.
+        if (col.isNullable && !col.isPrimaryKey) return null;
+        throw new Error(`Column "${col.name}" is unique, but a ${col.dataType} has too few values for this many rows`);
+    }
   }
 }
 
@@ -174,12 +212,12 @@ export function topologicalSort(
 
 // ── Export formatters ────────────────────────────────────────────────────────
 
-/** Quotes an identifier, doubling any " inside it so it can't end the quote. */
-function quoteIdent(id: string): string {
-  return `"${id.replace(/"/g, '""')}"`;
+/** Quotes an identifier, doubling any quote inside it so it can't end it. */
+function quoteIdent(id: string, dialect: DbDialect): string {
+  return dialect === 'mysql' ? `\`${id.replace(/`/g, '``')}\`` : `"${id.replace(/"/g, '""')}"`;
 }
 
-export function formatSQL(tables: TableDef[], data: GeneratedData): string {
+export function formatSQL(tables: TableDef[], data: GeneratedData, dialect: DbDialect = 'postgresql'): string {
   const parts = [`-- Generated by Relatrix ${new Date().toISOString()}`, 'BEGIN;', ''];
 
   for (const table of tables) {
@@ -187,16 +225,16 @@ export function formatSQL(tables: TableDef[], data: GeneratedData): string {
     // A table with no columns has nothing to insert: `INSERT INTO t () VALUES ()`
     // is not valid PostgreSQL
     if (rows.length === 0 || table.columns.length === 0) continue;
-    const cols = table.columns.map((c) => quoteIdent(c.name)).join(', ');
+    const cols = table.columns.map((c) => quoteIdent(c.name, dialect)).join(', ');
     const valueLines = rows
       .map((row) => {
-        const vals = table.columns.map((c) => sqlLiteral(row[c.name]));
+        const vals = table.columns.map((c) => sqlLiteral(row[c.name], c.dataType, dialect));
         return `  (${vals.join(', ')})`;
       })
       .join(',\n');
     // Line breaks would end the comment and turn the rest into SQL
     parts.push(`-- ${table.displayName.replace(/[\r\n]+/g, ' ')}`);
-    parts.push(`INSERT INTO ${quoteIdent(table.name)} (${cols}) VALUES`);
+    parts.push(`INSERT INTO ${quoteIdent(table.name, dialect)} (${cols}) VALUES`);
     parts.push(valueLines + ';');
     parts.push('');
   }
@@ -222,11 +260,17 @@ export function formatCSV(table: TableDef, rows: Array<Record<string, unknown>>)
   return [header, ...dataLines].join('\n');
 }
 
-function sqlLiteral(value: unknown): string {
+function sqlLiteral(value: unknown, dataType: DataType, dialect: DbDialect): string {
   if (value === null || value === undefined) return 'NULL';
   if (typeof value === 'boolean') return value ? 'TRUE' : 'FALSE';
   if (typeof value === 'number') return String(value);
-  if (value instanceof Date) return `'${value.toISOString()}'`;
-  if (typeof value === 'object') return `'${JSON.stringify(value).replace(/'/g, "''")}'`;
-  return `'${String(value).replace(/'/g, "''")}'`;
+
+  let text = value instanceof Date ? value.toISOString() : typeof value === 'object' ? JSON.stringify(value) : String(value);
+  if (dialect === 'mysql') {
+    // DATETIME takes neither the T nor the Z of an ISO date
+    if (dataType === 'TIMESTAMP') text = text.replace('T', ' ').replace(/(\.\d+)?Z$/, '');
+    // MySQL reads a backslash in a string as an escape
+    text = text.replace(/\\/g, '\\\\');
+  }
+  return `'${text.replace(/'/g, "''")}'`;
 }

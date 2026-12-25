@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   Logger,
@@ -162,6 +163,10 @@ export class ConnectionsService {
     const driver = await this.factory.createFromConnection(full);
     try {
       return await driver.executeQuery(sql);
+    } catch (err) {
+      // The user's own SQL or database refused it: say why
+      const { message, code } = err as { message?: string; code?: string };
+      throw new BadRequestException(message || code || 'The query failed');
     } finally {
       await driver.disconnect().catch(() => undefined);
     }

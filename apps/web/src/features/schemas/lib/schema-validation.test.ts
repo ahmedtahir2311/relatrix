@@ -46,7 +46,7 @@ describe("validateSchema", () => {
 
   // The API's validator skips self-references (findCircularDependencies), so
   // the editor warns about a schema the API calls clean
-  it.fails("BUG: agrees with the API that a self-reference is not a cycle", () => {
+  it("agrees with the API that a self-reference is not a cycle", () => {
     const parent = column("orders.parent_id", { name: "parent_id", isNullable: true });
     const s = shop();
     s.tables[1].columns.push(parent);

@@ -66,7 +66,7 @@ describe("schema editor", () => {
   });
 
   // Only the name, color and position are sent
-  it.fails("BUG: Ctrl+D copies the table's columns too", async () => {
+  it("Ctrl+D copies the table's columns too", async () => {
     const writes = await open();
     await ready();
     select("users");

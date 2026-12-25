@@ -23,9 +23,23 @@ const envSchema = z.object({
 
   CORS_ORIGINS: z.string().default('http://localhost:3000'),
 
+  /** Where the web app runs. Links in emails point here. */
+  WEB_APP_URL: z.url({ protocol: /^https?$/ }).default('http://localhost:3000'),
+
+  // Any SMTP server, e.g. smtps://user:password@smtp.example.com:465.
+  // Without it, development prints emails to the log.
+  SMTP_URL: z.url({ protocol: /^smtps?$/ }).optional(),
+  EMAIL_FROM: z.string().min(1).default('Relatrix <no-reply@localhost>'),
+
   LOG_LEVEL: z
     .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace'])
     .default('debug'),
+}).superRefine((vars, ctx) => {
+  if (vars.NODE_ENV !== 'production') return;
+  // Their defaults would only show up as password resets that never arrive
+  for (const key of ['SMTP_URL', 'EMAIL_FROM', 'WEB_APP_URL'] as const) {
+    if (!process.env[key]) ctx.addIssue({ code: 'custom', path: [key], message: `${key} is required in production` });
+  }
 });
 
 export type Env = z.infer<typeof envSchema>;

@@ -39,8 +39,9 @@ describe("formatting", () => {
   });
 
   // The seconds are rounded after the minutes are taken out
-  it.fails("BUG: never shows 60 seconds", () => {
+  it("never shows 60 seconds", () => {
     expect(formatDuration(119_700)).toBe("2m 0s");
+    expect([formatDuration(59_970), formatDuration(3_599_700), formatDuration(5_000)]).toEqual(["1m 0s", "1h 0m", "5.0s"]);
   });
 });
 

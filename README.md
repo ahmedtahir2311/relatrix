@@ -59,6 +59,7 @@ Run from the repository root. Turborepo runs each task in every app that defines
 | `pnpm test` | Unit tests for both apps (Vitest for web, Jest for API) |
 | `pnpm test:integration` | Tests of the running API. Needs `pnpm services:up` |
 | `pnpm services:up` / `services:down` / `services:logs` | Start, stop or follow local Postgres and Redis |
+| `pnpm services:mysql` | Start MySQL too, for the MySQL integration tests |
 | `pnpm secrets:gen` | Print a new `JWT_SECRET` and `ENCRYPTION_KEY` |
 | `pnpm design:export` | Render the design sources and update the web app's icons |
 | `pnpm db:migrate` / `db:seed` / `db:studio` | Drizzle commands for the API database |
@@ -75,9 +76,24 @@ TEST_REDIS_URL=redis://localhost:6381/15 pnpm test:integration
 
 `TEST_DATABASE_URL` does the same for Postgres. Its database name must end in `_test`.
 
+The MySQL tests are skipped unless `TEST_MYSQL_URL` says where a server is. CI always runs them.
+
+```sh
+pnpm services:mysql
+TEST_MYSQL_URL=mysql://root:password@127.0.0.1:3306/relatrix_test_target pnpm test:integration
+```
+
+Every table in that database is dropped, so its name must end in `_test_target`.
+
 ### Tests named "BUG: …"
 
-They describe the right behaviour of something that is still broken, and are marked `it.failing` (Jest) or `it.fails` (Vitest). Once you fix the bug the test run fails: change the marker to a plain `it`.
+There are none right now. When you find a bug you can't fix yet, write one: it describes the right behaviour, and is marked `it.failing` (Jest) or `it.fails` (Vitest). Once you fix the bug the test run fails: change the marker to a plain `it`.
+
+## Deploying
+
+`infra/docker/` builds an image for each app; see [infra/README.md](infra/README.md#docker). In production the API won't start without `SMTP_URL`, `EMAIL_FROM` and `WEB_APP_URL`.
+
+What's planned next is in [docs/plans/roadmap.md](docs/plans/roadmap.md).
 
 ## Environment files
 

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -16,13 +15,13 @@ import {
 } from "@/components/ui/select";
 import { useUpdateColumn } from "../hooks/use-schemas";
 import { useSchemaEditorStore } from "../stores/schema.store";
-import { FAKER_PROVIDERS_BY_TYPE } from "../lib/constants";
 import { cn } from "@/lib/utils";
 import {
   type Column,
   createColumnSchema,
   DATA_TYPES,
   type DataType,
+  FAKER_PROVIDERS_BY_TYPE,
   type Schema,
 } from "@relatrix/contracts";
 
@@ -99,7 +98,15 @@ export function ColumnForm({ schema }: Props): React.ReactElement | null {
     );
   };
 
-  const providers = FAKER_PROVIDERS_BY_TYPE[draft.dataType] ?? [];
+  const setType = (dataType: DataType): void => {
+    const keep = draft.fakerProvider && FAKER_PROVIDERS_BY_TYPE[dataType].includes(draft.fakerProvider);
+    setDraft({ ...draft, dataType, fakerProvider: keep ? draft.fakerProvider : null });
+  };
+
+  // A column saved with a provider that is no longer listed keeps it
+  const offered = FAKER_PROVIDERS_BY_TYPE[draft.dataType];
+  const providers =
+    draft.fakerProvider && !offered.includes(draft.fakerProvider) ? [draft.fakerProvider, ...offered] : offered;
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && selectColumn(table.id, null)}>
@@ -127,7 +134,7 @@ export function ColumnForm({ schema }: Props): React.ReactElement | null {
           </Field>
 
           <Field label="Type">
-            <Select value={draft.dataType} onValueChange={(v) => setField("dataType", v as DataType)}>
+            <Select value={draft.dataType} onValueChange={(v) => setType(v as DataType)}>
               <SelectTrigger className="w-full font-mono">
                 <SelectValue />
               </SelectTrigger>

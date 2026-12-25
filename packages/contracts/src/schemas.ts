@@ -43,12 +43,27 @@ export type QuerySchemasDto = z.output<typeof querySchemasSchema>;
 
 // ── Tables ───────────────────────────────────────────────────────────────────
 
+/** A column without the table it goes into. */
+const newColumnSchema = z.object({
+  name: sqlIdentifier('Column name'),
+  dataType: z.enum(DATA_TYPES).default('TEXT'),
+  isPrimaryKey: z.boolean().default(false),
+  isNullable: z.boolean().default(true),
+  isUnique: z.boolean().default(false),
+  isForeignKey: z.boolean().default(false),
+  defaultValue: z.string().max(500, 'Max 500 characters').nullish(),
+  fakerProvider: z.string().max(100).nullish(),
+  position: z.number().int().min(0).default(0),
+});
+
 export const createTableSchema = z.object({
   name: sqlIdentifier('Table name'),
   displayName: z.string().min(1).max(100).optional(),
   color: z.string().regex(HEX_COLOR, 'Use a hex colour like #6366f1').default('#6366f1'),
   positionX: z.number().default(0),
   positionY: z.number().default(0),
+  /** Created with the table, so a copy of a table is one request. */
+  columns: z.array(newColumnSchema).default([]),
 });
 export type CreateTableRequest = z.input<typeof createTableSchema>;
 export type CreateTableDto = z.output<typeof createTableSchema>;
@@ -65,17 +80,8 @@ export type UpdateTableDto = z.output<typeof updateTableSchema>;
 
 // ── Columns ──────────────────────────────────────────────────────────────────
 
-export const createColumnSchema = z.object({
+export const createColumnSchema = newColumnSchema.extend({
   tableId: z.uuid('Invalid table ID'),
-  name: sqlIdentifier('Column name'),
-  dataType: z.enum(DATA_TYPES).default('TEXT'),
-  isPrimaryKey: z.boolean().default(false),
-  isNullable: z.boolean().default(true),
-  isUnique: z.boolean().default(false),
-  isForeignKey: z.boolean().default(false),
-  defaultValue: z.string().max(500, 'Max 500 characters').nullish(),
-  fakerProvider: z.string().max(100).nullish(),
-  position: z.number().int().min(0).default(0),
 });
 export type CreateColumnRequest = z.input<typeof createColumnSchema>;
 export type CreateColumnDto = z.output<typeof createColumnSchema>;

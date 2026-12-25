@@ -35,7 +35,7 @@ describe.each(DIALECTS)('sql-builder: %s', (dialect) => {
   });
 
   it.each([
-    ['42', '42'], ['-1.5', '-1.5'], ['true', 'TRUE'], ['null', 'NULL'], ['now()', 'now()'], ['draft', "'draft'"], ["it's", "'it''s'"],
+    ['42', '42'], ['-1.5', '-1.5'], ['true', 'TRUE'], ['null', 'NULL'], ['now()', 'now()'], ['draft', "'draft'"], ["it's", "'it''s'"], ["'draft'", "'draft'"], ["'not set'", "'not set'"],
   ])('default %s → %s', (defaultValue, expected) => {
     expect(buildTableSql(table('t', col('c', { defaultValue })), { dialect, mode: 'safe' })).toContain(`DEFAULT ${expected}`);
   });
@@ -66,7 +66,7 @@ describe.each(DIALECTS)('sql-builder: %s', (dialect) => {
 
   // The builder means to skip it, but the table sort returns an entry for a
   // source table that does not exist
-  it.failing('BUG: leaves out a foreign key whose source table is missing', () => {
+  it('leaves out a foreign key whose source table is missing', () => {
     expect(buildSQL([users], [rel('nope', 'user_id', 'users', 'id')], options(dialect))).not.toContain('FOREIGN KEY');
   });
 
@@ -93,9 +93,33 @@ describe.each(DIALECTS)('sql-builder: %s', (dialect) => {
 
   // The display name is free text and goes into a `--` comment. The data
   // export (formatSQL) already strips line breaks; this does not.
-  it.failing('BUG: a line break in a display name cannot start a new SQL statement', () => {
+  it('a line break in a display name cannot start a new SQL statement', () => {
     const evil = { ...users, displayName: 'x\nDROP TABLE secrets;' };
     expect(buildSQL([evil], [], options(dialect))).not.toMatch(/^DROP TABLE secrets/m);
+  });
+});
+
+describe('sql-builder: MySQL limits', () => {
+  const sql = (extra: Partial<ColumnDef>) => buildTableSql(table('t', col('c', extra)), { dialect: 'mysql', mode: 'safe' });
+
+  it('gives an indexed TEXT column a length', () => {
+    for (const key of ['isUnique', 'isPrimaryKey', 'isForeignKey'] as const) {
+      expect(sql({ dataType: 'TEXT', [key]: true })).toContain('`c` VARCHAR(255)');
+    }
+  });
+
+  it('makes a SERIAL column that is no primary key a key', () => {
+    expect(sql({ dataType: 'SERIAL' })).toMatch(/AUTO_INCREMENT[^]*UNIQUE \(`c`\)/);
+  });
+
+  it.each([
+    [{ dataType: 'TEXT', defaultValue: 'x' }, "DEFAULT ('x')"],
+    [{ dataType: 'JSON', defaultValue: "'{}'" }, "DEFAULT ('{}')"],
+    [{ dataType: 'UUID', defaultValue: 'gen_random_uuid()' }, 'DEFAULT (UUID())'],
+    [{ dataType: 'INTEGER', defaultValue: '1 + 1' }, 'DEFAULT (1 + 1)'],
+    [{ dataType: 'TIMESTAMP', defaultValue: 'NOW()' }, 'DEFAULT NOW()'],
+  ] as const)('%j → %s', (extra, expected) => {
+    expect(sql(extra)).toContain(expected);
   });
 });
 
