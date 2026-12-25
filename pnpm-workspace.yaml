@@ -1,6 +1,7 @@
 packages:
   - apps/*
   - packages/*
+  - design
 
 # Packages allowed to run install scripts (merged from the two former repos).
 allowBuilds:

@@ -1,0 +1,109 @@
+# Security model
+
+What protects users' data in Relatrix, where in the code each control lives,
+and the rules new code must follow. Keep this file in step with the code.
+
+## What we protect
+
+1. **Users' schemas and jobs.** Each belongs to exactly one user. No user may
+   read or change another user's.
+2. **Credentials for users' databases.** Saved passwords, and the access the
+   API has when it connects to those databases.
+3. **Accounts.** Passwords, sessions and tokens.
+4. **Relatrix's own network.** The API opens connections to hosts users name;
+   it must not be usable to reach internal services.
+
+## Ownership (tenancy)
+
+- Every query for a user's data filters by `userId`, or by a parent row that
+  was checked for that user in the same request.
+- Schema children are scoped to their schema, not just matched by id. Column
+  writes filter through the column's table (`columnInSchema` in
+  `SchemasService`); new columns and relationships must name tables and
+  columns of the same schema (`assertTableInSchema`,
+  `assertEndpointsInSchema`).
+- `PUT /schemas/:id` (auto-save) upserts by id, so it first refuses any id
+  that belongs to another schema (`assertReplaceIdsBelongTo`).
+- A write that matches no row returns 404, never 200.
+- Generation and migration check that a `connectionId` belongs to the user
+  before connecting. The WebSocket gateway checks job ownership before a
+  client joins a job's room.
+
+## Authentication and sessions
+
+Code: `apps/api/src/modules/auth`, `apps/api/src/common/auth`.
+
+| Control | How |
+| --- | --- |
+| Passwords | bcrypt, 12 rounds. Sign-in runs bcrypt even for unknown emails, so timing doesn't reveal which emails exist. |
+| Access token | JWT, HS256 only, 15 minutes. Claims: `sub`, `jti`, `type: 'access'`, `ver`, `rtjti`. |
+| Refresh token | JWT, 7 days, `type: 'refresh'`. Accepted only by `POST /auth/refresh`. Recorded in Redis as `rt:<jti>`; each use deletes the record (`GETDEL`), so it works exactly once. |
+| One check for every transport | `AccessTokenVerifier` checks type, sign-out list, user and `ver`. Both `JwtStrategy` (HTTP) and the generation gateway (WebSocket) use it. The socket takes the token from the handshake `auth` payload only, never the query string. |
+| Sign-out | Adds the access token's `jti` to `bl:<jti>` until it expires, and deletes the paired refresh token. |
+| Password change or reset | Increments `users.token_version`. Every token carries the version it was issued under, so all existing sessions end. Change-password returns a new session for the caller. |
+| Reset tokens | 32 random bytes, stored as SHA-256, valid 60 minutes, claimed atomically so each works once. `forgot-password` answers the same for known and unknown emails. |
+| Rate limits | `@Throttle` per route (`common/security/throttler.config.ts`): sign-up 10, sign-in 5, forgot-password 3, reset-password 5, change-password 5, refresh 30, credentials reveal 10 per minute per IP. |
+
+## Users' databases
+
+Code: `apps/api/src/integrations/target-db`, `apps/api/src/common/security`.
+
+- Connections are opened only through `DbDriverFactory`. It decrypts the
+  password and runs the SSRF guard.
+- The SSRF guard (`ssrf-guard.ts`) resolves the host and rejects it if any
+  address is loopback, private, link-local, CGNAT, multicast, reserved, NAT64
+  or 6to4, or a known metadata host name. The driver then dials **the address
+  that was checked**, not the name, so a second DNS answer can't redirect it
+  (DNS rebinding). TLS keeps the original name for SNI.
+- Saved passwords are encrypted with AES-256-GCM (`CryptoService`) using
+  `ENCRYPTION_KEY`. Responses never include them, except
+  `GET /connections/:id/credentials`, which returns the owner's password on
+  purpose and is rate-limited.
+
+## Input and output
+
+- Every body is validated by its Zod schema from `@relatrix/contracts`
+  (`ZodValidationPipe`). Every id in a path goes through `ParseUUIDPipe`.
+- Table and column names must be SQL identifiers of at most 63 characters.
+  Generated SQL still escapes quote characters in names, and keeps display
+  names inside their comments.
+- Responses are built by presenters, field by field, so new database columns
+  never leak by accident. Exports are left out of job responses and served
+  only by the download routes.
+- Avatar URLs must be `http` or `https`.
+- The public health check reports up/down only; error text goes to the log.
+
+## Web app
+
+- Tokens are kept in `localStorage` (`AUTH_STORAGE_KEY`). Any XSS would expose
+  them, so never render user content as HTML.
+- Downloads go through the API client so they carry the token; never link to
+  an API URL directly.
+
+## Known limits and open decisions
+
+| Item | Status |
+| --- | --- |
+| Rate-limit counters are in process memory | Fine for one API process. With several, move them to Redis (`@nest-lab/throttler-storage-redis` or similar). |
+| Credentials reveal returns a plaintext password | Owner-only and rate-limited. Could require the account password first. |
+| Connections to users' databases skip certificate checks (`rejectUnauthorized: false`) | Common for self-signed databases, but allows interception on the path. Could become a per-connection option. |
+| Column defaults that look like expressions go into generated SQL as written | Affects only the user's own SQL and database. |
+| Users run any SQL they like against their own connections | Intended. The SSRF guard is what keeps it to their hosts. |
+| No Content-Security-Policy on the web app | Would limit the damage of an XSS bug. |
+| Refresh-token reuse doesn't revoke the whole session family | A reused token is refused, but the session that already rotated it keeps working. |
+
+## Checklist for new code
+
+- [ ] The request schema and response type are in `@relatrix/contracts`.
+- [ ] Every path id uses `ParseUUIDPipe`; every body uses `ZodValidationPipe`.
+- [ ] Every query is scoped to the user, or to a parent checked in this request.
+- [ ] Updates and deletes check that a row matched, and return 404 if not.
+- [ ] The response is built by a presenter.
+- [ ] Connections to users' databases go through `DbDriverFactory`.
+- [ ] New `@Public()` routes have a `@Throttle` limit.
+- [ ] There is a test for the case where another user tries it.
+
+## Reporting a problem
+
+Don't open a public issue for a security bug. Contact the maintainers
+privately with the steps to reproduce.

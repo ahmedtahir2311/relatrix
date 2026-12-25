@@ -1,3 +1,8 @@
+> **Historical.** This is the plan the API was first built from. Several
+> choices changed on the way: Drizzle instead of Prisma, Zod (shared through
+> `packages/contracts`) instead of class-validator, PostgreSQL 17. For how the
+> system works today, read [architecture/overview.md](../architecture/overview.md).
+
 Relatrix NestJS Backend — Phased Plan
 Tech Stack
 Concern Choice Reason

@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img">
+  <title>Relatrix: Cross-Referenced Database Generator</title>
+  <defs>
+    <linearGradient id="rx-badge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6366f1"/>
+      <stop offset="1" stop-color="#8b5cf6"/>
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#161a23" stroke-width="1"/>
+    </pattern>
+    <radialGradient id="glow" cx="0.85" cy="0.15" r="0.7">
+      <stop offset="0" stop-color="#6366f1" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#6366f1" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="630" fill="#0b0d12"/>
+  <rect width="1200" height="630" fill="url(#grid)"/>
+  <rect width="1200" height="630" fill="url(#glow)"/>
+
+  <!-- Schema motif on the right: three tables and their relationships -->
+  <g transform="translate(740 120)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#8b5cf6" stroke-width="3" stroke-dasharray="2 9">
+      <path d="M120 96v94h70"/>
+      <path d="M290 250v70h-50"/>
+    </g>
+    <g stroke="#2a3042" stroke-width="2" fill="#11141b">
+      <rect x="20" y="0" width="200" height="96" rx="10"/>
+      <rect x="190" y="150" width="200" height="100" rx="10"/>
+      <rect x="40" y="270" width="200" height="96" rx="10"/>
+    </g>
+    <g fill="#6366f1">
+      <path d="M20 10a10 10 0 0 1 10-10h180a10 10 0 0 1 10 10v20H20z"/>
+      <path d="M190 160a10 10 0 0 1 10-10h180a10 10 0 0 1 10 10v20H190z"/>
+      <path d="M40 280a10 10 0 0 1 10-10h180a10 10 0 0 1 10 10v20H40z"/>
+    </g>
+    <g fill="#2a3042">
+      <rect x="36" y="46" width="120" height="8" rx="4"/><rect x="36" y="70" width="90" height="8" rx="4"/>
+      <rect x="206" y="196" width="130" height="8" rx="4"/><rect x="206" y="220" width="100" height="8" rx="4"/>
+      <rect x="56" y="316" width="110" height="8" rx="4"/><rect x="56" y="340" width="140" height="8" rx="4"/>
+    </g>
+  </g>
+
+  <g transform="translate(80 200) scale(1.5)">
+    <rect width="64" height="64" rx="14" fill="url(#rx-badge)"/>
+    <g fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="12" y="13" width="22" height="17" rx="3.5"/>
+    <rect x="30" y="34" width="22" height="17" rx="3.5"/>
+    <path d="M23 30v12.5h7"/>
+  </g>
+  <g fill="#ffffff">
+    <path d="M12 16.5a3.5 3.5 0 0 1 3.5-3.5h15a3.5 3.5 0 0 1 3.5 3.5v3H12z"/>
+    <path d="M30 37.5a3.5 3.5 0 0 1 3.5-3.5h15a3.5 3.5 0 0 1 3.5 3.5v3H30z"/>
+  </g>
+  </g>
+  <text x="80" y="390" font-family="Inter, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="88" font-weight="700" letter-spacing="-2" fill="#e6e8ee">Relatrix</text>
+  <text x="80" y="450" font-family="Inter, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="32" font-weight="500" fill="#8a91a3">Design schemas visually.</text>
+  <text x="80" y="494" font-family="Inter, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="32" font-weight="500" fill="#8a91a3">Generate realistic data.</text>
+  <text x="80" y="538" font-family="Inter, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="32" font-weight="500" fill="#8a91a3">Migrate to PostgreSQL and MySQL.</text>
+</svg>

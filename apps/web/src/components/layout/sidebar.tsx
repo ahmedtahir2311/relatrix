@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Boxes, Database, LayoutDashboard, Layers, PlugZap, Sparkles, Terminal } from "lucide-react";
+import Image from "next/image";
+import { Database, LayoutDashboard, Layers, PlugZap, Sparkles, Terminal } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSchemasList } from "@/features/schemas";
 
@@ -21,9 +22,8 @@ export function Sidebar(): React.ReactElement {
   return (
     <aside className="flex w-60 shrink-0 flex-col border-r border-border bg-sidebar">
       <div className="flex h-14 items-center gap-2.5 border-b border-border px-4">
-        <div className="flex h-8 w-8 items-center justify-center rounded-md bg-gradient-to-br from-primary to-accent-2">
-          <Boxes className="h-5 w-5 text-white" />
-        </div>
+        {/* Source: design/brand/logo/relatrix-mark.svg (copied by pnpm design:export) */}
+        <Image src="/brand/relatrix-mark.svg" alt="" width={32} height={32} loading="eager" />
         <div className="flex flex-col leading-none">
           <span className="text-sm font-semibold tracking-tight">Relatrix</span>
           <span className="text-[10px] text-muted-foreground">DB Generator</span>
