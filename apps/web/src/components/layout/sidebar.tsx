@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { useSchemasList } from "@/features/schemas";
 
 const NAV = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/schemas", label: "Schemas", icon: Layers },
   { href: "/generations", label: "Generations", icon: Sparkles },
   { href: "/connections", label: "Connections", icon: PlugZap },
@@ -37,7 +37,7 @@ export function SidebarContent({ touch = false, onNavigate }: Props): React.Reac
   return (
     <>
       <Link
-        href="/"
+        href="/dashboard"
         onClick={onNavigate}
         className="flex h-14 shrink-0 items-center gap-2.5 border-b border-border px-4 -outline-offset-2!"
       >
@@ -48,7 +48,7 @@ export function SidebarContent({ touch = false, onNavigate }: Props): React.Reac
 
       <nav aria-label="Main" className="flex flex-col gap-0.5 p-2">
         {NAV.map(({ href, label, icon: Icon }) => {
-          const active = href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+          const active = pathname === href || pathname.startsWith(`${href}/`);
           return (
             <Link
               key={href}

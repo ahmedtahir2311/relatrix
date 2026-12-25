@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { http } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import DashboardPage from "@/app/(app)/page";
+import DashboardPage from "@/app/(product)/(app)/dashboard/page";
 import { useGenerationStore } from "@/features/generation";
 import { formatBytes, formatDuration, initialsOf, plural } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth.store";
@@ -16,7 +16,7 @@ import { ErrorBoundary } from "./ui/error-boundary";
 import { NumberInput } from "./ui/number-input";
 import { Pagination } from "./ui/pagination";
 
-const nav = vi.hoisted(() => ({ path: "/", params: {} as { id?: string }, replace: vi.fn() }));
+const nav = vi.hoisted(() => ({ path: "/dashboard", params: {} as { id?: string }, replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: nav.replace }),
   usePathname: () => nav.path,
@@ -25,7 +25,7 @@ vi.mock("next/navigation", () => ({
 
 const server = startServer();
 beforeEach(() => {
-  nav.path = "/";
+  nav.path = "/dashboard";
   nav.params = {};
   useAuthStore.getState().setSession(session());
   useGenerationStore.getState().reset();
@@ -106,7 +106,13 @@ describe("Header", () => {
     nav.params = { id: "s" };
     renderUi(<Header />);
     await waitFor(() => expect(crumbs()).toEqual(["Dashboard", "Schemas", "shop", "Generate"]));
+    expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute("href", "/dashboard");
     expect(screen.getByRole("link", { name: "shop" })).toHaveAttribute("href", "/schemas/s");
+  });
+
+  it("calls the dashboard by its name only", () => {
+    renderUi(<Header />);
+    expect(crumbs()).toEqual(["Dashboard"]);
   });
 
   it("links to a running job from every page but its own", () => {

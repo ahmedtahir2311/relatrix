@@ -54,6 +54,6 @@ export const job = (overrides: Partial<GenerationJob> = {}): GenerationJob => ({
 });
 
 export const connection = (overrides: Partial<DbConnection> = {}): DbConnection => ({
-  id: "c1", name: "Local", dialect: "postgresql", host: "db.test", port: 5432, database: "shop", username: "app", ssl: false,
+  id: "c1", name: "Local", dialect: "postgresql", host: "db.test", port: 5432, database: "shop", username: "app", ssl: false, sslAllowSelfSigned: false,
   status: "ok", lastTestedAt: null, lastError: null, createdAt: now, updatedAt: now, ...overrides,
 });

@@ -16,14 +16,14 @@ import { FormatLabel, JobStatusBadge, useGenerationsList } from "@/features/gene
 import { useConnectionsList } from "@/features/connections";
 import { useAuthStore } from "@/stores/auth.store";
 import { cn, formatBytes, formatNumber, formatRelative, plural } from "@/lib/utils";
-import { GettingStarted } from "./_components/getting-started";
+import { GettingStarted } from "../_components/getting-started";
 import {
   countByFormat,
   jobsByWeekdayAndHour,
   jobsPerDay,
   successRate,
   topSchemasByRows,
-} from "./_lib/dashboard-stats";
+} from "../_lib/dashboard-stats";
 import type { DbConnection, GenerationJob, SchemaSummary } from "@relatrix/contracts";
 
 function greeting(hour: number): string {

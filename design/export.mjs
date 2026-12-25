@@ -70,7 +70,9 @@ await png(join(here, 'social/og-image.svg'), 1200, join(here, 'social/exports/og
 await copyFile(join(here, 'icons/exports/favicon.ico'), join(appDir, 'favicon.ico'));
 await copyFile(mark, join(appDir, 'icon.svg'));
 await copyFile(join(here, 'icons/exports/apple-icon.png'), join(appDir, 'apple-icon.png'));
+// The card shown when a public page is shared
+await copyFile(join(here, 'social/exports/og-image.png'), join(appDir, 'opengraph-image.png'));
 // For the app's own UI (the sidebar logo)
 await mkdir(join(root, 'apps/web/public/brand'), { recursive: true });
 await copyFile(mark, join(root, 'apps/web/public/brand/relatrix-mark.svg'));
-console.log('copied favicon.ico, icon.svg, apple-icon.png and public/brand/relatrix-mark.svg into apps/web');
+console.log('copied favicon.ico, icon.svg, apple-icon.png, opengraph-image.png and public/brand/relatrix-mark.svg into apps/web');

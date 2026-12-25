@@ -119,13 +119,18 @@
   --radius-xl: calc(var(--radius) * 1.4);
   --font-sans: var(--font-inter);
   --font-mono: var(--font-jetbrains-mono);
+  /* Public pages only: loaded by app/(marketing)/layout.tsx */
+  --font-serif: var(--font-newsreader);
   --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+  /* Public pages: entrances and drawers, then controls, then disclosures */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-ui: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-accordion: cubic-bezier(0.25, 1, 0.5, 1);
 }
 
 html, body {
   background: var(--background);
   color: var(--foreground);
-  height: 100%;
 }
 
 html {
@@ -134,7 +139,9 @@ html {
   font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
-body {
+/* In the app, panels scroll and the page never does. Public pages scroll normally. */
+body:has([data-app]) {
+  height: 100%;
   overflow: hidden;
 }
 

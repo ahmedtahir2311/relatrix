@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Logger,
 } from '@nestjs/common';
+import { reportError } from '../error-tracking';
 import type { ApiError, ApiErrorCode, ApiErrorResponse } from '@relatrix/contracts';
 import { Request, Response } from 'express';
 
@@ -25,6 +26,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         `${req.method} ${req.url} → ${status}`,
         exception instanceof Error ? exception.stack : String(exception),
       );
+      reportError(exception);
     }
 
     const payload: ApiErrorResponse = { success: false, error: body };

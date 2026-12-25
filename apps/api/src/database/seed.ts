@@ -341,6 +341,7 @@ async function seed() {
       username: 'readonly',
       passwordEncrypted: dummyEncrypted,
       ssl: true,
+      sslAllowSelfSigned: true,
       status: 'failed',
       lastError: 'Connection refused: host unreachable',
     },

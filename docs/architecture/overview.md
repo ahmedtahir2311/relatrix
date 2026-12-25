@@ -2,7 +2,7 @@
 
 Relatrix lets people design relational schemas on a canvas, generate
 realistic data for them, and create those tables in their own PostgreSQL or
-MySQL databases.
+MySQL databases. Public pages explain it; the app itself needs an account.
 
 ## Parts
 
@@ -52,7 +52,19 @@ and enforced by `pnpm lint`.
 `connections`, `generation`, `migration`. Each has `api/` (calls typed with
 `@relatrix/contracts`), `hooks/` (TanStack Query), `components/`, `stores/`
 (zustand) and `lib/`, and exports its public pieces from `index.ts`. Routes
-in `src/app` only compose features.
+in `src/app` only compose features. `marketing` is the exception: it holds
+the public pages and has no API module.
+
+`src/app` has two route groups, which don't show in addresses:
+
+| Group | Pages | Notes |
+| --- | --- | --- |
+| `(marketing)` | `/`, `/schema-designer`, `/test-data`, `/security` | Static and indexed. Never calls the API. Reads the stored session only to offer the dashboard to someone signed in. |
+| `(product)` | `/dashboard`, the other app pages and the sign-in pages | Wrapped in `Providers`; not indexed. `(app)` inside it needs a session. |
+
+The sample rows and SQL on the public pages came from the real generator.
+If its output changes, make them again
+(`features/marketing/lib/sample-data.ts`).
 
 ## A request, end to end
 
@@ -84,6 +96,12 @@ Saving a column, for example:
 4. The export is stored with the job and downloaded from
    `GET /api/generation/jobs/:id/export` with the access token.
 
+## Errors
+
+Unexpected errors in either app go to Sentry when a DSN is set: 5xx answers
+and failed jobs from the API, crashes from the web app. What is left out is in
+the [security model](../security/security-model.md#error-tracking).
+
 ## Data stores
 
 - **PostgreSQL** (Drizzle, `apps/api/src/database`): users, schemas, tables,
@@ -98,5 +116,6 @@ Saving a column, for example:
 ## Further reading
 
 - [Security model](../security/security-model.md)
+- [Deploying](../guides/deploying.md)
 - [Roadmap](../plans/roadmap.md)
 - [Decisions](../decisions/README.md)

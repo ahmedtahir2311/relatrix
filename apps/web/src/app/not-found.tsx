@@ -16,7 +16,7 @@ export default function NotFound(): React.ReactElement {
         </p>
       </div>
       <Button asChild size="lg">
-        <Link href="/">Go to the dashboard</Link>
+        <Link href="/">Go to the home page</Link>
       </Button>
     </main>
   );

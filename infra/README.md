@@ -45,7 +45,9 @@ pnpm services:up && pnpm db:migrate
 
 ## docker/
 
-Build both from the repository root:
+The web app is set up for Netlify
+([docs/guides/deploying.md](../docs/guides/deploying.md)); its image is for
+hosting it elsewhere. Build either from the repository root:
 
 ```bash
 docker build -f infra/docker/api.Dockerfile -t relatrix-api .

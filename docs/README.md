@@ -18,6 +18,7 @@ docs/
 | [security/security-model.md](security/security-model.md) | You add an endpoint, a query or anything that touches tokens or users' databases |
 | [guides/adding-a-feature.md](guides/adding-a-feature.md) | You add an endpoint and the screen that uses it |
 | [guides/database-changes.md](guides/database-changes.md) | You change a table, a column or an enum |
+| [guides/deploying.md](guides/deploying.md) | You put Relatrix online, or change an environment variable there |
 | [decisions/](decisions/README.md) | You want to know why something is the way it is, or you are about to change it |
 | [plans/roadmap.md](plans/roadmap.md) | You want to know what is next, or you pick up one of the ideas |
 | [plans/backend-plan.md](plans/backend-plan.md) | Historical: the plan the API was first built from |

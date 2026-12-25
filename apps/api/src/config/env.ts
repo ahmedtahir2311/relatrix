@@ -31,6 +31,9 @@ const envSchema = z.object({
   SMTP_URL: z.url({ protocol: /^smtps?$/ }).optional(),
   EMAIL_FROM: z.string().min(1).default('Relatrix <no-reply@localhost>'),
 
+  /** Where unexpected errors are reported. Without it, they are only logged. */
+  SENTRY_DSN: z.url({ protocol: /^https$/ }).optional(),
+
   LOG_LEVEL: z
     .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace'])
     .default('debug'),

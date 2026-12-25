@@ -47,6 +47,13 @@ jest.mock('../../src/integrations/target-db/ssrf-guard', () => ({
     expect(body.data).toMatchObject({ ok: false, error: expect.stringContaining('Turn on SSL') });
   });
 
+  it('refuses a self-signed certificate unless the connection accepts them', async () => {
+    const { name: _name, ...credentials } = mysqlConnection();
+    const probe = async (extra: object) => (await user.post('/connections/probe', { ...credentials, ...extra }).expect(200)).body.data;
+    expect(await probe({ ssl: true })).toMatchObject({ ok: false, error: expect.stringContaining('Accept self-signed certificates') });
+    expect(await probe({ ssl: true, sslAllowSelfSigned: true })).toMatchObject({ ok: true });
+  });
+
   it('creates every column type, and safe mode can run again', async () => {
     await apply('safe').expect(201);
     await queryMysql("INSERT INTO users (id, email) VALUES ('u1', 'a@example.com')");

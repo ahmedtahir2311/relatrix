@@ -19,6 +19,7 @@ export const dbConnections = pgTable('db_connections', {
   username: text('username').notNull(),
   passwordEncrypted: text('password_encrypted').notNull(),
   ssl: boolean('ssl').notNull().default(false),
+  sslAllowSelfSigned: boolean('ssl_allow_self_signed').notNull().default(false),
   status: connectionStatusEnum('status').notNull().default('untested'),
   lastTestedAt: timestamp('last_tested_at', { withTimezone: true }),
   lastError: text('last_error'),

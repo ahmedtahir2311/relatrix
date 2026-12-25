@@ -59,8 +59,11 @@ their parents.
 | Language of generated data | `done` |
 | CI on every pull request | `done`; starts with the first push |
 | Container images for both apps | `done`, in `infra/docker/` |
-| Somewhere to deploy to | Open: needs a choice of host |
-| Error tracking | Open: needs a choice of service |
+| Public pages | `done`: home, schema designer, test data, security. Pricing, privacy and terms need content |
+| Hosting the web app | Netlify, set up in `apps/web/netlify.toml`; not deployed yet. See [deploying](../guides/deploying.md) |
+| Hosting the API | Open: needs a host that runs Docker, PostgreSQL and Redis |
+| Error tracking | `done` with Sentry; needs a DSN for each app |
+| Self-signed certificates | `done`: a setting on each connection |
 
 ## Known gaps
 
@@ -74,6 +77,4 @@ Found while fixing the above, not started.
   `FOREIGN KEY` lines are skipped without a message.
 - If renewing the session fails because the network is down, the user is
   signed out.
-- MySQL over SSL works only with a certificate from a known authority. See
-  [the security model](../security/security-model.md#known-limits-and-open-decisions).
 - Exports are stored in the database row; large ones belong in file storage.

@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Job } from 'bullmq';
 import { and, eq, ne } from 'drizzle-orm';
+import { reportError } from '../../common/error-tracking';
 import { DrizzleService } from '../../database/drizzle.service';
 import { generationJobs, dbConnections } from '../../database/schema';
 import type { GenerationJobConfig } from '@relatrix/contracts';
@@ -136,6 +137,7 @@ export class GenerationProcessor extends WorkerHost {
     } catch (err) {
       const message = (err as Error).message;
       this.logger.error(`Job ${jobId} failed: ${message}`);
+      reportError(err);
       await this.patchJob(jobId, {
         status: 'failed',
         errorInfo: { code: 'GENERATION_ERROR', message },

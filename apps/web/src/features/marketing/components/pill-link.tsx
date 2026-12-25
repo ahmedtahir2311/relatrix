@@ -1,0 +1,24 @@
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+export function PillLink({ href, children, size = "lg", className }: {
+  href: string;
+  children: React.ReactNode;
+  size?: "sm" | "lg";
+  className?: string;
+}): React.ReactElement {
+  return (
+    <Link
+      href={href}
+      className={cn(
+        "mk-pill inline-flex shrink-0 items-center gap-2 rounded-full bg-primary-strong font-medium whitespace-nowrap text-white",
+        size === "lg" ? "h-13 px-7 text-base" : "h-10 px-4.5 text-sm",
+        className,
+      )}
+    >
+      {children}
+      <ArrowRight className="mk-pill-arrow size-4" aria-hidden="true" />
+    </Link>
+  );
+}

@@ -24,3 +24,27 @@ describe('0002_lowercase_emails', () => {
     }
   });
 });
+
+describe('0003_ssl_allow_self_signed', () => {
+  it('keeps accepting any certificate for saved PostgreSQL connections, and only those', async () => {
+    const [, update] = readFileSync(join(__dirname, '../../src/database/migrations/0003_ssl_allow_self_signed.sql'), 'utf8').split('--> statement-breakpoint');
+    const client = new Client({ connectionString: process.env.DATABASE_URL });
+    await client.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows: [user] } = await client.query("INSERT INTO users (email, name, password_hash) VALUES ('ssl@mig.test', 'x', 'x') RETURNING id");
+      for (const [name, dialect, ssl] of [['a', 'postgresql', true], ['b', 'postgresql', false], ['c', 'mysql', true]]) {
+        await client.query(
+          "INSERT INTO db_connections (user_id, name, dialect, host, database, username, password_encrypted, ssl) VALUES ($1, $2, $3, 'h', 'd', 'u', 'x', $4)",
+          [user.id, name, dialect, ssl],
+        );
+      }
+      await client.query(update);
+      const { rows } = await client.query('SELECT name FROM db_connections WHERE user_id = $1 AND ssl_allow_self_signed', [user.id]);
+      expect(rows).toEqual([{ name: 'a' }]);
+    } finally {
+      await client.query('ROLLBACK');
+      await client.end();
+    }
+  });
+});

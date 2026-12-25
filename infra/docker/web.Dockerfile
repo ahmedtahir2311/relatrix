@@ -3,13 +3,18 @@
 #   docker build -f infra/docker/web.Dockerfile -t relatrix-web \
 #     --build-arg NEXT_PUBLIC_API_URL=https://api.example.com/api \
 #     --build-arg NEXT_PUBLIC_WS_URL=https://api.example.com .
+# Optional: NEXT_PUBLIC_SITE_URL (the site's own address) and NEXT_PUBLIC_SENTRY_DSN
 FROM node:24-alpine AS build
 ARG NEXT_PUBLIC_API_URL
 ARG NEXT_PUBLIC_WS_URL
+ARG NEXT_PUBLIC_SITE_URL
+ARG NEXT_PUBLIC_SENTRY_DSN
 RUN test -n "$NEXT_PUBLIC_API_URL" && test -n "$NEXT_PUBLIC_WS_URL" \
   || (echo "Set the build args NEXT_PUBLIC_API_URL and NEXT_PUBLIC_WS_URL" && exit 1)
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
     NEXT_PUBLIC_WS_URL=$NEXT_PUBLIC_WS_URL \
+    NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL \
+    NEXT_PUBLIC_SENTRY_DSN=$NEXT_PUBLIC_SENTRY_DSN \
     NEXT_PUBLIC_ENABLE_MOCKS=false \
     NEXT_TELEMETRY_DISABLED=1 \
     BUILD_STANDALONE=true

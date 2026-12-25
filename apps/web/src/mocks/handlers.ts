@@ -727,6 +727,7 @@ export const handlers = [
       database: body.database,
       username: body.username,
       ssl: body.ssl,
+      sslAllowSelfSigned: body.sslAllowSelfSigned,
       status: "untested" as const,
       lastTestedAt: null,
       lastError: null,

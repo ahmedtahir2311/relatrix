@@ -26,7 +26,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }):
   }, [hydrated, hydrate]);
 
   useEffect(() => {
-    if (hydrated && user) router.replace("/");
+    if (hydrated && user) router.replace("/dashboard");
   }, [hydrated, user, router]);
 
   return (

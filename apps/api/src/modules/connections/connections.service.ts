@@ -28,6 +28,7 @@ const SAFE_COLUMNS = {
   database: dbConnections.database,
   username: dbConnections.username,
   ssl: dbConnections.ssl,
+  sslAllowSelfSigned: dbConnections.sslAllowSelfSigned,
   status: dbConnections.status,
   lastTestedAt: dbConnections.lastTestedAt,
   lastError: dbConnections.lastError,
@@ -75,6 +76,7 @@ export class ConnectionsService {
         username: dto.username,
         passwordEncrypted,
         ssl: dto.ssl,
+        sslAllowSelfSigned: dto.sslAllowSelfSigned,
       })
       .returning(SAFE_COLUMNS);
     return row;
@@ -91,9 +93,11 @@ export class ConnectionsService {
     if (dto.username !== undefined) patch.username = dto.username;
     if (dto.password !== undefined) patch.passwordEncrypted = this.crypto.encrypt(dto.password);
     if (dto.ssl !== undefined) patch.ssl = dto.ssl;
+    if (dto.sslAllowSelfSigned !== undefined) patch.sslAllowSelfSigned = dto.sslAllowSelfSigned;
 
     // Any credential change resets status to untested
-    const credentialChanged = dto.host || dto.port || dto.database || dto.username || dto.password || dto.ssl !== undefined;
+    const credentialChanged =
+      dto.host || dto.port || dto.database || dto.username || dto.password || dto.ssl !== undefined || dto.sslAllowSelfSigned !== undefined;
     if (credentialChanged) {
       patch.status = 'untested';
       patch.lastTestedAt = null;
@@ -124,6 +128,7 @@ export class ConnectionsService {
       username: dto.username,
       password: dto.password,
       ssl: dto.ssl,
+      sslAllowSelfSigned: dto.sslAllowSelfSigned,
     });
 
     try {

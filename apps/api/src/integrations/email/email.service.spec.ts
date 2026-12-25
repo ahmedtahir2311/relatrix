@@ -37,6 +37,7 @@ describe('EmailService', () => {
       const { service } = await load(false, SMTP);
       await service.sendWelcome('a@example.com', '<img src=x>');
       expect(sendMail.mock.calls[0][0].html).toContain('Hi &lt;img src=x&gt;,');
+      expect(sendMail.mock.calls[0][0].html).toContain('https://app.example.com/dashboard');
     });
 
     it('logs a failure without the token, and does not throw', async () => {

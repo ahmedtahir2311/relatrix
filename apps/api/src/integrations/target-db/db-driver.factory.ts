@@ -19,6 +19,7 @@ export class DbDriverFactory {
       username: connection.username,
       password,
       ssl: connection.ssl,
+      sslAllowSelfSigned: connection.sslAllowSelfSigned,
     });
   }
 

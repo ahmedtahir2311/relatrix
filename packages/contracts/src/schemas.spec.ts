@@ -46,7 +46,7 @@ const RULES: Array<[string, ZodType, object, object[], object[]]> = [
   ['changePassword', changePasswordSchema, { currentPassword: 'x', newPassword: s(8) }, [], [{ currentPassword: '' }, { newPassword: s(7) }]],
   ['createConnection', createConnectionSchema, { name: 'n', ...target },
     [{ port: 1 }, { port: 65535 }, { port: undefined }, { dialect: 'mysql' }],
-    [{ port: 0 }, { port: 65536 }, { port: 1.5 }, { port: 'x' }, { host: '' }, { host: s(254) }, { name: s(101) }, { dialect: 'sqlite' }, { ssl: 'yes' }]],
+    [{ port: 0 }, { port: 65536 }, { port: 1.5 }, { port: 'x' }, { host: '' }, { host: s(254) }, { name: s(101) }, { dialect: 'sqlite' }, { ssl: 'yes' }, { sslAllowSelfSigned: 'yes' }]],
   ['probeConnection', probeConnectionSchema, target, [], [{ port: undefined }, { password: '' }]],
   ['updateConnection', updateConnectionSchema, {}, [{ name: 'n' }, { ssl: false }], [{ name: '' }, { password: '' }, { port: 0 }]],
   ['executeQuery', executeQuerySchema, { sql: 'x' }, [{ sql: s(100_000) }], [{ sql: '' }, { sql: s(100_001) }]],

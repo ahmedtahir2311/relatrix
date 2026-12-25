@@ -3,6 +3,7 @@ import { createConnection } from 'mysql2/promise';
 import { Pool } from 'pg';
 import type { DbConnection } from '../../database/schema/connections';
 import { CryptoService } from '../../common/security/crypto.service';
+import { ExpectedError } from '../../common/error-tracking';
 import { DbDriverFactory } from './db-driver.factory';
 import type { DriverConfig } from './db-driver.interface';
 import { MysqlDriver } from './mysql.driver';
@@ -22,6 +23,7 @@ const config: DriverConfig = {
   username: 'app',
   password: 'secret',
   ssl: false,
+  sslAllowSelfSigned: false,
 };
 
 const pgClient = { query: jest.fn(), release: jest.fn() };
@@ -48,6 +50,20 @@ describe('PostgresDriver', () => {
   it('keeps the name for TLS, unless the host is an IP', () => {
     expect(poolOptions({ ssl: true }).ssl).toMatchObject({ servername: 'db.example.com' });
     expect(poolOptions({ ssl: true, host: '93.184.216.34' }).ssl).not.toHaveProperty('servername');
+  });
+
+  it('checks the certificate unless the connection allows any', () => {
+    expect(poolOptions({ ssl: true }).ssl).toMatchObject({ rejectUnauthorized: true, host: 'db.example.com' });
+    expect(poolOptions({ ssl: true, sslAllowSelfSigned: true }).ssl).toMatchObject({ rejectUnauthorized: false });
+  });
+
+  it('says what to do about a refused certificate, in tests and queries', async () => {
+    const refused = Object.assign(new Error('self-signed certificate'), { code: 'DEPTH_ZERO_SELF_SIGNED_CERT' });
+    pool.query.mockRejectedValue(refused);
+    pool.connect.mockRejectedValue(refused);
+    const driver = new PostgresDriver({ ...config, ssl: true });
+    await expect(driver.testConnection()).resolves.toMatchObject({ error: expect.stringContaining('Accept self-signed certificates') });
+    await expect(driver.executeQuery('select')).rejects.toThrow('Accept self-signed certificates');
   });
 
   it('reports the server version', async () => {
@@ -108,6 +124,13 @@ describe('PostgresDriver', () => {
     expect(pgClient.release).toHaveBeenCalledTimes(1);
   });
 
+  it('marks a script the database refused as the user’s, not a bug', async () => {
+    pgClient.query.mockRejectedValue(new Error('duplicate key'));
+    await expect(new PostgresDriver(config).executeSql('bad')).rejects.toBeInstanceOf(ExpectedError);
+    myConn.query.mockRejectedValue(new Error('duplicate key'));
+    await expect(new MysqlDriver(config).executeSql('bad')).rejects.toBeInstanceOf(ExpectedError);
+  });
+
   it('closes the pool', async () => {
     await new PostgresDriver(config).disconnect();
     expect(pool.end).toHaveBeenCalled();
@@ -119,9 +142,22 @@ describe('MysqlDriver', () => {
     myConn.query.mockResolvedValue([[{ version: '8.4.0' }], []]);
     await new MysqlDriver({ ...config, port: 3306, ssl: true }).testConnection();
     const options = (createConnection as jest.Mock).mock.calls[0][0];
-    expect(options).toMatchObject({ host: 'db.example.com', ssl: {}, multipleStatements: true });
+    expect(options).toMatchObject({ host: 'db.example.com', ssl: { rejectUnauthorized: true, verifyIdentity: true }, multipleStatements: true });
     options.stream();
     expect(connect).toHaveBeenCalledWith(3306, '93.184.216.34');
+  });
+
+  it('takes any certificate when the connection allows it', async () => {
+    myConn.query.mockResolvedValue([[], []]);
+    await new MysqlDriver({ ...config, ssl: true, sslAllowSelfSigned: true }).executeQuery('select');
+    expect((createConnection as jest.Mock).mock.calls[0][0].ssl).toEqual({ rejectUnauthorized: false });
+  });
+
+  it('says what to do about a refused certificate', async () => {
+    (createConnection as jest.Mock).mockRejectedValue(Object.assign(new Error('self-signed certificate in certificate chain'), { code: 'HANDSHAKE_SSL_ERROR' }));
+    await expect(new MysqlDriver({ ...config, ssl: true }).testConnection()).resolves.toMatchObject({
+      ok: false, error: expect.stringContaining('Accept self-signed certificates'),
+    });
   });
 
   it('leaves TLS off unless asked', async () => {

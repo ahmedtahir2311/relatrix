@@ -27,6 +27,11 @@ coverage/
 
 # deployment
 .vercel
+.netlify
+.sentryclirc
+
+# design checks
+.taste-skill/
 
 # misc
 .DS_Store

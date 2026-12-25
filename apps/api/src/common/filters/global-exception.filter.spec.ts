@@ -8,7 +8,10 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { reportError } from '../error-tracking';
 import { GlobalExceptionFilter } from './global-exception.filter';
+
+jest.mock('../error-tracking', () => ({ reportError: jest.fn() }));
 
 function run(exception: unknown) {
   const json = jest.fn();
@@ -26,6 +29,7 @@ function run(exception: unknown) {
 describe('GlobalExceptionFilter', () => {
   let logged: jest.SpyInstance;
   beforeEach(() => {
+    jest.mocked(reportError).mockClear();
     logged = jest.spyOn(Logger.prototype, 'error').mockImplementation();
   });
   afterEach(() => logged.mockRestore());
@@ -71,11 +75,13 @@ describe('GlobalExceptionFilter', () => {
         error: { code: 'INTERNAL_SERVER_ERROR', message: 'An unexpected error occurred' },
       });
       expect(logged).toHaveBeenCalledTimes(1);
+      expect(reportError).toHaveBeenCalledWith(exception);
     },
   );
 
-  it('does not log client errors', () => {
+  it('does not log or report client errors', () => {
     run(new NotFoundException('m'));
     expect(logged).not.toHaveBeenCalled();
+    expect(reportError).not.toHaveBeenCalled();
   });
 });

@@ -22,4 +22,6 @@ export interface DriverConfig {
   username: string;
   password: string;
   ssl: boolean;
+  /** Skip the certificate check. Only the owner of the connection can choose this. */
+  sslAllowSelfSigned: boolean;
 }

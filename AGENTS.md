@@ -22,8 +22,11 @@ pnpm workspaces + Turborepo. Run commands from the repo root; see README.md for 
 ```
 src/
 ├── app/            routes only: pages and layouts
+│   ├── (marketing)/  public pages: static, indexed, never call the API
+│   └── (product)/    the app and sign-in pages, inside Providers
 ├── features/       one folder per feature, named like the API modules
 │   ├── auth/  schemas/  connections/  generation/  migration/
+│   ├── marketing/       the public pages (no API module)
 │   │   ├── api/         calls to the API (typed with @relatrix/contracts)
 │   │   ├── hooks/       TanStack Query hooks and other hooks
 │   │   ├── components/

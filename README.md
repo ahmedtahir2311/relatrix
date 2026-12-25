@@ -91,7 +91,7 @@ There are none right now. When you find a bug you can't fix yet, write one: it d
 
 ## Deploying
 
-`infra/docker/` builds an image for each app; see [infra/README.md](infra/README.md#docker). In production the API won't start without `SMTP_URL`, `EMAIL_FROM` and `WEB_APP_URL`.
+The web app is set up for Netlify and the API runs as a Docker image: follow [docs/guides/deploying.md](docs/guides/deploying.md). In production the API won't start without `SMTP_URL`, `EMAIL_FROM` and `WEB_APP_URL`.
 
 What's planned next is in [docs/plans/roadmap.md](docs/plans/roadmap.md).
 

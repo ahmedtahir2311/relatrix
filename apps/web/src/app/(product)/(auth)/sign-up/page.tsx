@@ -9,34 +9,38 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { useSignIn } from "@/features/auth";
+import { useSignUp } from "@/features/auth";
 import { focusFirstError } from "@/lib/focus-first-error";
+import { nameSchema, passwordSchema } from "@relatrix/contracts";
 
 const schema = z.object({
+  name: nameSchema,
   email: z.string().min(1, "Email is required").email("Enter a valid email address"),
-  password: z.string().min(1, "Password is required"),
+  password: passwordSchema,
 });
 
-type FieldErrors = Partial<Record<"email" | "password", string>>;
+type FieldKey = "name" | "email" | "password";
+type FieldErrors = Partial<Record<FieldKey, string>>;
 
-export default function SignInPage(): React.ReactElement {
+export default function SignUpPage(): React.ReactElement {
   const router = useRouter();
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
-  const signIn = useSignIn();
+  const signUp = useSignUp();
 
-  const clearError = (field: keyof FieldErrors) =>
+  const clearError = (field: FieldKey) =>
     setErrors((prev) => { const n = { ...prev }; delete n[field]; return n; });
 
   const onSubmit = async (e: React.FormEvent<HTMLFormElement>): Promise<void> => {
     e.preventDefault();
     const form = e.currentTarget;
-    const result = schema.safeParse({ email, password });
+    const result = schema.safeParse({ name, email, password });
     if (!result.success) {
       const errs: FieldErrors = {};
       for (const issue of result.error.issues) {
-        const f = issue.path[0] as keyof FieldErrors;
+        const f = issue.path[0] as FieldKey;
         if (!errs[f]) errs[f] = issue.message;
       }
       setErrors(errs);
@@ -45,30 +49,40 @@ export default function SignInPage(): React.ReactElement {
     }
     setErrors({});
     try {
-      await signIn.mutateAsync(result.data);
-      toast.success("Welcome back");
-      router.replace("/");
+      await signUp.mutateAsync(result.data);
+      toast.success("Account created");
+      router.replace("/dashboard");
     } catch (err) {
-      const message = (err as { message?: string })?.message ?? "Sign in failed";
-      // Try to map API error to a field
-      if (message.toLowerCase().includes("password")) {
-        setErrors({ password: message });
-      } else if (message.toLowerCase().includes("email") || message.toLowerCase().includes("user")) {
-        setErrors({ email: message });
-      } else {
-        setErrors({ password: message });
-      }
+      const message = (err as { message?: string })?.message ?? "Sign up failed";
+      const lc = message.toLowerCase();
+      if (lc.includes("email")) setErrors({ email: message });
+      else if (lc.includes("name")) setErrors({ name: message });
+      else if (lc.includes("password")) setErrors({ password: message });
+      else setErrors({ email: message });
     }
   };
 
   return (
     <div className="w-full max-w-sm space-y-6">
       <div className="space-y-2 text-center">
-        <h1 className="text-2xl font-semibold tracking-tight">Welcome back</h1>
-        <p className="text-sm text-pretty text-muted-foreground">Sign in to continue to your workspace.</p>
+        <h1 className="text-2xl font-semibold tracking-tight">Create your account</h1>
+        <p className="text-sm text-pretty text-muted-foreground">
+          Get started in less than a minute, no credit card required.
+        </p>
       </div>
 
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
+        <Field label="Full Name" error={errors.name}>
+          <Input
+            type="text"
+            value={name}
+            onChange={(e) => { setName(e.target.value); clearError("name"); }}
+            placeholder="Ada Lovelace"
+            autoComplete="name"
+           
+          />
+        </Field>
+
         <Field label="Email" error={errors.email}>
           <Input
             type="email"
@@ -82,33 +96,26 @@ export default function SignInPage(): React.ReactElement {
           />
         </Field>
 
-        <Field
-          label="Password"
-          error={errors.password}
-          extra={
-            <Link href="/forgot-password" className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
-              Forgot password?
-            </Link>
-          }
-        >
+        <Field label="Password" error={errors.password}>
           <Input
             type="password"
             value={password}
             onChange={(e) => { setPassword(e.target.value); clearError("password"); }}
-            autoComplete="current-password"
+            placeholder="At least 8 characters"
+            autoComplete="new-password"
            
           />
         </Field>
 
-        <Button type="submit" size="lg" className="w-full" disabled={signIn.isPending}>
-          {signIn.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-          {signIn.isPending ? "Signing in…" : "Sign in"}
+        <Button type="submit" size="lg" className="w-full" disabled={signUp.isPending}>
+          {signUp.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+          {signUp.isPending ? "Creating account…" : "Create account"}
         </Button>
       </form>
 
       <p className="text-center text-sm text-muted-foreground">
-        New here?{" "}
-        <Link href="/sign-up" className="font-medium text-brand underline-offset-4 hover:underline">Create an account</Link>
+        Already have an account?{" "}
+        <Link href="/sign-in" className="font-medium text-brand underline-offset-4 hover:underline">Sign in</Link>
       </p>
     </div>
   );

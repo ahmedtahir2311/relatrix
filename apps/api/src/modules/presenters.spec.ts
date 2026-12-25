@@ -19,7 +19,7 @@ describe('presenters', () => {
 
   it('toDbConnection drops the owner and the encrypted password', () => {
     const shown = {
-      id: 'c', name: 'n', dialect: 'mysql', host: 'h', port: 1, database: 'd', username: 'u', ssl: true, status: 'ok', lastError: null,
+      id: 'c', name: 'n', dialect: 'mysql', host: 'h', port: 1, database: 'd', username: 'u', ssl: true, sslAllowSelfSigned: true, status: 'ok', lastError: null,
     };
     const row = { ...shown, ...dates, lastTestedAt: null, userId: 'u', passwordEncrypted: 'x' };
     expect(toDbConnection(as(row))).toEqual({ ...shown, lastTestedAt: null, createdAt: iso, updatedAt: iso });

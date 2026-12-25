@@ -35,10 +35,10 @@ const SECTIONS: Record<string, string> = {
 
 function crumbsFor(pathname: string, schemaName: string): Crumb[] {
   const [section, id, sub] = pathname.split("/").filter(Boolean);
-  if (!section) return [{ label: "Dashboard" }];
+  if (!section || section === "dashboard") return [{ label: "Dashboard" }];
 
   const crumbs: Crumb[] = [
-    { label: "Dashboard", href: "/" },
+    { label: "Dashboard", href: "/dashboard" },
     { label: SECTIONS[section] ?? section, href: `/${section}` },
   ];
   if (section === "schemas" && id) crumbs.push({ label: schemaName, href: `/schemas/${id}` });

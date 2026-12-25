@@ -39,7 +39,7 @@ export class EmailService {
       to: email,
       subject: 'Welcome to Relatrix',
       body: [`Hi ${name},`, 'Your account is ready. Design your first schema, then fill it with test data.'],
-      link: { label: 'Open Relatrix', url: env.WEB_APP_URL },
+      link: { label: 'Open Relatrix', url: new URL('/dashboard', env.WEB_APP_URL).href },
     });
   }
 

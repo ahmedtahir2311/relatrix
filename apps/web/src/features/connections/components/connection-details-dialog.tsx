@@ -89,7 +89,7 @@ export function ConnectionDetailsDialog({ connection: c, onClose, onEdit }: Prop
         <DialogHeader>
           <DialogTitle className="pr-8 break-words">{c.name}</DialogTitle>
           <DialogDescription>
-            {dialectLabel(c.dialect)}, {c.ssl ? "SSL required" : "SSL off"}
+            {dialectLabel(c.dialect)}, {!c.ssl ? "SSL off" : c.sslAllowSelfSigned ? "SSL required, any certificate" : "SSL required"}
           </DialogDescription>
         </DialogHeader>
 

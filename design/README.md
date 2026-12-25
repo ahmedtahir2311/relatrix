@@ -13,7 +13,7 @@ design/
 │   │   ├── relatrix-logo-on-light.svg   badge + wordmark, dark text
 │   │   └── exports/                     PNGs of the above
 │   ├── colors.md                        the palette, from apps/web/src/app/globals.css
-│   └── typography.md                    Inter and JetBrains Mono, and how they are used
+│   └── typography.md                    the typefaces, and how they are used
 ├── icons/
 │   ├── app-icon-square.svg              full-bleed square; phones round the corners
 │   └── exports/                         favicon.ico, icon-192/512.png, apple-icon.png
@@ -46,6 +46,7 @@ This writes every `exports/` folder, then copies into the web app:
 | `icons/exports/favicon.ico` | `apps/web/src/app/favicon.ico` | Browser tab icon |
 | `brand/logo/relatrix-mark.svg` | `apps/web/src/app/icon.svg` | Icon for browsers that take SVG |
 | `icons/exports/apple-icon.png` | `apps/web/src/app/apple-icon.png` | iOS home screen |
+| `social/exports/og-image.png` | `apps/web/src/app/opengraph-image.png` | Card shown when a page is shared |
 | `brand/logo/relatrix-mark.svg` | `apps/web/public/brand/relatrix-mark.svg` | Sidebar logo |
 
 Next.js writes the `<link>` tags for the files in `src/app` itself. Edit the

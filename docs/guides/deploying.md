@@ -1,0 +1,66 @@
+# Deploying
+
+The web app runs on Netlify. The API runs anywhere that keeps a Docker
+container running, with PostgreSQL and Redis. It can't run on Netlify: it
+holds WebSocket connections open and works through a job queue.
+
+Set up the API first, because its address is compiled into the web app.
+
+## 1. The API
+
+1. Create a PostgreSQL database and a Redis instance.
+2. Build the image: `docker build -f infra/docker/api.Dockerfile -t relatrix-api .`
+3. Set its environment. [`apps/api/.env.example`](../../apps/api/.env.example)
+   explains each variable. In production these need real values:
+
+   | Variable | Value |
+   | --- | --- |
+   | `NODE_ENV` | `production` |
+   | `DATABASE_URL`, `REDIS_URL` | The two services from step 1 |
+   | `JWT_SECRET`, `ENCRYPTION_KEY` | New ones, from `pnpm secrets:gen`. Keep `ENCRYPTION_KEY`: saved connection passwords can't be read without it |
+   | `CORS_ORIGINS` | The web app's address, such as `https://relatrix.example.com` |
+   | `WEB_APP_URL` | The same address; links in emails use it |
+   | `SMTP_URL`, `EMAIL_FROM` | Your mail server |
+   | `SENTRY_DSN` | Optional: see [Error tracking](#3-error-tracking) |
+
+4. Apply the migrations, now and before each new version:
+   `docker run --rm --env-file <env file> relatrix-api node dist/database/migrate`
+5. Start it behind HTTPS, with WebSocket upgrades allowed. Check that
+   `https://<api address>/api/health` answers.
+
+## 2. The web app on Netlify
+
+1. Import the repository in Netlify. Set the **package directory** to
+   `apps/web` and leave the **base directory** empty, so that pnpm installs
+   the whole workspace. [`apps/web/netlify.toml`](../../apps/web/netlify.toml)
+   holds the other settings.
+2. Add the environment variables:
+
+   | Variable | Value |
+   | --- | --- |
+   | `NEXT_PUBLIC_API_URL` | `https://<api address>/api` |
+   | `NEXT_PUBLIC_WS_URL` | `https://<api address>`, without `/api` |
+   | `NEXT_PUBLIC_SITE_URL` | Optional. The public address, for canonical links, the sitemap and social cards. Without it, Netlify's `URL` is used |
+
+   The build stops with a message if either of the first two is missing.
+3. Deploy, then sign up, generate some data and watch its progress move. That
+   covers the API, CORS and the WebSocket.
+
+These values are compiled into the pages: after changing one, deploy again.
+
+Deploy previews have their own addresses. The API refuses their requests
+unless `CORS_ORIGINS` lists them, so on a preview only the public pages work.
+
+## 3. Error tracking
+
+Optional. Without a DSN nothing is sent.
+
+1. In Sentry, create one project for the API (NestJS) and one for the web app
+   (Next.js).
+2. Set the API's DSN as `SENTRY_DSN`, and the web app's as
+   `NEXT_PUBLIC_SENTRY_DSN` in Netlify.
+3. For readable stack traces, also set `SENTRY_ORG`, `SENTRY_PROJECT` and
+   `SENTRY_AUTH_TOKEN` in Netlify. Mark the token as a secret.
+
+What is sent, and what never is, is in the
+[security model](../security/security-model.md#error-tracking).

@@ -41,13 +41,21 @@ describe("ConnectionForm", () => {
     const calls = api(() => ok({ ...saved }));
     const onOpenChange = open();
     fill();
-    fireEvent.click(screen.getByRole("switch"));
+    fireEvent.click(screen.getByRole("switch", { name: /Require SSL/ }));
+    fireEvent.click(screen.getByRole("switch", { name: /self-signed/ }));
     click("Save connection");
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
     expect(calls).toMatchObject([{
       method: "POST", path: "/connections",
-      body: { name: "Local", host: "db.test", port: 5433, database: "shop", username: "app", password: "secret", ssl: true, dialect: "postgresql" },
+      body: { name: "Local", host: "db.test", port: 5433, database: "shop", username: "app", password: "secret", ssl: true, sslAllowSelfSigned: true, dialect: "postgresql" },
     }]);
+  });
+
+  it("offers self-signed certificates only with SSL, and off to start with", () => {
+    open();
+    expect(screen.queryByRole("switch", { name: /self-signed/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("switch", { name: /Require SSL/ }));
+    expect(screen.getByRole("switch", { name: /self-signed/ })).not.toBeChecked();
   });
 
   it("asks for what is missing, and clears an error as its field changes", async () => {
@@ -98,7 +106,8 @@ describe("ConnectionForm", () => {
     expect(screen.getByLabelText("Host")).toHaveValue("pg.test");
     expect(screen.getByLabelText("Port")).toHaveValue("6000");
     expect(screen.getByLabelText("Password")).toHaveValue("p@ss");
-    expect(screen.getByRole("switch")).toBeChecked();
+    expect(screen.getByRole("switch", { name: /Require SSL/ })).toBeChecked();
+    expect(screen.getByRole("switch", { name: /self-signed/ })).toBeChecked();
   });
 
   it("saves a MySQL connection, on its usual port", async () => {

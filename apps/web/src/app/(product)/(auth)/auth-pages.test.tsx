@@ -45,7 +45,7 @@ describe("sign in", () => {
     const calls = api(() => ok({ ...session() }));
     renderUi(<SignInPage />);
     submit("ada@example.com", "secret");
-    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/dashboard"));
     expect(calls).toMatchObject([{ path: "/auth/sign-in", body: { email: "ada@example.com", password: "secret" } }]);
     expect(useAuthStore.getState().user?.name).toBe("Ada");
   });
@@ -74,7 +74,7 @@ describe("sign up", () => {
     const calls = api(() => ok({ ...session() }));
     renderUi(<SignUpPage />);
     submit("Ada", "ada@example.com", "long enough");
-    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/dashboard"));
     expect(calls[0].body).toEqual({ name: "Ada", email: "ada@example.com", password: "long enough" });
   });
 
@@ -161,6 +161,6 @@ describe("who sees what", () => {
     expect(nav.replace).not.toHaveBeenCalled();
     unmount();
     renderUi(<AuthLayout>form</AuthLayout>);
-    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/dashboard"));
   });
 });

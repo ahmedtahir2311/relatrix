@@ -1,5 +1,7 @@
 import { connect } from 'net';
 import { createConnection, type Connection, type RowDataPacket, type FieldPacket } from 'mysql2/promise';
+import { ExpectedError } from '../../common/error-tracking';
+import { explainCertificateError } from './certificate-error';
 import type { IDbDriver, DriverConfig, TestConnectionResult, QueryResult } from './db-driver.interface';
 
 export class MysqlDriver implements IDbDriver {
@@ -42,14 +44,18 @@ export class MysqlDriver implements IDbDriver {
   }
 
   async executeSql(sql: string): Promise<void> {
-    const conn = await this.getConnection();
-    // multipleStatements (set on the connection below) lets the MySQL server
-    // parse the whole script itself, so semicolons inside string/JSON
-    // literals are handled correctly — a naive JS-side split on ";" cannot
-    // do this safely. Generated INSERT scripts already wrap themselves in
-    // BEGIN/COMMIT; DDL statements auto-commit individually in MySQL
-    // regardless of transaction state, so no extra wrapper is added here.
-    await conn.query(sql);
+    try {
+      const conn = await this.getConnection();
+      // multipleStatements (set on the connection below) lets the MySQL server
+      // parse the whole script itself, so semicolons inside string/JSON
+      // literals are handled correctly — a naive JS-side split on ";" cannot
+      // do this safely. Generated INSERT scripts already wrap themselves in
+      // BEGIN/COMMIT; DDL statements auto-commit individually in MySQL
+      // regardless of transaction state, so no extra wrapper is added here.
+      await conn.query(sql);
+    } catch (err) {
+      throw new ExpectedError((err as Error).message);
+    }
   }
 
   async disconnect(): Promise<void> {
@@ -68,7 +74,11 @@ export class MysqlDriver implements IDbDriver {
         database: this.config.database,
         user: this.config.username,
         password: this.config.password,
-        ssl: this.config.ssl ? {} : undefined,
+        ssl: this.config.ssl
+          ? this.config.sslAllowSelfSigned
+            ? { rejectUnauthorized: false }
+            : { rejectUnauthorized: true, verifyIdentity: true }
+          : undefined,
         connectTimeout: 5_000,
         multipleStatements: true,
       }).catch((err: Error) => {
@@ -78,7 +88,7 @@ export class MysqlDriver implements IDbDriver {
         if (!this.config.ssl && /RSA public key/i.test(err.message)) {
           throw new Error('This MySQL server only accepts the password over an encrypted connection. Turn on SSL for this connection.');
         }
-        throw err;
+        throw explainCertificateError(err);
       });
     }
     return this.connection;

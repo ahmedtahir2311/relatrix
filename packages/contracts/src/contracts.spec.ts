@@ -38,7 +38,7 @@ describe('connections', () => {
       username: 'app',
       password: 'secret',
     });
-    expect(r).toMatchObject({ dialect: 'postgresql', port: 6543, ssl: false });
+    expect(r).toMatchObject({ dialect: 'postgresql', port: 6543, ssl: false, sslAllowSelfSigned: false });
   });
 
   it('cannot change the dialect of a saved connection', () => {

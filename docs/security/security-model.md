@@ -55,7 +55,12 @@ Code: `apps/api/src/integrations/target-db`, `apps/api/src/common/security`.
   address is loopback, private, link-local, CGNAT, multicast, reserved, NAT64
   or 6to4, or a known metadata host name. The driver then dials **the address
   that was checked**, not the name, so a second DNS answer can't redirect it
-  (DNS rebinding). TLS keeps the original name for SNI.
+  (DNS rebinding). TLS keeps the original name for SNI and for checking the
+  certificate.
+- With SSL on, the server's certificate and host name are checked, on both
+  databases. `sslAllowSelfSigned` turns that off for one connection; it is off
+  by default. PostgreSQL connections saved before the setting existed have it
+  on, because they were never checked (migration `0003`).
 - Saved passwords are encrypted with AES-256-GCM (`CryptoService`) using
   `ENCRYPTION_KEY`. Responses never include them, except
   `GET /connections/:id/credentials`, which returns the owner's password on
@@ -78,8 +83,26 @@ Code: `apps/api/src/integrations/target-db`, `apps/api/src/common/security`.
 - Avatar URLs must be `http` or `https`.
 - The public health check reports up/down only; error text goes to the log.
 
+## Error tracking
+
+Code: `common/error-tracking.ts` (API), `lib/error-tracking.ts` (web).
+
+- Sentry gets errors only: no traces, logs or session replays. Without a DSN
+  it gets nothing.
+- The SDK collects request bodies, headers, cookies, query strings, user
+  details and local variables by default. `COLLECT_NOTHING` turns each off,
+  and `scrubEvent` removes whatever still arrives.
+- An error's message and stack trace are sent. Never put a user's data or a
+  secret in an error message.
+- Errors from users' own databases can quote their rows. Throw them as
+  `ExpectedError`, which is never reported.
+
 ## Web app
 
+- The public `/security` page makes promises based on this file. Change both
+  together.
+- Pages under `(product)` ask search engines not to index them.
+  `netlify.toml` sets the security headers for the whole site.
 - Tokens are kept in `localStorage` (`AUTH_STORAGE_KEY`). Any XSS would expose
   them, so never render user content as HTML.
 - Downloads go through the API client so they carry the token; never link to
@@ -91,12 +114,11 @@ Code: `apps/api/src/integrations/target-db`, `apps/api/src/common/security`.
 | --- | --- |
 | Rate-limit counters are in process memory | Fine for one API process. With several, move them to Redis (`@nest-lab/throttler-storage-redis` or similar). |
 | Credentials reveal returns a plaintext password | Owner-only and rate-limited. Could require the account password first. |
-| PostgreSQL connections skip certificate checks (`rejectUnauthorized: false`) | Common for self-signed databases, but allows interception on the path. Could become a per-connection option. |
-| MySQL connections with SSL need a certificate from a known authority, but its host name isn't checked | The opposite trade-off: self-signed servers and private authorities (some hosted databases) can't connect. The per-connection option would settle both. |
+| A connection that accepts self-signed certificates can be intercepted on the path | The user's choice, per connection. Uploading the server's own CA certificate would be safer. |
 | MySQL without SSL works only if the server doesn't need its public key fetched | On purpose: fetching it over a plain connection could give the password away. The user is told to turn on SSL. |
 | Column defaults that look like expressions go into generated SQL as written | Affects only the user's own SQL and database. |
 | Users run any SQL they like against their own connections | Intended. The SSRF guard is what keeps it to their hosts. |
-| No Content-Security-Policy on the web app | Would limit the damage of an XSS bug. |
+| No Content-Security-Policy on the web app | Would limit the damage of an XSS bug. It must allow the API, its WebSocket and Sentry. |
 | Refresh-token reuse doesn't revoke the whole session family | A reused token is refused, but the session that already rotated it keeps working. |
 
 ## Checklist for new code

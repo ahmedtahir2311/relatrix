@@ -15,6 +15,7 @@ export function toDbConnection(row: ConnectionRow): DbConnection {
     database: row.database,
     username: row.username,
     ssl: row.ssl,
+    sslAllowSelfSigned: row.sslAllowSelfSigned,
     status: row.status,
     lastTestedAt: toIsoOrNull(row.lastTestedAt),
     lastError: row.lastError,

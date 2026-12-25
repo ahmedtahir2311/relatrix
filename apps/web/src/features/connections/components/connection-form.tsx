@@ -98,6 +98,7 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
   const [username, setUsername] = useState(edit?.username ?? "");
   const [password, setPassword] = useState("");
   const [ssl, setSsl] = useState(edit?.ssl ?? false);
+  const [sslAllowSelfSigned, setSslAllowSelfSigned] = useState(edit?.sslAllowSelfSigned ?? false);
 
   // ── Validation state ─────────────────────────────────────────────────────
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -107,7 +108,6 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
   const [testResult, setTestResult] = useState<TestConnectionResult | null>(null);
 
   const formRef = useRef<HTMLFormElement>(null);
-  const sslId = useId();
   const create = useCreateConnection();
   const update = useUpdateConnection();
   const test = useTestConnection();
@@ -123,6 +123,7 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
       setDatabase(edit.database);
       setUsername(edit.username);
       setSsl(edit.ssl);
+      setSslAllowSelfSigned(edit.sslAllowSelfSigned);
     } else {
       setName("");
       setDialect("postgresql");
@@ -131,6 +132,7 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
       setDatabase("");
       setUsername("");
       setSsl(false);
+      setSslAllowSelfSigned(false);
     }
     setPassword("");
     setTestResult(null);
@@ -156,7 +158,7 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
   const runValidation = (): FieldErrors => {
     const errors: FieldErrors = {};
     const schema = edit ? editConnectionSchema : createConnectionSchema;
-    const result = schema.safeParse({ name, dialect, host, port, database, username, password, ssl });
+    const result = schema.safeParse({ name, dialect, host, port, database, username, password, ssl, sslAllowSelfSigned });
     if (!result.success) {
       for (const issue of result.error.issues) {
         const field = issue.path[0] as FieldKey;
@@ -193,6 +195,7 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
     setUsername(fields.username);
     setPassword(fields.password);
     setSsl(fields.ssl);
+    setSslAllowSelfSigned(fields.sslAllowSelfSigned);
     setFieldErrors({});
     setView("fields");
     setUrlInput("");
@@ -211,7 +214,7 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
     setFieldErrors({});
     setFormError(null);
 
-    const values = { name, dialect, host, port, database, username, password, ssl };
+    const values = { name, dialect, host, port, database, username, password, ssl, sslAllowSelfSigned };
     try {
       if (edit) {
         const parsed = editConnectionSchema.safeParse(values);
@@ -226,6 +229,7 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
           database: d.database,
           username: d.username,
           ssl: d.ssl,
+          sslAllowSelfSigned: d.sslAllowSelfSigned,
           ...(d.password ? { password: d.password } : {}),
         });
         toast.success(`Saved ${name}`);
@@ -256,7 +260,7 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
 
   const targetChanged =
     edit !== undefined &&
-    (host !== edit.host || port !== edit.port || database !== edit.database || username !== edit.username || ssl !== edit.ssl);
+    (host !== edit.host || port !== edit.port || database !== edit.database || username !== edit.username || ssl !== edit.ssl || sslAllowSelfSigned !== edit.sslAllowSelfSigned);
 
   const onTest = async (): Promise<void> => {
     setTestResult(null);
@@ -275,7 +279,7 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
       setTestResult(
         edit && !password
           ? await test.mutateAsync(edit.id)
-          : await probe.mutateAsync({ dialect, host, port, database, username, password, ssl }),
+          : await probe.mutateAsync({ dialect, host, port, database, username, password, ssl, sslAllowSelfSigned }),
       );
     } catch (err) {
       const { field, message } = mapApiErrorToField(err);
@@ -466,25 +470,20 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
               </Field>
             </div>
 
-            <div className="flex items-center justify-between gap-4">
-              <label htmlFor={sslId} className="cursor-pointer">
-                <span className="block text-[13px] font-medium">Require SSL</span>
-                <span className="block text-xs text-muted-foreground">Encrypts traffic. Most hosted databases need it.</span>
-              </label>
-              <button
-                id={sslId}
-                type="button"
-                role="switch"
-                aria-checked={ssl}
-                onClick={() => { setSsl((v) => !v); setTestResult(null); }}
-                className={cn(
-                  "inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors duration-150",
-                  ssl ? "bg-primary" : "bg-panel-3 ring-1 ring-border ring-inset",
-                )}
-              >
-                <span className={cn("size-4 rounded-full bg-white transition-transform duration-150", ssl && "translate-x-4")} />
-              </button>
-            </div>
+            <Switch
+              label="Require SSL"
+              hint="Encrypts traffic. Most hosted databases need it."
+              checked={ssl}
+              onChange={(on) => { setSsl(on); setTestResult(null); }}
+            />
+            {ssl && (
+              <Switch
+                label="Accept self-signed certificates"
+                hint="Skips the check that this is the real server. Only for servers you trust."
+                checked={sslAllowSelfSigned}
+                onChange={(on) => { setSslAllowSelfSigned(on); setTestResult(null); }}
+              />
+            )}
 
             {testResult && <TestResult result={testResult} />}
             {formError && (
@@ -507,5 +506,35 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+function Switch({ label, hint, checked, onChange }: {
+  label: string;
+  hint: string;
+  checked: boolean;
+  onChange: (on: boolean) => void;
+}): React.ReactElement {
+  const id = useId();
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <label htmlFor={id} className="cursor-pointer">
+        <span className="block text-[13px] font-medium">{label}</span>
+        <span className="block text-xs text-muted-foreground">{hint}</span>
+      </label>
+      <button
+        id={id}
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        onClick={() => onChange(!checked)}
+        className={cn(
+          "inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors duration-150",
+          checked ? "bg-primary" : "bg-panel-3 ring-1 ring-border ring-inset",
+        )}
+      >
+        <span className={cn("size-4 rounded-full bg-white transition-transform duration-150", checked && "translate-x-4")} />
+      </button>
+    </div>
   );
 }

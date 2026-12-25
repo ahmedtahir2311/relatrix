@@ -15,6 +15,8 @@ const connectionTargetFields = {
   username: z.string().min(1, 'Username is required').max(100, 'Max 100 characters'),
   password: z.string().min(1, 'Password is required'),
   ssl: z.boolean().default(false),
+  /** With `ssl`: take any certificate, also one no known authority signed. */
+  sslAllowSelfSigned: z.boolean().default(false),
 };
 
 export const createConnectionSchema = z.object({
@@ -39,6 +41,7 @@ export const updateConnectionSchema = z.object({
   username: connectionTargetFields.username.optional(),
   password: connectionTargetFields.password.optional(),
   ssl: z.boolean().optional(),
+  sslAllowSelfSigned: z.boolean().optional(),
 });
 export type UpdateConnectionRequest = z.input<typeof updateConnectionSchema>;
 export type UpdateConnectionDto = z.output<typeof updateConnectionSchema>;
@@ -61,6 +64,7 @@ export interface DbConnection {
   database: string;
   username: string;
   ssl: boolean;
+  sslAllowSelfSigned: boolean;
   status: ConnectionStatus;
   lastTestedAt: string | null;
   lastError: string | null;

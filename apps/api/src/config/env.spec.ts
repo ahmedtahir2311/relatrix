@@ -78,6 +78,7 @@ describe('env', () => {
     ['SMTP_URL', 'http://smtp.example.com'],
     ['WEB_APP_URL', 'app.example.com'],
     ['LOG_LEVEL', 'verbose'],
+    ['SENTRY_DSN', 'not-a-url'],
   ])('refuses %s=%s', (key, value) => {
     expect(() => load({ ...REQUIRED, [key]: value })).toThrow('exit 1');
   });

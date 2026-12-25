@@ -9,6 +9,7 @@ export interface ParsedFields {
   username: string;
   password: string;
   ssl: boolean;
+  sslAllowSelfSigned: boolean;
 }
 
 export type ParseResult = { ok: true; fields: ParsedFields } | { ok: false; error: string };
@@ -33,7 +34,9 @@ export function parseConnectionString(raw: string): ParseResult {
     if (!database) return { ok: false, error: `The database name is missing. Add it after the port, like :${known.defaultPort}/my_database.` };
     const ssl = url.searchParams.get("ssl");
     // PostgreSQL's name for it, then MySQL's
-    const mode = url.searchParams.get("sslmode") ?? url.searchParams.get("ssl-mode");
+    const mode = (url.searchParams.get("sslmode") ?? url.searchParams.get("ssl-mode"))?.toLowerCase().replace("_", "-");
+    // Both databases define require(d) as encrypted but unchecked; the verify modes check the certificate
+    const unchecked = mode === "require" || mode === "required" || mode === "no-verify";
     return {
       ok: true,
       fields: {
@@ -43,7 +46,8 @@ export function parseConnectionString(raw: string): ParseResult {
         database,
         username: decodeURIComponent(url.username),
         password: decodeURIComponent(url.password),
-        ssl: mode?.toLowerCase() === "require" || mode?.toUpperCase() === "REQUIRED" || ssl === "true" || ssl === "1",
+        ssl: unchecked || mode?.startsWith("verify-") === true || ssl === "true" || ssl === "1",
+        sslAllowSelfSigned: unchecked,
       },
     };
   } catch {
@@ -52,11 +56,15 @@ export function parseConnectionString(raw: string): ParseResult {
   }
 }
 
-type Target = Pick<DbConnection, "dialect" | "host" | "port" | "database" | "username" | "ssl">;
+type Target = Pick<DbConnection, "dialect" | "host" | "port" | "database" | "username" | "ssl" | "sslAllowSelfSigned">;
 
 /** Without a password, the string shows dots in its place and is for display only. */
 export function buildConnectionString(c: Target, password?: string): string {
   const secret = password === undefined ? "••••••" : encodeURIComponent(password);
-  const query = !c.ssl ? "" : c.dialect === "mysql" ? "?ssl-mode=REQUIRED" : "?sslmode=require";
+  const mode =
+    c.dialect === "mysql"
+      ? `ssl-mode=${c.sslAllowSelfSigned ? "REQUIRED" : "VERIFY_IDENTITY"}`
+      : `sslmode=${c.sslAllowSelfSigned ? "require" : "verify-full"}`;
+  const query = c.ssl ? `?${mode}` : "";
   return `${c.dialect}://${encodeURIComponent(c.username)}:${secret}@${c.host}:${c.port}/${encodeURIComponent(c.database)}${query}`;
 }
