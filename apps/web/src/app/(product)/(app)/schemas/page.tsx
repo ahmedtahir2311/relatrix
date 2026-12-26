@@ -11,7 +11,7 @@ import { ErrorState } from "@/components/ui/error-state";
 import { SearchInput } from "@/components/ui/search-input";
 import { TooltipIconButton } from "@/components/ui/tooltip-icon-button";
 import { PageHeader } from "@/components/layout/page-header";
-import { CreateSchemaDialog, useDeleteSchema, useSchemasList } from "@/features/schemas";
+import { CreateSchemaDialog, ImportSchemaDialog, useDeleteSchema, useSchemasList } from "@/features/schemas";
 import { cn, formatRelative, plural } from "@/lib/utils";
 import type { SchemaSummary } from "@relatrix/contracts";
 
@@ -39,7 +39,7 @@ export default function SchemasPage(): React.ReactElement {
         <PageHeader
           title="Schemas"
           description="Visually model relational schemas, then generate referentially-correct datasets at scale."
-          action={<CreateSchemaDialog shortcut />}
+          action={<div className="flex flex-wrap gap-2"><ImportSchemaDialog /><CreateSchemaDialog shortcut /></div>}
         />
 
         <SearchInput label="Search schemas" value={search} onValueChange={setSearch} placeholder="Search schemas…" />
@@ -79,7 +79,7 @@ export default function SchemasPage(): React.ReactElement {
           <EmptyState
             icon={Database}
             title="No schemas yet"
-            description="Create your first schema to start modeling tables and relationships."
+            description="Start from an empty canvas, a ready-made design, or a database you already have."
             action={<CreateSchemaDialog />}
           />
         )}

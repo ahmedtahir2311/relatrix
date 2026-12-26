@@ -25,7 +25,9 @@ and the rules new code must follow. Keep this file in step with the code.
 - `PUT /schemas/:id` (auto-save) upserts by id, so it first refuses any id
   that belongs to another schema (`assertReplaceIdsBelongTo`).
 - A write that matches no row returns 404, never 200.
-- Generation and migration check that a `connectionId` belongs to the user
+- Kept versions are read only through `SchemaVersionsService`, which checks
+  their schema's owner. A version's ID alone gives nothing.
+- Importing, generation and migration check that a `connectionId` belongs to the user
   before connecting. The WebSocket gateway checks job ownership before a
   client joins a job's room.
 
@@ -61,6 +63,11 @@ Code: `apps/api/src/integrations/target-db`, `apps/api/src/common/security`.
   databases. `sslAllowSelfSigned` turns that off for one connection; it is off
   by default. PostgreSQL connections saved before the setting existed have it
   on, because they were never checked (migration `0003`).
+- Reading a database's tables runs only fixed `SELECT`s on its catalog.
+- An update of a database runs only what the user reviewed: it carries a
+  fingerprint, and a different result is refused (409). Changes that delete
+  data also need `allowDataLoss`. Tables and columns the design never had are
+  never dropped.
 - Saved passwords are encrypted with AES-256-GCM (`CryptoService`) using
   `ENCRYPTION_KEY`. Responses never include them, except
   `GET /connections/:id/credentials`, which returns the owner's password on

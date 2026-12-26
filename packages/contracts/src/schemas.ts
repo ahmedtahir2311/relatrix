@@ -10,6 +10,10 @@ import {
   type OnDeleteAction,
   type RelationshipType,
 } from './common';
+import { SCHEMA_TEMPLATES, type SchemaTemplate } from './templates';
+
+/** Room for a list of the user's own values: list:paid,shipped,delivered */
+export const MAX_PROVIDER_LENGTH = 500;
 
 const atLeastOneField = {
   error: 'At least one field must be provided',
@@ -22,6 +26,8 @@ const descriptionSchema = z.string().max(500, 'Max 500 characters').nullish();
 export const createSchemaSchema = z.object({
   name: sqlIdentifier('Schema name'),
   description: descriptionSchema,
+  /** Start from a ready-made design instead of an empty one. */
+  template: z.enum(Object.keys(SCHEMA_TEMPLATES) as SchemaTemplate[]).optional(),
 });
 export type CreateSchemaRequest = z.input<typeof createSchemaSchema>;
 export type CreateSchemaDto = z.output<typeof createSchemaSchema>;
@@ -52,7 +58,7 @@ const newColumnSchema = z.object({
   isUnique: z.boolean().default(false),
   isForeignKey: z.boolean().default(false),
   defaultValue: z.string().max(500, 'Max 500 characters').nullish(),
-  fakerProvider: z.string().max(100).nullish(),
+  fakerProvider: z.string().max(MAX_PROVIDER_LENGTH).nullish(),
   position: z.number().int().min(0).default(0),
 });
 
@@ -94,7 +100,7 @@ export const updateColumnSchema = z.object({
   isUnique: z.boolean().optional(),
   isForeignKey: z.boolean().optional(),
   defaultValue: z.string().max(500, 'Max 500 characters').nullish(),
-  fakerProvider: z.string().max(100).nullish(),
+  fakerProvider: z.string().max(MAX_PROVIDER_LENGTH).nullish(),
   position: z.number().int().min(0).optional(),
 });
 export type UpdateColumnRequest = z.input<typeof updateColumnSchema>;
@@ -174,6 +180,26 @@ export const replaceSchemaSchema = z.object({
 export type ReplaceSchemaRequest = z.input<typeof replaceSchemaSchema>;
 export type ReplaceSchemaDto = z.output<typeof replaceSchemaSchema>;
 
+// ── Import and versions ──────────────────────────────────────────────────────
+
+/** Body of POST /schemas/import: a new schema from the tables of a saved connection. */
+export const importSchemaSchema = z.object({
+  connectionId: z.uuid('Select a connection'),
+  name: sqlIdentifier('Schema name'),
+});
+export type ImportSchemaRequest = z.input<typeof importSchemaSchema>;
+export type ImportSchemaDto = z.output<typeof importSchemaSchema>;
+
+/** Body of POST /schemas/:id/versions. */
+export const saveVersionSchema = z.object({
+  label: z.string().trim().min(1, 'Give the version a name').max(100, 'Max 100 characters'),
+});
+export type SaveVersionRequest = z.input<typeof saveVersionSchema>;
+export type SaveVersionDto = z.output<typeof saveVersionSchema>;
+
+/** Versions a schema keeps; the oldest go first. */
+export const MAX_VERSIONS = 50;
+
 // ── Responses ────────────────────────────────────────────────────────────────
 
 export interface Column {
@@ -252,4 +278,28 @@ export interface ValidationIssue {
 export interface ValidationResult {
   valid: boolean;
   issues: ValidationIssue[];
+}
+
+export interface ImportSchemaResult {
+  schema: Schema;
+  /** What the database has that a design can't hold, in words. */
+  notes: string[];
+}
+
+/**
+ * Why a version was kept. saved: the user asked. imported and applied: the
+ * design matched a database then. restored: what was there before going back.
+ */
+export const VERSION_REASONS = ['saved', 'imported', 'applied', 'restored'] as const;
+export type VersionReason = (typeof VERSION_REASONS)[number];
+
+/** An item of GET /schemas/:id/versions, newest first. */
+export interface SchemaVersion {
+  id: string;
+  /** The schema's version number when this was kept. */
+  version: number;
+  reason: VersionReason;
+  label: string;
+  tableCount: number;
+  createdAt: string;
 }

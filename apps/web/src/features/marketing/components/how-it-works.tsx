@@ -9,7 +9,7 @@ import { Reveal } from "./reveal";
 const STEPS = [
   {
     title: "Draw it",
-    text: "Add tables and columns on a canvas. Already have a script? Paste the CREATE TABLE statements and the tables appear.",
+    text: "Add tables and columns on a canvas. Already have one? Import it from your database, or paste the CREATE TABLE statements.",
   },
   {
     title: "Link it",
@@ -17,7 +17,7 @@ const STEPS = [
   },
   {
     title: "Fill it",
-    text: "Choose how many rows each table gets, up to 10,000. Names, emails, prices and dates arrive in the type of their column.",
+    text: "Choose how many rows each table gets, up to 10,000. Orders come after sign-ups, totals add up, and a few customers buy the most.",
   },
   {
     title: "Send it",

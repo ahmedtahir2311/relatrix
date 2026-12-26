@@ -4,9 +4,13 @@ import type {
   CreateRelationshipRequest,
   CreateSchemaRequest,
   CreateTableRequest,
+  ImportSchemaRequest,
+  ImportSchemaResult,
   PaginatedResponse,
+  SaveVersionRequest,
   Schema,
   SchemaSummary,
+  SchemaVersion,
   UpdateColumnRequest,
   UpdateSchemaRequest,
   UpdateRelationshipRequest,
@@ -119,5 +123,25 @@ export async function updateRelationship(
   data: UpdateRelationshipRequest,
 ): Promise<ApiResponse<Schema>> {
   const res = await apiClient.patch(`/schemas/${schemaId}/relationships/${relationshipId}`, data);
+  return res.data;
+}
+
+export async function importSchema(data: ImportSchemaRequest): Promise<ApiResponse<ImportSchemaResult>> {
+  const res = await apiClient.post("/schemas/import", data);
+  return res.data;
+}
+
+export async function listVersions(schemaId: string): Promise<ApiResponse<SchemaVersion[]>> {
+  const res = await apiClient.get(`/schemas/${schemaId}/versions`);
+  return res.data;
+}
+
+export async function saveVersion(schemaId: string, data: SaveVersionRequest): Promise<ApiResponse<SchemaVersion>> {
+  const res = await apiClient.post(`/schemas/${schemaId}/versions`, data);
+  return res.data;
+}
+
+export async function restoreVersion(schemaId: string, versionId: string): Promise<ApiResponse<Schema>> {
+  const res = await apiClient.post(`/schemas/${schemaId}/versions/${versionId}/restore`);
   return res.data;
 }

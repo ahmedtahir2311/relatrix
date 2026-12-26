@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as auth from "@/features/auth/api/auth.api";
+import * as migrations from "@/features/migration/api/migrations.api";
 import * as schemas from "@/features/schemas/api/schemas.api";
 import type { GenerationEvent } from "@/features/generation";
 import { useAuthStore } from "@/stores/auth.store";
@@ -29,6 +30,34 @@ describe("mock API", () => {
     await expect(schemas.validateSchema(created.id)).resolves.toMatchObject({ data: { valid: true } });
     await schemas.deleteSchema(created.id);
     await expect(schemas.getSchema(created.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  it("keeps versions, compares with them and with a database, and goes back", async () => {
+    const { data: schema } = await schemas.createSchema({ name: "evolving", template: "shop" });
+    expect(schema.tables.map((t) => t.name)).toContain("order_items");
+    const { data: version } = await schemas.saveVersion(schema.id, { label: "First" });
+    const connectionId = getMockDb().connections[0].id;
+    const compare = async (against: object) => (await migrations.compareSchema({ schemaId: schema.id, ...against })).data;
+    const update = async (allowDataLoss = false) =>
+      migrations.updateDatabase({ schemaId: schema.id, connectionId, fingerprint: (await compare({ connectionId })).fingerprint, allowDataLoss });
+    await update();
+    expect((await compare({ connectionId })).changes).toEqual([]);
+
+    await schemas.deleteTable(schema.id, schema.tables.find((t) => t.name === "payments")!.id);
+    expect((await compare({ versionId: version.id })).changes).toMatchObject([{ summary: "Drop table payments", risk: "loses_data" }]);
+    await expect(update()).rejects.toMatchObject({ message: expect.stringContaining("deletes data") });
+    await update(true);
+    await expect(migrations.updateDatabase({ schemaId: schema.id, connectionId, fingerprint: "old" })).rejects.toMatchObject({ code: "CONFLICT" });
+
+    const { data: restored } = await schemas.restoreVersion(schema.id, version.id);
+    expect(restored.tables).toHaveLength(schema.tables.length);
+    expect((await schemas.listVersions(schema.id)).data.map((v) => v.reason)).toEqual(["restored", "applied", "applied", "saved"]);
+  });
+
+  it("imports a database", async () => {
+    const { data } = await schemas.importSchema({ connectionId: getMockDb().connections[0].id, name: "found" });
+    expect(data.schema.tables.length).toBeGreaterThan(0);
+    expect((await schemas.listVersions(data.schema.id)).data).toMatchObject([{ reason: "imported" }]);
   });
 
   // DUMMY_USERS has "user_001", and the handlers read the ID with split("_")[1]

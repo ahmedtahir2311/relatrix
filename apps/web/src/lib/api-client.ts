@@ -159,6 +159,7 @@ export const queryClient = new QueryClient({
 export const queryKeys = {
   schemas: () => ["schemas"] as const,
   schema: (id: string) => ["schemas", id] as const,
+  schemaVersions: (id: string) => ["schema-versions", id] as const,
   schemaConfigs: (id: string) => ["schemas", id, "configs"] as const,
   generations: () => ["generations"] as const,
   generation: (id: string) => ["generations", id] as const,

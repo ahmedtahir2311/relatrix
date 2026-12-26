@@ -8,5 +8,6 @@ import { ConnectionsController } from './connections.controller';
   imports: [CryptoModule, TargetDbModule],
   providers: [ConnectionsService],
   controllers: [ConnectionsController],
+  exports: [ConnectionsService],
 })
 export class ConnectionsModule {}

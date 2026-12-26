@@ -12,6 +12,7 @@ write a new record that supersedes the old one, and mark the old one
 | [0003](0003-feature-folders-and-import-boundaries.md) | Code grouped by feature, with import boundaries enforced by lint | Accepted |
 | [0004](0004-nestjs-11-commonjs.md) | Stay on NestJS 11 (CommonJS) for now | Accepted |
 | [0005](0005-token-versioning.md) | End sessions with a per-user token version | Accepted |
+| [0006](0006-updating-databases.md) | Update databases by comparing, and remember what was applied | Accepted |
 
 ## Template
 

@@ -5,7 +5,7 @@ const OUTPUTS = [
   { name: "CSV", text: "One file for each table, ready for a spreadsheet or a COPY." },
   { name: "JSON", text: "Every table in one file, for fixtures and mock APIs." },
   { name: "Your database", text: "Rows go straight into a connected database while you watch the progress." },
-  { name: "A migration", text: "CREATE TABLE statements as a file, or run for you. Safe mode skips tables that already exist." },
+  { name: "A migration", text: "New tables as a file, or created for you. Tables you already have are changed in place, and keep their rows." },
 ];
 
 export function Outputs(): React.ReactElement {

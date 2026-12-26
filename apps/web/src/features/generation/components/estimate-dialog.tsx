@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { formatBytes, formatDuration, formatNumber } from "@/lib/utils";
+import { RowCountWarnings } from "./row-count-warnings";
 import type {
   GenerationEstimate,
   Schema,
@@ -78,6 +79,8 @@ export function EstimateDialog({
                 })}
               </div>
             </div>
+
+            <RowCountWarnings warnings={estimate.warnings} />
 
             <p className="text-xs text-pretty text-muted-foreground">
               This runs in the background. You can leave the page; the header shows its progress.

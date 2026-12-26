@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import {
   BadRequestException,
   ForbiddenException,
@@ -7,15 +8,23 @@ import {
 } from '@nestjs/common';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { DrizzleService } from '../../database/drizzle.service';
-import { dbConnections } from '../../database/schema';
+import { dbConnections, type DbConnection } from '../../database/schema';
 import { CryptoService } from '../../common/security/crypto.service';
 import { DbDriverFactory } from '../../integrations/target-db/db-driver.factory';
+import { readSnapshot, type DbSnapshot } from '../../integrations/target-db/db-snapshot';
 import { Paginated } from '../../common/paginated';
 import {
   type CreateConnectionDto,
   type ProbeConnectionDto,
   type UpdateConnectionDto,
 } from '@relatrix/contracts';
+
+/** A user's connection, for the modules that work on its database. */
+export interface SavedConnection {
+  row: DbConnection;
+  /** The same for every connection to one database, and new when it points elsewhere. */
+  databaseKey: string;
+}
 
 // Never expose passwordEncrypted to the API consumer
 const SAFE_COLUMNS = {
@@ -172,6 +181,43 @@ export class ConnectionsService {
       // The user's own SQL or database refused it: say why
       const { message, code } = err as { message?: string; code?: string };
       throw new BadRequestException(message || code || 'The query failed');
+    } finally {
+      await driver.disconnect().catch(() => undefined);
+    }
+  }
+
+  /** Another user's connection is as good as none here. */
+  async find(id: string, userId: string): Promise<SavedConnection> {
+    const [row] = await this.db.db
+      .select()
+      .from(dbConnections)
+      .where(and(eq(dbConnections.id, id), eq(dbConnections.userId, userId)))
+      .limit(1);
+    if (!row) throw new NotFoundException('Connection not found');
+    const databaseKey = createHash('sha256')
+      .update(JSON.stringify([row.dialect, row.host.toLowerCase(), row.port, row.database]))
+      .digest('hex');
+    return { row, databaseKey };
+  }
+
+  /** The tables in the connection's database. */
+  async readTables({ row }: SavedConnection): Promise<DbSnapshot> {
+    const driver = await this.factory.createFromConnection(row);
+    try {
+      return await readSnapshot(driver, row.dialect);
+    } catch (err) {
+      const { message, code } = err as { message?: string; code?: string };
+      throw new BadRequestException(`Could not read the database: ${message || code || 'no reason given'}`);
+    } finally {
+      await driver.disconnect().catch(() => undefined);
+    }
+  }
+
+  /** Runs a script Relatrix wrote. */
+  async run({ row }: SavedConnection, script: string): Promise<void> {
+    const driver = await this.factory.createFromConnection(row);
+    try {
+      await driver.executeSql(script);
     } finally {
       await driver.disconnect().catch(() => undefined);
     }

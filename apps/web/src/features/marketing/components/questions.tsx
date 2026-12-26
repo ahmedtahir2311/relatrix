@@ -7,7 +7,7 @@ import { Reveal } from "./reveal";
 
 const QUESTIONS = [
   { q: "Do I need a database to use it?", a: "No. You can draw a schema, generate data and download everything as files. Connect a database only if you want Relatrix to create the tables or insert the rows for you." },
-  { q: "Can it change tables I already have?", a: "Not yet. Relatrix creates tables. Safe mode leaves existing ones alone; replace mode drops them, with their data, and builds them again." },
+  { q: "Can it change tables I already have?", a: "Yes. Relatrix compares your design with the database, lists every change and marks the ones that can fail or delete data. Nothing runs until you have seen the SQL, and it never drops a table that was not in your design." },
   { q: "Is any of the data real?", a: "No. Names, emails and addresses are made up by a data generator. One could match a real person by chance, so don’t send email to the addresses." },
   { q: "Can I get the same data twice?", a: "Yes. Set a seed, and the same schema gives the same values each time, apart from dates, which are relative to the day you run it." },
   { q: "Is it finished?", a: "It’s an early version, 0.1. Drawing, generating, exporting and migrating all work today, for PostgreSQL and MySQL." },

@@ -16,7 +16,7 @@ const MYSQL_TYPE_MAP: Record<DataType, string> = {
 };
 
 /** Quotes an identifier, doubling any ` inside it so it can't end the quote. */
-function q(id: string): string {
+export function q(id: string): string {
   return `\`${id.replace(/`/g, '``')}\``;
 }
 
@@ -25,17 +25,18 @@ function text(value: string): string {
   return `'${value.replace(/\\/g, '\\\\').replace(/'/g, "''")}'`;
 }
 
-function trunc(name: string, max = 64): string {
+export function trunc(name: string, max = 64): string {
   return name.length <= max ? name : name.slice(0, max);
 }
 
 /** MySQL cannot index a TEXT column without a length, so an indexed one becomes a VARCHAR. */
-function mysqlType(col: ColumnDef): string {
+export function mysqlType(col: ColumnDef): string {
+  if (col.nativeType) return col.nativeType;
   const indexed = col.isPrimaryKey || col.isUnique || col.isForeignKey;
   return MYSQL_TYPE_MAP[indexed && col.dataType === 'TEXT' ? 'VARCHAR' : col.dataType] ?? 'TEXT';
 }
 
-function mysqlDefault(col: ColumnDef): string | null {
+export function mysqlDefault(col: ColumnDef): string | null {
   // Numbered by AUTO_INCREMENT, which allows no default
   if (col.dataType === 'SERIAL') return null;
   if (col.defaultValue) {
@@ -60,7 +61,7 @@ function formatLiteral(val: string): string {
   return `'${val.replace(/'/g, "''")}'`;
 }
 
-function buildColumn(col: ColumnDef): string {
+export function buildColumn(col: ColumnDef): string {
   const type = mysqlType(col);
   const autoIncrement = col.dataType === 'SERIAL' ? ' AUTO_INCREMENT' : '';
   const notNull = col.isPrimaryKey || !col.isNullable ? ' NOT NULL' : '';
@@ -87,12 +88,12 @@ function buildTableConstraints(table: TableDef): string[] {
   return constraints;
 }
 
-export function buildTableStatement(table: TableDef, ifNotExists: boolean): string {
+export function buildTableStatement(table: TableDef, ifNotExists: boolean, collation = 'utf8mb4_unicode_ci'): string {
   const defs = [...table.columns.map(buildColumn), ...buildTableConstraints(table)];
   const keyword = ifNotExists ? 'IF NOT EXISTS ' : '';
   return (
     `CREATE TABLE ${keyword}${q(table.name)} (\n${defs.join(',\n')}\n)` +
-    ` ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`
+    ` ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=${collation};`
   );
 }
 

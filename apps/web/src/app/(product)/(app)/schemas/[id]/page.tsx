@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { use, useState } from "react";
-import { GitBranch, Play, Redo2, ShieldCheck, Terminal, Undo2 } from "lucide-react";
+import { GitBranch, History, Play, Redo2, ShieldCheck, Terminal, Undo2 } from "lucide-react";
 import { ReactFlowProvider } from "reactflow";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,7 @@ import {
   useSchemaHistory,
   useValidateSchema,
   ValidationBar,
+  VersionsDrawer,
 } from "@/features/schemas";
 import { GenerationDrawer } from "@/features/generation";
 import { MigrationDrawer } from "@/features/migration";
@@ -35,7 +36,7 @@ interface Props {
   params: Promise<{ id: string }>;
 }
 
-type Drawer = "generate" | "migrate" | "sql";
+type Drawer = "generate" | "migrate" | "sql" | "versions";
 type SidePanel = "tables" | "properties";
 
 /** Tailwind's lg. Below it the side panels lie over the canvas, so they start closed, one at a time. */
@@ -166,6 +167,15 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
               <span className="hidden lg:inline">Validate</span>
             </Button>
             <Button
+              variant={drawer === "versions" ? "secondary" : "ghost"}
+              aria-expanded={drawer === "versions"}
+              aria-label="Versions"
+              onClick={() => toggleDrawer("versions")}
+            >
+              <History aria-hidden="true" />
+              <span className="hidden lg:inline">Versions</span>
+            </Button>
+            <Button
               variant={drawer === "migrate" ? "secondary" : "ghost"}
               aria-expanded={drawer === "migrate"}
               aria-label="Migrate"
@@ -190,7 +200,8 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
           </div>
         </div>
 
-        <div className="relative flex min-h-0 flex-1 overflow-hidden">
+        {/* clip, not hidden: focusing a field in a drawer that is still sliding in would scroll a hidden one */}
+        <div className="relative flex min-h-0 flex-1 overflow-clip">
           <TablePanel
             schema={schema.data}
             onUndo={history.undo}
@@ -211,6 +222,7 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
           />
           {/* Over the side panels too, so the forms get their full width */}
           <GenerationDrawer schema={schema.data} open={drawer === "generate"} onClose={() => setDrawer(null)} />
+          <VersionsDrawer schema={schema.data} open={drawer === "versions"} onClose={() => setDrawer(null)} />
           <MigrationDrawer schema={schema.data} open={drawer === "migrate"} onClose={() => setDrawer(null)} />
         </div>
 

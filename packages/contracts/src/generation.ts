@@ -46,6 +46,11 @@ export const startGenerationSchema = z
     connectionId: z.uuid().optional(),
     locale: z.enum(Object.keys(GENERATION_LOCALES) as GenerationLocale[]).default('en'),
     seed: z.number().int().optional(),
+    /**
+     * Rows that agree with each other: dates in order, totals that add up, and
+     * a few parents with most of the children. Off: every value on its own.
+     */
+    realistic: z.boolean().default(true),
   })
   .refine((d) => d.exportFormat !== 'DIRECT_SEED' || !!d.connectionId, {
     error: 'connectionId is required when exportFormat is DIRECT_SEED',
@@ -67,6 +72,8 @@ export interface GenerationEstimate {
   estimatedSizeBytes: number;
   /** Table IDs, parents before children. */
   insertOrder: string[];
+  /** Row counts that don't fit the relationships, in words. Missing on older jobs. */
+  warnings?: string[];
 }
 
 /** The settings a job ran with, as stored. */
@@ -80,6 +87,8 @@ export interface GenerationJobConfig {
   /** Missing on jobs from before it could be chosen; those are PostgreSQL. */
   dialect?: DbDialect;
   connectionId?: string;
+  /** Missing on jobs from before it could be chosen; those are false. */
+  realistic?: boolean;
 }
 
 /** Download the file with GET downloadUrl (authenticated). */

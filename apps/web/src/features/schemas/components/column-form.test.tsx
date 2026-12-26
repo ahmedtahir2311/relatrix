@@ -87,6 +87,23 @@ describe("ColumnForm", () => {
     await waitFor(() => expect(calls[0]?.body).toMatchObject({ fakerProvider: "datatype.uuid" }));
   });
 
+  it("takes the user's own values, and keeps them when the type changes", async () => {
+    const calls = open();
+    await choose(screen.getAllByRole("combobox")[0], "VARCHAR");
+    await choose(screen.getAllByRole("combobox")[1], "My own values");
+    fireEvent.change(screen.getByLabelText("Values"), { target: { value: "1, 2, 2" } });
+    await choose(screen.getAllByRole("combobox")[0], "INTEGER");
+    click("Save column");
+    await waitFor(() => expect(calls[0]?.body).toMatchObject({ dataType: "INTEGER", fakerProvider: "list:1, 2, 2" }));
+  });
+
+  it("saves no choice when no values were given", async () => {
+    const calls = open();
+    await choose(screen.getAllByRole("combobox")[1], "My own values");
+    click("Save column");
+    await waitFor(() => expect(calls[0]?.body).toMatchObject({ fakerProvider: null }));
+  });
+
   it("links the labels to the inputs", () => {
     open();
     expect(screen.getByLabelText("Name")).toHaveValue("user_id");

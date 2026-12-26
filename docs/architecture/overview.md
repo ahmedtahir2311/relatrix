@@ -34,10 +34,10 @@ service and presenter, and an `index.ts` that is its only public entry.
 | --- | --- |
 | `auth` | Sign-up, sign-in, refresh, sign-out, password change and reset. Issues and checks tokens (`AccessTokenVerifier`). |
 | `users` | The user record. Used by `auth`; no routes of its own. |
-| `schemas` | Schemas, tables, columns and relationships, plus validation. |
+| `schemas` | Schemas, tables, columns and relationships, plus validation. Kept versions, ready-made designs, and importing a database. |
 | `connections` | Saved connections to users' databases: test, query, reveal credentials. |
 | `generation` | Data generation jobs: queued in BullMQ, progress over Socket.IO, exports (SQL, JSON, CSV). |
-| `migration` | Builds `CREATE TABLE` SQL from a schema and either returns it as a file or applies it to a saved connection. Runs inside the request. |
+| `migration` | Builds `CREATE TABLE` SQL from a schema and either returns it as a file or applies it to a saved connection. Compares a schema with a database or a kept version, and updates the database with `ALTER` statements. Runs inside the request. |
 | `health` | `GET /api/health`: database and Redis status. Public. |
 
 Shared code sits beside the modules: `common/` (auth guard, crypto, filters,
@@ -84,12 +84,29 @@ Saving a column, for example:
    `{ success, message, data }`. Errors come back as
    `{ success: false, error: { code, message, details } }`.
 
+## Updating a database, end to end
+
+1. `POST /api/migration/compare` reads the database's tables
+   (`integrations/target-db/db-snapshot.ts`) and compares them with the
+   design (`modules/migration/compare`). It answers with the changes, how
+   risky each is, and the SQL.
+2. The user reviews them. Changes that delete data need a separate yes.
+3. `POST /api/migration/update` compares again, refuses if the result is not
+   the one reviewed, runs the SQL, and keeps the design as a version.
+
+Why it works this way: [decision 0006](../decisions/0006-updating-databases.md).
+
 ## Generation, end to end
 
 1. `POST /api/generation/start` stores a job and queues it in BullMQ.
+   `planRowCounts` first fits the row counts to the relationships, and the
+   estimate says where it changed them.
 2. `GenerationProcessor` builds rows with Faker in dependency order (parents
    before children), then writes the export or, for direct seeding, inserts
-   into the user's database.
+   into the user's database. With `realistic` on, `faker/parents.ts` spreads
+   children unevenly within their limits, and `faker/realism.ts` puts dates in
+   order and adds up totals. It goes by column names, and never changes a
+   column whose fake data the user chose.
 3. Progress goes out on the `generation` Socket.IO namespace to the job's
    room. Clients join it with `subscribe`; the gateway checks that the job is
    theirs.
@@ -105,7 +122,7 @@ the [security model](../security/security-model.md#error-tracking).
 ## Data stores
 
 - **PostgreSQL** (Drizzle, `apps/api/src/database`): users, schemas, tables,
-  columns, relationships, saved connections (passwords encrypted with
+  columns, relationships, kept versions, saved connections (passwords encrypted with
   AES-256-GCM), generation and migration jobs, reset tokens.
 - **Redis**: refresh-token records (`rt:<id>`), signed-out access tokens
   (`bl:<id>`) and the BullMQ queue. Losing Redis signs everyone out and drops

@@ -19,9 +19,15 @@ import { Input } from "@/components/ui/input";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { focusFirstError } from "@/lib/focus-first-error";
 import { useCreateSchema } from "../hooks/use-schemas";
-import { createSchemaSchema } from "@relatrix/contracts";
+import { cn } from "@/lib/utils";
+import { SCHEMA_TEMPLATES, createSchemaSchema, type SchemaTemplate } from "@relatrix/contracts";
 
 type FieldErrors = Partial<Record<"name" | "description", string>>;
+
+const STARTS: Array<{ id: SchemaTemplate | null; name: string; description: string }> = [
+  { id: null, name: "Empty", description: "Draw it yourself" },
+  ...Object.entries(SCHEMA_TEMPLATES).map(([id, t]) => ({ id: id as SchemaTemplate, ...t })),
+];
 
 interface Props {
   /** Also open with the N key. Set it on one dialog per page. */
@@ -33,6 +39,7 @@ export function CreateSchemaDialog({ shortcut = false }: Props): React.ReactElem
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [template, setTemplate] = useState<SchemaTemplate | null>(null);
   const [errors, setErrors] = useState<FieldErrors>({});
   const create = useCreateSchema();
 
@@ -41,12 +48,12 @@ export function CreateSchemaDialog({ shortcut = false }: Props): React.ReactElem
   const clearError = (field: keyof FieldErrors) =>
     setErrors((prev) => { const n = { ...prev }; delete n[field]; return n; });
 
-  const reset = () => { setName(""); setDescription(""); setErrors({}); };
+  const reset = () => { setName(""); setDescription(""); setTemplate(null); setErrors({}); };
 
   const onSubmit = async (e: React.FormEvent<HTMLFormElement>): Promise<void> => {
     e.preventDefault();
     const form = e.currentTarget;
-    const result = createSchemaSchema.safeParse({ name, description });
+    const result = createSchemaSchema.safeParse({ name, description, template: template ?? undefined });
     if (!result.success) {
       const errs: FieldErrors = {};
       for (const issue of result.error.issues) {
@@ -80,11 +87,11 @@ export function CreateSchemaDialog({ shortcut = false }: Props): React.ReactElem
           New schema
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-[440px]">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-[520px]">
         <DialogHeader>
           <DialogTitle>New schema</DialogTitle>
           <DialogDescription className="sr-only">
-            Create a new database schema with a name and optional description.
+            Create a new database schema, empty or from a ready-made design.
           </DialogDescription>
         </DialogHeader>
 
@@ -109,6 +116,25 @@ export function CreateSchemaDialog({ shortcut = false }: Props): React.ReactElem
               placeholder="What this schema models…"
             />
           </Field>
+
+          <fieldset>
+            <legend className="mb-1.5 text-xs font-medium">Start from</legend>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {STARTS.map((s) => (
+                <label
+                  key={s.name}
+                  className={cn(
+                    "cursor-pointer rounded-md border p-3 transition-colors has-focus-visible:ring-2 has-focus-visible:ring-ring/50",
+                    template === s.id ? "border-primary bg-primary/10" : "border-border bg-panel-2 hover:bg-panel-3",
+                  )}
+                >
+                  <input type="radio" name="template" className="sr-only" checked={template === s.id} onChange={() => setTemplate(s.id)} />
+                  <span className="block text-[13px] font-medium">{s.name}</span>
+                  <span className="block text-xs text-pretty text-muted-foreground">{s.description}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
 
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>

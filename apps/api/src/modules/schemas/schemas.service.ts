@@ -16,6 +16,8 @@ import { Paginated } from '../../common/paginated';
 import { findCircularDependencies } from '../../common/utils/topological-sort';
 import {
   canReference,
+  buildTemplate,
+  replaceSchemaSchema,
   type CreateColumnDto,
   type CreateRelationshipDto,
   type CreateSchemaDto,
@@ -88,12 +90,27 @@ export class SchemasService {
   }
 
   async create(userId: string, dto: CreateSchemaDto) {
+    if (dto.template) {
+      const { name, description } = dto;
+      return this.createWith(userId, replaceSchemaSchema.parse({ name, description, ...buildTemplate(dto.template) }));
+    }
     const [schema] = await this.db.db
       .insert(schemas)
       .values({ userId, name: dto.name, description: dto.description ?? null })
       .returning();
 
     return this.buildFullSchema(schema.id);
+  }
+
+  /** A new schema that has its tables from the start. */
+  async createWith(userId: string, dto: ReplaceSchemaDto): Promise<FullSchemaRow> {
+    const { id } = await this.create(userId, { name: dto.name, description: dto.description });
+    try {
+      return await this.replace(id, userId, dto);
+    } catch (err) {
+      await this.db.db.delete(schemas).where(eq(schemas.id, id));
+      throw err;
+    }
   }
 
   async update(id: string, userId: string, dto: UpdateSchemaDto) {
@@ -487,7 +504,7 @@ export class SchemasService {
 
   // ── Private helpers ────────────────────────────────────────────────────────
 
-  private async assertOwnership(schemaId: string, userId: string) {
+  async assertOwnership(schemaId: string, userId: string) {
     const [schema] = await this.db.db
       .select({ id: schemas.id, userId: schemas.userId })
       .from(schemas)

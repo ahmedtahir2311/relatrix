@@ -11,13 +11,23 @@ import type {
   GenerationJob,
   MigrationJob,
   Schema,
+  SchemaVersion,
 } from "@relatrix/contracts";
+
+/** A kept version, with what the real API keeps to itself. */
+export interface MockVersion extends SchemaVersion {
+  schemaId: string;
+  /** The database that matched the design then. */
+  connectionId?: string;
+  design: Schema;
+}
 
 interface MockDb {
   schemas: Schema[];
   connections: DbConnection[];
   jobs: GenerationJob[];
   migrations: MigrationJob[];
+  versions: MockVersion[];
 }
 
 declare global {
@@ -33,7 +43,7 @@ function clone<T>(value: T): T {
 
 export function getMockDb(): MockDb {
   if (typeof window === "undefined") {
-    return { schemas: clone(SCHEMAS), connections: clone(CONNECTIONS), jobs: clone(RECENT_JOBS), migrations: [] };
+    return { schemas: clone(SCHEMAS), connections: clone(CONNECTIONS), jobs: clone(RECENT_JOBS), migrations: [], versions: [] };
   }
   if (!window.__relatrixMockDb) {
     window.__relatrixMockDb = {
@@ -41,6 +51,7 @@ export function getMockDb(): MockDb {
       connections: clone(CONNECTIONS),
       jobs: clone(RECENT_JOBS),
       migrations: [],
+      versions: [],
     };
   }
   return window.__relatrixMockDb;
@@ -53,5 +64,6 @@ export function resetMockDb(): void {
     connections: clone(CONNECTIONS),
     jobs: clone(RECENT_JOBS),
     migrations: [],
+      versions: [],
   };
 }

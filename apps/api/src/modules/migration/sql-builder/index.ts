@@ -26,4 +26,5 @@ export function buildTableSql(
   }
 }
 
-export type { TableDef, RelationshipDef, BuildOptions } from './types';
+export { commentText } from './types';
+export type { ColumnDef, TableDef, RelationshipDef, BuildOptions } from './types';

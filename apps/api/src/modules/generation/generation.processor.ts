@@ -74,6 +74,9 @@ export class GenerationProcessor extends WorkerHost {
         sourceColumnId: r.sourceColumnId,
         targetTableId: r.targetTableId,
         targetColumnId: r.targetColumnId,
+        relationshipType: r.relationshipType,
+        minCardinality: r.minCardinality,
+        maxCardinality: r.maxCardinality,
       }));
 
       const sortedTables = topologicalSort(tableDefs, relDefs);
@@ -84,7 +87,7 @@ export class GenerationProcessor extends WorkerHost {
         0,
       );
 
-      const engine = new FakerEngine(config.seed, config.locale);
+      const engine = new FakerEngine(config.seed, config.locale, { realistic: config.realistic ?? false });
       const generatedData: GeneratedData = new Map();
       let totalGenerated = 0;
 
@@ -101,11 +104,13 @@ export class GenerationProcessor extends WorkerHost {
           tableName: table.displayName,
           totalRowsGenerated: totalGenerated,
           totalRowsEstimated: totalRows,
-          percentComplete: Math.round((totalGenerated / totalRows) * 90),
+          percentComplete: Math.round((totalGenerated / Math.max(totalRows, 1)) * 90),
         });
 
         if (!(await this.patchJob(jobId, { rowsGenerated: totalGenerated }))) return;
       }
+
+      engine.finish(sortedTables, relDefs, generatedData);
 
       // ── Export phase ────────────────────────────────────────────────────────
       this.gateway.emitProgress(jobId, {

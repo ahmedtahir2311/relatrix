@@ -103,6 +103,25 @@ describe("GenerationPanel", () => {
     await waitFor(() => expect(posts()[0]?.body).toMatchObject({ exportFormat: "DIRECT_SEED", connectionId: "c1" }));
   });
 
+  it("makes realistic rows unless told not to", async () => {
+    const { posts } = open();
+    click("Estimate");
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(posts()[0].body).toMatchObject({ realistic: true });
+    screen.getByRole("switch", { name: /Realistic data/ }).click();
+    await waitFor(() => expect(screen.getByRole("switch")).not.toBeChecked());
+    click("Estimate");
+    await waitFor(() => expect(posts()).toHaveLength(2));
+    expect(posts()[1].body).toMatchObject({ realistic: false });
+  });
+
+  it("says where the relationships change the row counts", async () => {
+    const warning = "Orders: 30 rows instead of 10, because every row of Users needs at least 3.";
+    open(shop(), (c) => (c.path === "/generation/estimate" ? ok({ ...job().estimate!, warnings: [warning] }) : undefined));
+    click("Generate");
+    expect(await screen.findByRole("dialog")).toHaveTextContent(warning);
+  });
+
   it("has nothing to do for an empty schema", () => {
     open(shop({ tables: [], relationships: [] }));
     expect(screen.getByRole("button", { name: "Generate" })).toBeDisabled();

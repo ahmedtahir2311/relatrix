@@ -10,6 +10,7 @@ import { DrizzleService } from '../../database/drizzle.service';
 import { EXPORT_CONTENT_KEYS, generationJobs, type StoredExportInfo } from '../../database/schema';
 import { Paginated } from '../../common/paginated';
 import { topologicalSort } from './faker/faker.engine';
+import { planRowCounts } from './faker/parents';
 import { GENERATION_QUEUE, type GenerationJobData } from './generation.queue';
 import {
   type CancelGenerationResponse,
@@ -63,17 +64,15 @@ export class GenerationService {
       sourceColumnId: r.sourceColumnId,
       targetTableId: r.targetTableId,
       targetColumnId: r.targetColumnId,
+      relationshipType: r.relationshipType,
+      minCardinality: r.minCardinality,
+      maxCardinality: r.maxCardinality,
     }));
 
     const sorted = topologicalSort(tableDefs, relDefs);
 
-    const perTable: Record<string, number> = {};
-    let totalRows = 0;
-    for (const t of sorted) {
-      const count = dto.tableRowCounts[t.id] ?? dto.batchSize;
-      perTable[t.id] = count;
-      totalRows += count;
-    }
+    const { counts: perTable, warnings } = planRowCounts(sorted, relDefs, (id) => dto.tableRowCounts[id] ?? dto.batchSize, dto.realistic);
+    const totalRows = Object.values(perTable).reduce((sum, count) => sum + count, 0);
 
     return {
       totalRows,
@@ -81,6 +80,7 @@ export class GenerationService {
       estimatedDurationMs: Math.ceil(totalRows * 0.8),
       estimatedSizeBytes: totalRows * 220,
       insertOrder: sorted.map((t) => t.id),
+      warnings,
     };
   }
 
@@ -94,6 +94,7 @@ export class GenerationService {
       seed: dto.seed ?? Math.floor(Math.random() * 2 ** 32),
       batchSize: dto.batchSize,
       locale: dto.locale,
+      realistic: dto.realistic,
       exportFormat: dto.exportFormat,
       dialect: dto.dialect,
       connectionId: dto.connectionId,

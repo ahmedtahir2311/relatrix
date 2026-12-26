@@ -21,7 +21,7 @@ import {
   createColumnSchema,
   DATA_TYPES,
   type DataType,
-  FAKER_PROVIDERS_BY_TYPE,
+  FAKER_PROVIDERS_BY_TYPE, MAX_PROVIDER_LENGTH,
   type Schema,
 } from "@relatrix/contracts";
 
@@ -84,7 +84,8 @@ export function ColumnForm({ schema }: Props): React.ReactElement | null {
         isNullable: draft.isNullable,
         isUnique: draft.isUnique,
         defaultValue: draft.defaultValue,
-        fakerProvider: draft.fakerProvider,
+        // An empty list is no choice
+        fakerProvider: draft.fakerProvider?.trim() === OWN_LIST ? null : draft.fakerProvider,
       },
       {
         onSuccess: () => selectColumn(table.id, null),
@@ -99,14 +100,15 @@ export function ColumnForm({ schema }: Props): React.ReactElement | null {
   };
 
   const setType = (dataType: DataType): void => {
-    const keep = draft.fakerProvider && FAKER_PROVIDERS_BY_TYPE[dataType].includes(draft.fakerProvider);
+    const offers = FAKER_PROVIDERS_BY_TYPE[dataType];
+    const keep = draft.fakerProvider && (offers.includes(draft.fakerProvider) || (isOwnList(draft.fakerProvider) && offers.length > 0));
     setDraft({ ...draft, dataType, fakerProvider: keep ? draft.fakerProvider : null });
   };
 
   // A column saved with a provider that is no longer listed keeps it
   const offered = FAKER_PROVIDERS_BY_TYPE[draft.dataType];
   const providers =
-    draft.fakerProvider && !offered.includes(draft.fakerProvider) ? [draft.fakerProvider, ...offered] : offered;
+    draft.fakerProvider && !isOwnList(draft.fakerProvider) && !offered.includes(draft.fakerProvider) ? [draft.fakerProvider, ...offered] : offered;
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && selectColumn(table.id, null)}>
@@ -164,7 +166,7 @@ export function ColumnForm({ schema }: Props): React.ReactElement | null {
           {providers.length > 0 && (
             <Field label="Fake data">
               <Select
-                value={draft.fakerProvider ?? "auto"}
+                value={isOwnList(draft.fakerProvider) ? OWN_LIST : (draft.fakerProvider ?? "auto")}
                 onValueChange={(v) => setField("fakerProvider", v === "auto" ? null : v)}
               >
                 <SelectTrigger className="w-full font-mono">
@@ -172,12 +174,24 @@ export function ColumnForm({ schema }: Props): React.ReactElement | null {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="auto">Automatic (by type)</SelectItem>
+                  <SelectItem value={OWN_LIST}>My own values</SelectItem>
                   {providers.map((p) => (
                     <SelectItem key={p} value={p} className="font-mono">{p}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
           </Field>
+          )}
+
+          {isOwnList(draft.fakerProvider) && (
+            <Field label="Values" hint="Separated by commas. Repeat one to get it more often.">
+              <Input
+                value={draft.fakerProvider.slice(OWN_LIST.length)}
+                placeholder="paid, shipped, delivered"
+                maxLength={MAX_PROVIDER_LENGTH - OWN_LIST.length}
+                onChange={(e) => setField("fakerProvider", OWN_LIST + e.target.value)}
+              />
+            </Field>
           )}
 
           <DialogFooter>
@@ -190,6 +204,13 @@ export function ColumnForm({ schema }: Props): React.ReactElement | null {
       </DialogContent>
     </Dialog>
   );
+}
+
+/** A provider that picks from the values after it. */
+const OWN_LIST = "list:";
+
+function isOwnList(provider: string | null): provider is string {
+  return provider?.startsWith(OWN_LIST) ?? false;
 }
 
 function Toggle({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }): React.ReactElement {

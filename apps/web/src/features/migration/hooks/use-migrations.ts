@@ -2,8 +2,8 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/api-client";
-import { listMigrations, previewMigration, startMigration } from "../api/migrations.api";
-import type { CreateMigrationJobRequest, PreviewMigrationRequest } from "@relatrix/contracts";
+import { compareSchema, listMigrations, previewMigration, startMigration, updateDatabase } from "../api/migrations.api";
+import type { CompareSchemaRequest, CreateMigrationJobRequest, PreviewMigrationRequest, UpdateDatabaseRequest } from "@relatrix/contracts";
 
 export function useMigrationsList(schemaId?: string) {
   return useQuery({
@@ -23,5 +23,20 @@ export function useStartMigration() {
   return useMutation({
     mutationFn: (cfg: CreateMigrationJobRequest) => startMigration(cfg).then((r) => r.data),
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.migrations() }),
+  });
+}
+
+export function useCompareSchema() {
+  return useMutation({
+    mutationFn: (request: CompareSchemaRequest) => compareSchema(request).then((r) => r.data),
+  });
+}
+
+export function useUpdateDatabase() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (request: UpdateDatabaseRequest) => updateDatabase(request).then((r) => r.data),
+    // A failed update is in the history too
+    onSettled: () => qc.invalidateQueries({ queryKey: queryKeys.migrations() }),
   });
 }

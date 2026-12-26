@@ -11,6 +11,8 @@ export interface ColumnDef {
   isUnique: boolean;
   isForeignKey: boolean;
   defaultValue: string | null;
+  /** MySQL: the exact type of the key this column references, which it must repeat. */
+  nativeType?: string;
 }
 
 export interface TableDef {

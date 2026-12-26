@@ -1,4 +1,5 @@
 import type { Faker } from '@faker-js/faker';
+import { listValues } from './realism';
 
 export interface NamePattern {
   pattern: RegExp;
@@ -31,6 +32,7 @@ export const NAME_PATTERNS: NamePattern[] = [
   { pattern: /content|body|message|text/i, call: (f) => f.lorem.paragraphs(2) },
   { pattern: /price|amount|cost|salary|wage|fee/i, call: (f) => parseFloat(f.commerce.price()) },
   { pattern: /quantity|qty|count|stock/i, call: (f) => f.number.int({ min: 1, max: 100 }) },
+  { pattern: /seats|capacity/i, call: (f) => f.number.int({ min: 1, max: 200 }) },
   { pattern: /age/i, call: (f) => f.number.int({ min: 18, max: 90 }) },
   { pattern: /rating|score|rank/i, call: (f) => f.number.int({ min: 1, max: 5 }) },
   { pattern: /year/i, call: (f) => f.number.int({ min: 1990, max: 2025 }) },
@@ -83,6 +85,8 @@ function hasOwn(object: object, key: string): boolean {
 }
 
 export function callFakerProvider(faker: Faker, provider: string): unknown {
+  // The user's own values: list:paid,shipped,delivered
+  if (provider.startsWith('list:')) return listValues(provider).length > 0 ? faker.helpers.arrayElement(listValues(provider)) : faker.lorem.word();
   if (hasOwn(PROVIDER_OVERRIDES, provider)) return PROVIDER_OVERRIDES[provider](faker);
 
   const [module, method, ...rest] = provider.split('.');

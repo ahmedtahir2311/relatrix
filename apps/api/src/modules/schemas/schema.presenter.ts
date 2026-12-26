@@ -1,8 +1,9 @@
-import type { Column, Relationship, Schema, SchemaSummary, Table } from '@relatrix/contracts';
+import type { Column, Relationship, Schema, SchemaSummary, SchemaVersion, Table } from '@relatrix/contracts';
 import type {
   Column as ColumnRow,
   Relationship as RelationshipRow,
   Schema as SchemaRow,
+  SchemaVersion as SchemaVersionRow,
   Table as TableRow,
 } from '../../database/schema';
 import { toIso } from '../../common/utils/dates';
@@ -84,5 +85,19 @@ export function toSchemaSummary(row: SchemaSummaryRow): SchemaSummary {
     updatedAt: toIso(row.updatedAt),
     tableCount: row.tableCount,
     relationshipCount: row.relationshipCount,
+  };
+}
+
+/** Leaves out the design and the key of the database it matched. */
+export function toSchemaVersion(
+  row: Pick<SchemaVersionRow, 'id' | 'version' | 'reason' | 'label' | 'createdAt'> & { tableCount: number },
+): SchemaVersion {
+  return {
+    id: row.id,
+    version: row.version,
+    reason: row.reason,
+    label: row.label,
+    tableCount: row.tableCount,
+    createdAt: toIso(row.createdAt),
   };
 }

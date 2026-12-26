@@ -17,14 +17,19 @@ import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { AuthenticatedUser } from '../../common/auth/auth.types';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import {
+  compareSchemaSchema,
   createMigrationJobSchema,
   listMigrationJobsQuerySchema,
   previewMigrationSchema,
+  updateDatabaseSchema,
+  type CompareSchemaDto,
   type CreateMigrationJobDto,
   type MigrationJob,
   type MigrationPreview,
   type PaginationQueryDto,
   type PreviewMigrationDto,
+  type SchemaComparison,
+  type UpdateDatabaseDto,
 } from '@relatrix/contracts';
 import { Paginated } from '../../common/paginated';
 import { toMigrationJob } from './migration.presenter';
@@ -43,6 +48,25 @@ export class MigrationController {
     @Body(new ZodValidationPipe(previewMigrationSchema)) dto: PreviewMigrationDto,
   ): Promise<MigrationPreview> {
     return this.migration.preview(user.id, dto);
+  }
+
+  @Post('compare')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'List what differs between a schema and a database, or a kept version of it' })
+  compare(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(compareSchemaSchema)) dto: CompareSchemaDto,
+  ): Promise<SchemaComparison> {
+    return this.migration.compare(user.id, dto);
+  }
+
+  @Post('update')
+  @ApiOperation({ summary: 'Change the tables of a database to match the schema, after comparing them' })
+  async update(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(updateDatabaseSchema)) dto: UpdateDatabaseDto,
+  ): Promise<MigrationJob> {
+    return toMigrationJob(await this.migration.update(user.id, dto));
   }
 
   @Post('jobs')

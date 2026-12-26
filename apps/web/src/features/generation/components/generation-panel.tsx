@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
+import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -25,6 +26,7 @@ import { useGenerationStore } from "../stores/generation.store";
 import { DEFAULT_BATCH_SIZE, DEFAULT_SEED } from "../lib/constants";
 import { formatBytes, formatDuration, formatNumber } from "@/lib/utils";
 import { cn } from "@/lib/utils";
+import { RowCountWarnings } from "./row-count-warnings";
 import { EstimateDialog } from "./estimate-dialog";
 import { GENERATION_LOCALES, MAX_ROWS_PER_TABLE } from "@relatrix/contracts";
 import type {
@@ -56,6 +58,7 @@ export function GenerationPanel({ schema, onJobStarted }: Props): React.ReactEle
 
   const [seed, setSeed] = useState(DEFAULT_SEED);
   const [batchSize, setBatchSize] = useState(DEFAULT_BATCH_SIZE);
+  const [realistic, setRealistic] = useState(true);
   const [locale, setLocale] = useState<GenerationLocale>("en");
   const [dialect, setDialect] = useState<DbDialect>("postgresql");
   const [format, setFormat] = useState<ExportFormat>("SQL");
@@ -80,6 +83,7 @@ export function GenerationPanel({ schema, onJobStarted }: Props): React.ReactEle
     seed,
     batchSize,
     locale,
+    realistic,
     exportFormat: format,
     dialect,
     connectionId: format === "DIRECT_SEED" ? connectionId : undefined,
@@ -165,6 +169,13 @@ export function GenerationPanel({ schema, onJobStarted }: Props): React.ReactEle
         )}
       </Section>
 
+      <Switch
+        label="Realistic data"
+        hint="Dates in order, totals that add up, a few customers with most of the orders. Off: every value on its own."
+        checked={realistic}
+        onChange={(on) => { setRealistic(on); setEstimate(null); }}
+      />
+
       {/* Export format */}
       <Section title="Export format">
         <div role="group" aria-label="Export format" className="grid grid-cols-2 gap-2">
@@ -245,6 +256,7 @@ export function GenerationPanel({ schema, onJobStarted }: Props): React.ReactEle
                 </div>
               ))}
             </div>
+            <RowCountWarnings warnings={estimate.warnings} />
           </div>
         </Section>
       )}

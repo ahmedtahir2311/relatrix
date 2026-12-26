@@ -12,8 +12,12 @@ import {
   deleteSchema,
   deleteTable,
   getSchema,
+  importSchema,
   listSchemas,
+  listVersions,
   replaceSchema,
+  restoreVersion,
+  saveVersion,
   updateColumn,
   updateRelationship,
   updateSchema,
@@ -26,6 +30,8 @@ import type {
   CreateRelationshipRequest,
   CreateSchemaRequest,
   CreateTableRequest,
+  ImportSchemaRequest,
+  SaveVersionRequest,
   Schema,
   UpdateColumnRequest,
   UpdateSchemaRequest,
@@ -55,6 +61,46 @@ export function useCreateSchema() {
     mutationFn: (data: CreateSchemaRequest) => createSchema(data).then((r) => r.data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.schemas() });
+    },
+  });
+}
+
+export function useImportSchema() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: ImportSchemaRequest) => importSchema(data).then((r) => r.data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.schemas() }),
+  });
+}
+
+/** Asked again each time the list opens: updating a database adds to it too. */
+export function useSchemaVersions(schemaId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.schemaVersions(schemaId),
+    queryFn: () => listVersions(schemaId).then((r) => r.data),
+    enabled,
+    staleTime: 0,
+  });
+}
+
+export function useSaveVersion(schemaId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: SaveVersionRequest) => saveVersion(schemaId, data).then((r) => r.data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.schemaVersions(schemaId) }),
+  });
+}
+
+export function useRestoreVersion(schemaId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (versionId: string) => restoreVersion(schemaId, versionId).then((r) => r.data),
+    onSuccess: (data) => {
+      // Positions staged by dragging would hide the restored ones
+      useSchemaEditorStore.getState().clearPendingPositions();
+      qc.setQueryData(queryKeys.schema(schemaId), data);
+      qc.invalidateQueries({ queryKey: queryKeys.schemas() });
+      qc.invalidateQueries({ queryKey: queryKeys.schemaVersions(schemaId) });
     },
   });
 }

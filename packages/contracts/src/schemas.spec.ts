@@ -58,7 +58,7 @@ const RULES: Array<[string, ZodType, object, object[], object[]]> = [
   ['updateTable', updateTableSchema, {}, [{ name: 'x' }], [{ name: 'x"' }, { color: 'url(x)' }]],
   ['createColumn', createColumnSchema, { tableId: id, name: 'c' },
     [...DATA_TYPES.map((dataType) => ({ dataType })), { defaultValue: null }],
-    [{ tableId: 'x' }, { dataType: 'MONEY' }, { defaultValue: s(501) }, { position: -1 }, { position: 0.5 }, { fakerProvider: s(101) }]],
+    [{ tableId: 'x' }, { dataType: 'MONEY' }, { defaultValue: s(501) }, { position: -1 }, { position: 0.5 }, { fakerProvider: s(501) }]],
   ['updateColumn', updateColumnSchema, {}, [{ defaultValue: null }], [{ dataType: 'uuid' }, { name: '' }]],
   ['createRelationship', createRelationshipSchema, ends,
     [{ maxCardinality: 1 }], [{ sourceTableId: 'x' }, { minCardinality: -1 }, { maxCardinality: 0 }, { onDelete: 'DROP' }, { relationshipType: '1:1' }]],
@@ -98,7 +98,7 @@ describe('defaults', () => {
     ['column', createColumnSchema, { tableId: id, name: 'c' },
       { dataType: 'TEXT', isPrimaryKey: false, isNullable: true, isUnique: false, isForeignKey: false, position: 0 }],
     ['relationship', createRelationshipSchema, ends, { relationshipType: 'ONE_TO_MANY', minCardinality: 0, maxCardinality: 1, onDelete: 'NO_ACTION' }],
-    ['generation', startGenerationSchema, { schemaId: id }, { tableRowCounts: {}, batchSize: 10, exportFormat: 'SQL', dialect: 'postgresql', locale: 'en' }],
+    ['generation', startGenerationSchema, { schemaId: id }, { tableRowCounts: {}, batchSize: 10, exportFormat: 'SQL', dialect: 'postgresql', locale: 'en', realistic: true }],
     ['preview', previewMigrationSchema, { schemaId: id }, { dialect: 'postgresql', mode: 'safe' }],
     ['pagination', paginationQuerySchema, {}, { offset: 0, limit: 20 }],
   ])('%s', (_name, schema: ZodType, input, defaults) => {

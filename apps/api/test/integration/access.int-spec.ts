@@ -7,6 +7,7 @@ const S = `/schemas/${MISSING_ID}`;
 const ROUTES: Array<[Method, string]> = [
   ['post', '/auth/sign-out'], ['get', '/auth/me'], ['patch', '/auth/me'], ['post', '/auth/change-password'],
   ['get', '/schemas'], ['post', '/schemas'], ['get', S], ['patch', S], ['put', S], ['delete', S], ['post', `${S}/validate`],
+  ['post', '/schemas/import'], ['get', `${S}/versions`], ['post', `${S}/versions`], ['post', `${S}/versions/${MISSING_ID}/restore`],
   ['post', `${S}/tables`], ['patch', `${S}/tables/${MISSING_ID}`], ['delete', `${S}/tables/${MISSING_ID}`],
   ['post', `${S}/columns`], ['patch', `${S}/columns/${MISSING_ID}`], ['delete', `${S}/columns/${MISSING_ID}`],
   ['post', `${S}/relationships`], ['patch', `${S}/relationships/${MISSING_ID}`], ['delete', `${S}/relationships/${MISSING_ID}`],
@@ -16,7 +17,7 @@ const ROUTES: Array<[Method, string]> = [
   ['post', `/connections/${MISSING_ID}/test`],
   ['post', '/generation/estimate'], ['post', '/generation/start'], ['get', '/generation/jobs'],
   ['get', `/generation/jobs/${MISSING_ID}`], ['delete', `/generation/jobs/${MISSING_ID}`], ['get', `/generation/jobs/${MISSING_ID}/export`],
-  ['post', '/migration/preview'], ['post', '/migration/jobs'], ['get', '/migration/jobs'],
+  ['post', '/migration/preview'], ['post', '/migration/compare'], ['post', '/migration/update'], ['post', '/migration/jobs'], ['get', '/migration/jobs'],
   ['get', `/migration/jobs/${MISSING_ID}`], ['get', `/migration/jobs/${MISSING_ID}/download`],
 ];
 
@@ -67,6 +68,8 @@ describe('access control', () => {
     const { schema, id, body } = await createShop(owner);
     const base = `/schemas/${schema.id}`;
     const column = { tableId: id.users, name: 'x' };
+    const version = (await owner.post(`${base}/versions`, { label: 'mine' }).expect(201)).body.data.id;
+    const connectionId = (await stranger.post('/connections', targetConnection()).expect(201)).body.data.id;
     const { id: _id, ...relationship } = body.relationships[0];
     const attempts: Array<[Method, string, object?]> = [
       ['get', base], ['patch', base, { name: 'mine' }], ['put', base, body], ['delete', base], ['post', `${base}/validate`],
@@ -76,12 +79,17 @@ describe('access control', () => {
       ['delete', `${base}/relationships/${id.relationship}`],
       ['post', '/generation/estimate', { schemaId: schema.id }], ['post', '/generation/start', { schemaId: schema.id }],
       ['post', '/migration/preview', { schemaId: schema.id }],
+      ['get', `${base}/versions`], ['post', `${base}/versions`, { label: 'x' }], ['post', `${base}/versions/${version}/restore`],
+      ['post', '/migration/compare', { schemaId: schema.id, versionId: version }],
+      ['post', '/migration/compare', { schemaId: schema.id, connectionId }],
+      ['post', '/migration/update', { schemaId: schema.id, connectionId, fingerprint: 'x' }],
       ['post', '/migration/jobs', { schemaId: schema.id, format: 'SQL_FILE', dialect: 'mysql' }],
     ];
     for (const [method, path, payload] of attempts) {
       const res = await stranger[method](path, payload);
       expect([method, path, res.status]).toEqual([method, path, 403]);
     }
+    await stranger.delete(`/connections/${connectionId}`).expect(200);
     expect((await owner.get(base)).body.data).toEqual(schema);
     expect((await stranger.get('/schemas')).body.data).toEqual([]);
   });
@@ -98,9 +106,12 @@ describe('access control', () => {
 
     // Nor can it be the target of a job
     const { schema } = await createShop(stranger);
-    await stranger
-      .post('/migration/jobs', { schemaId: schema.id, format: 'DIRECT_APPLY', connectionId: body.data.id })
-      .expect(404);
+    for (const [path, payload] of [
+      ['/migration/jobs', { schemaId: schema.id, format: 'DIRECT_APPLY' }], ['/migration/compare', { schemaId: schema.id }],
+      ['/migration/update', { schemaId: schema.id, fingerprint: 'x' }], ['/schemas/import', { name: 'x' }],
+    ] as const) {
+      await stranger.post(path, { ...payload, connectionId: body.data.id }).expect(404);
+    }
   });
 
   it("does not show someone's jobs", async () => {

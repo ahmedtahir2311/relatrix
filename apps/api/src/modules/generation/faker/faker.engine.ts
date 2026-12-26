@@ -1,7 +1,9 @@
 import { Faker, allLocales, base, en, type LocaleDefinition } from '@faker-js/faker';
-import type { DataType, DbDialect } from '@relatrix/contracts';
+import type { DataType, DbDialect, RelationshipType } from '@relatrix/contracts';
 import { fitToType } from './fit-to-type';
 import { valueFromNamePattern, callFakerProvider } from './provider-map';
+import { keyLinks, limitsOf, linksToEarlier, makePairsUnique, pickParents } from './parents';
+import { addUp, arrangeDates, arrangeLines, matchStatus, type Draft } from './realism';
 import { topologicalSortTables } from '../../../common/utils/topological-sort';
 
 // Mirror of the Drizzle column/table/relationship types (loose — no DB import needed)
@@ -30,6 +32,9 @@ export interface RelationshipDef {
   sourceColumnId: string;
   targetTableId: string;
   targetColumnId: string;
+  relationshipType?: RelationshipType;
+  minCardinality?: number;
+  maxCardinality?: number;
 }
 
 export type GeneratedData = Map<string, Array<Record<string, unknown>>>;
@@ -41,10 +46,27 @@ function localeChain(locale: string): LocaleDefinition[] {
   return chain.filter((l, i): l is LocaleDefinition => l !== undefined && chain.indexOf(l) === i);
 }
 
+interface ParentPicks {
+  table: TableDef;
+  rows: Array<Record<string, unknown>>;
+  /** The column of the parent that the foreign key repeats. */
+  target: string;
+  picks: number[];
+}
+
 export class FakerEngine {
   private readonly faker: Faker;
+  private readonly realistic: boolean;
+  private readonly now: number;
+  private readonly drafts = new Map<string, Draft[]>();
 
-  constructor(seed?: number, locale = 'en') {
+  /**
+   * realistic: rows that agree with each other (see realism.ts). Without it,
+   * every value is made on its own. The same seed gives the same rows for a day.
+   */
+  constructor(seed?: number, locale = 'en', options: { realistic?: boolean; now?: Date } = {}) {
+    this.realistic = options.realistic ?? false;
+    this.now = Math.floor((options.now ?? new Date()).getTime() / 86_400_000) * 86_400_000;
     this.faker = new Faker({ locale: localeChain(locale) });
     if (seed !== undefined) this.faker.seed(seed);
   }
@@ -56,6 +78,7 @@ export class FakerEngine {
     generatedData: GeneratedData,
     relationships: RelationshipDef[],
   ): Array<Record<string, unknown>> {
+    const parents = this.parentsOf(table, count, allTables, generatedData, relationships);
     const fkMappings = relationships
       .filter((r) => r.sourceTableId === table.id)
       .map((r) => ({ columnId: r.sourceColumnId, targetTableId: r.targetTableId, targetColumnId: r.targetColumnId }));
@@ -72,13 +95,86 @@ export class FakerEngine {
       const row: Record<string, unknown> = {};
 
       for (const col of table.columns) {
-        row[col.name] = this.generateValue(col, i, fkMappings, allTables, generatedData, usedValues);
+        const parent = parents.get(col.id);
+        row[col.name] = parent
+          ? (parent.rows[parent.picks[i]]?.[parent.target] ?? (col.isNullable ? null : this.fallbackByType(col)))
+          : this.generateValue(col, i, fkMappings, allTables, generatedData, usedValues);
       }
 
       rows.push(row);
     }
 
-    return rows;
+    if (!this.realistic) return rows;
+    return this.arrange(table, rows, parents, relationships);
+  }
+
+  /** Makes totals match what they total. Call it once every table has its rows. */
+  finish(sorted: TableDef[], relationships: RelationshipDef[], generatedData: GeneratedData): void {
+    if (this.realistic) addUp(this.faker, sorted, relationships, generatedData, this.drafts);
+  }
+
+  /** Which parent each row belongs to, for the foreign keys that can't be picked freely. */
+  private parentsOf(
+    table: TableDef,
+    count: number,
+    allTables: Map<string, TableDef>,
+    generatedData: GeneratedData,
+    relationships: RelationshipDef[],
+  ): Map<string, ParentPicks> {
+    const links = linksToEarlier(table, (id) => (generatedData.get(id)?.length ?? 0) > 0, relationships);
+    const inKey = keyLinks(table, links);
+    const picked = new Map<string, ParentPicks>();
+    for (const link of links) {
+      const limits = limitsOf(link, table, this.realistic);
+      const parent = allTables.get(link.targetTableId);
+      const target = parent?.columns.find((c) => c.id === link.targetColumnId);
+      if (!parent || !target || (!this.realistic && limits.max === Infinity && !inKey.includes(link))) continue;
+      const rows = generatedData.get(parent.id)!;
+      const picks = pickParents(this.faker, count, rows.length, limits, this.realistic);
+      picked.set(link.sourceColumnId, { table: parent, rows, target: target.name, picks });
+    }
+    const pairs = inKey.map((l) => picked.get(l.sourceColumnId)).filter((p) => p !== undefined);
+    if (pairs.length > 1) makePairsUnique(this.faker, pairs.map((p) => p.picks), pairs.map((p) => p.rows.length));
+    return picked;
+  }
+
+  private arrange(
+    table: TableDef,
+    rows: Array<Record<string, unknown>>,
+    parents: Map<string, ParentPicks>,
+    relationships: RelationshipDef[],
+  ): Array<Record<string, unknown>> {
+    const drafts = rows.map((row, i): Draft => {
+      const own = [...parents].map(([columnId, p]) => ({ columnId, index: p.picks[i], draft: this.drafts.get(p.table.id)?.[p.picks[i]] }));
+      return {
+        row,
+        parents: new Map(own.map((p) => [p.columnId, p.index])),
+        from: Math.max(-Infinity, ...own.map((p) => p.draft?.from ?? -Infinity)),
+        until: Math.min(Infinity, ...own.map((p) => p.draft?.until ?? Infinity)),
+      };
+    });
+
+    arrangeDates(this.faker, table, drafts, this.now);
+    matchStatus(this.faker, table, drafts);
+    arrangeLines(this.faker, table, drafts, [...parents].map(([columnId, p]) => ({ columnId, table: p.table, rows: p.rows })));
+
+    // Numbered in the order things happened
+    const numbered = table.columns.filter((c) => c.dataType === 'SERIAL' || (c.isPrimaryKey && !c.isForeignKey && !c.fakerProvider && typeof rows[0]?.[c.name] === 'number'));
+    const numbers = rows.map((row) => numbered.map((c) => row[c.name]));
+    drafts.sort((a, b) => a.from - b.from);
+    drafts.forEach(({ row }, i) => numbered.forEach((c, k) => (row[c.name] = numbers[i][k])));
+
+    // A row can belong to one of the same table that came before it
+    for (const link of relationships) {
+      const [column, target] = [link.sourceColumnId, link.targetColumnId].map((id) => table.columns.find((c) => c.id === id));
+      if (link.sourceTableId !== table.id || link.targetTableId !== table.id || !column?.isNullable || !target || column.isUnique) continue;
+      drafts.forEach(({ row }, i) => {
+        if (i > 0 && this.faker.datatype.boolean(0.8)) row[column.name] = drafts[this.faker.number.int({ min: 0, max: i - 1 })].row[target.name];
+      });
+    }
+
+    this.drafts.set(table.id, drafts);
+    return drafts.map((d) => d.row);
   }
 
   private generateValue(

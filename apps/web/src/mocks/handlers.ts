@@ -3,17 +3,24 @@
 import { http, HttpResponse } from "msw";
 import { z, type ZodType } from "zod";
 import { validateSchema } from "@/features/schemas";
-import { getMockDb } from "./db";
+import { getMockDb, type MockVersion } from "./db";
+import { compareDesigns } from "./compare";
 import {
+  buildTemplate,
+  compareSchemaSchema,
   createColumnSchema,
   createConnectionSchema,
   createMigrationJobSchema,
   createRelationshipSchema,
   createSchemaSchema,
   createTableSchema,
+  importSchemaSchema,
   previewMigrationSchema,
   probeConnectionSchema,
+  replaceSchemaSchema,
+  saveVersionSchema,
   startGenerationSchema,
+  updateDatabaseSchema,
   type AuthSession,
   type ChangePasswordRequest,
   type ForgotPasswordRequest,
@@ -24,6 +31,9 @@ import {
   type MigrationTablePreview,
   type ResetPasswordRequest,
   type Schema,
+  type SchemaComparison,
+  type SchemaTemplate,
+  type SchemaVersion,
   type SignInRequest,
   type SignUpRequest,
   type QueryResult,
@@ -80,6 +90,39 @@ function persistSchemaPatch(schemaId: string, patch: Partial<Schema>): Schema {
   if (idx === -1) throw new Error("not found");
   db.schemas[idx] = { ...db.schemas[idx], ...patch, updatedAt: new Date().toISOString() };
   return db.schemas[idx];
+}
+
+function fillFromTemplate(schema: Schema, template: SchemaTemplate): void {
+  // The same defaults the API adds when it saves one
+  const { tables, relationships } = replaceSchemaSchema.parse({ name: schema.name, ...buildTemplate(template) });
+  schema.tables = tables.map((t) => ({
+    ...t,
+    schemaId: schema.id,
+    columns: t.columns.map((c) => ({ ...c, tableId: t.id, defaultValue: c.defaultValue ?? null, fakerProvider: c.fakerProvider ?? null })),
+  }));
+  schema.relationships = relationships.map((r) => ({ ...r, schemaId: schema.id }));
+}
+
+function keepVersion(schema: Schema, extra: Pick<MockVersion, "reason" | "label" | "connectionId">): MockVersion {
+  const version: MockVersion = {
+    id: crypto.randomUUID(), schemaId: schema.id, version: schema.version, tableCount: schema.tables.length,
+    createdAt: new Date().toISOString(), design: structuredClone(schema), ...extra,
+  };
+  getMockDb().versions.unshift(version);
+  return version;
+}
+
+function toVersion({ id, version, reason, label, tableCount, createdAt }: MockVersion): SchemaVersion {
+  return { id, version, reason, label, tableCount, createdAt };
+}
+
+/** The mock's databases hold what was last applied or imported, and nothing before that. */
+function compareWithConnection(schema: Schema, connectionId: string): Response | undefined {
+  const db = getMockDb();
+  const connection = db.connections.find((c) => c.id === connectionId);
+  if (!connection) return undefined;
+  const last = db.versions.find((v) => v.schemaId === schema.id && v.connectionId === connectionId);
+  return ok(compareDesigns(last?.design, schema, connection.dialect));
 }
 
 // Passwords aren't part of the public DbConnection shape (mirrors the real
@@ -293,8 +336,45 @@ export const handlers = [
       tables: [],
       relationships: [],
     };
+    if (body.template) fillFromTemplate(schema, body.template);
     getMockDb().schemas.push(schema);
     return ok(schema, "Schema created");
+  }),
+
+  http.post("/api/schemas/import", async ({ request }) => {
+    const body = await parseBody(request, importSchemaSchema);
+    if (body instanceof Response) return body;
+    const connection = getMockDb().connections.find((c) => c.id === body.connectionId);
+    if (!connection) return fail("NOT_FOUND", "Connection not found", 404);
+    const now = new Date().toISOString();
+    // The mock has no database to read, so every one holds a shop
+    const schema: Schema = { id: crypto.randomUUID(), name: body.name, description: null, version: 2, createdAt: now, updatedAt: now, tables: [], relationships: [] };
+    fillFromTemplate(schema, "shop");
+    getMockDb().schemas.push(schema);
+    keepVersion(schema, { reason: "imported", label: `Imported from ${connection.name}`, connectionId: connection.id });
+    return ok({ schema, notes: ["products: sku (character varying(20)) is shorter than VARCHAR in a design, so generated text may not fit."] });
+  }),
+
+  http.get("/api/schemas/:id/versions", ({ params }) => {
+    if (!findSchema(params.id as string)) return fail("NOT_FOUND", "Schema not found", 404);
+    return ok(getMockDb().versions.filter((v) => v.schemaId === params.id).map(toVersion));
+  }),
+
+  http.post("/api/schemas/:id/versions", async ({ params, request }) => {
+    const body = await parseBody(request, saveVersionSchema);
+    if (body instanceof Response) return body;
+    const schema = findSchema(params.id as string);
+    if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
+    return ok(toVersion(keepVersion(schema, { reason: "saved", label: body.label })));
+  }),
+
+  http.post("/api/schemas/:id/versions/:versionId/restore", ({ params }) => {
+    const schema = findSchema(params.id as string);
+    const version = getMockDb().versions.find((v) => v.id === params.versionId && v.schemaId === params.id);
+    if (!schema || !version) return fail("NOT_FOUND", "Version not found", 404);
+    keepVersion(schema, { reason: "restored", label: `Before going back to ${version.label}` });
+    const { name, description, tables, relationships } = structuredClone(version.design);
+    return ok(persistSchemaPatch(schema.id, { name, description, tables, relationships, version: schema.version + 1 }));
   }),
 
   http.patch("/api/schemas/:id", async ({ params, request }) => {
@@ -610,6 +690,7 @@ export const handlers = [
       estimatedDurationMs: Math.round((total / 5000) * 1000),
       estimatedSizeBytes: total * 240,
       insertOrder,
+      warnings: [],
     };
     return ok(estimate);
   }),
@@ -850,6 +931,42 @@ export const handlers = [
 
     const preview: MigrationPreview = { tables, totalStatements, fullSql };
     return ok(preview);
+  }),
+
+  http.post("/api/migration/compare", async ({ request }) => {
+    const body = await parseBody(request, compareSchemaSchema);
+    if (body instanceof Response) return body;
+    const schema = findSchema(body.schemaId);
+    if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
+    if (body.versionId) {
+      const version = getMockDb().versions.find((v) => v.id === body.versionId);
+      return version ? ok(compareDesigns(version.design, schema, body.dialect)) : fail("NOT_FOUND", "Version not found", 404);
+    }
+    return compareWithConnection(schema, body.connectionId!) ?? fail("NOT_FOUND", "Connection not found", 404);
+  }),
+
+  http.post("/api/migration/update", async ({ request }) => {
+    const body = await parseBody(request, updateDatabaseSchema);
+    if (body instanceof Response) return body;
+    const schema = findSchema(body.schemaId);
+    if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
+    const answer = compareWithConnection(schema, body.connectionId);
+    if (!answer) return fail("NOT_FOUND", "Connection not found", 404);
+    const comparison = ((await answer.json()) as { data: SchemaComparison }).data;
+    if (comparison.fingerprint !== body.fingerprint) return fail("CONFLICT", "The design or the database has changed since you compared them. Compare again.", 409);
+    if (!body.allowDataLoss && comparison.changes.some((c) => c.risk === "loses_data")) return fail("BAD_REQUEST", "This update deletes data. Confirm that first.");
+    const connection = getMockDb().connections.find((c) => c.id === body.connectionId)!;
+    keepVersion(schema, { reason: "applied", label: `Applied to ${connection.name}`, connectionId: connection.id });
+    const now = new Date().toISOString();
+    const tables = [...new Set(comparison.changes.map((c) => c.table))];
+    const id = crypto.randomUUID();
+    const job: MigrationJob = {
+      id, schemaId: schema.id, schemaName: schema.name, status: "completed", createdAt: now, completedAt: now, tablesApplied: tables.length, errorInfo: null,
+      config: { schemaId: schema.id, format: "DIRECT_APPLY", mode: "update", dialect: comparison.dialect, connectionId: connection.id },
+      exportInfo: { downloadUrl: `/api/migration/jobs/${id}/download`, fileName: `${schema.name}_update.sql`, fileSizeBytes: comparison.fullSql.length, dialect: comparison.dialect, tablesApplied: tables },
+    };
+    getMockDb().migrations.unshift(job);
+    return ok(job);
   }),
 
   http.post("/api/migration/jobs", async ({ request }) => {

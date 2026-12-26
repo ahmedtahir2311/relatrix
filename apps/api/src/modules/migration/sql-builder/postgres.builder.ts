@@ -1,7 +1,7 @@
 import { commentText, type ColumnDef, type TableDef, type RelationshipDef, type BuildOptions, type DataType } from './types';
 import { topologicalSortTables } from '../../../common/utils/topological-sort';
 
-const PG_TYPE_MAP: Record<DataType, string> = {
+export const PG_TYPE_MAP: Record<DataType, string> = {
   VARCHAR: 'VARCHAR(255)',
   TEXT: 'TEXT',
   INTEGER: 'INTEGER',
@@ -16,15 +16,15 @@ const PG_TYPE_MAP: Record<DataType, string> = {
 };
 
 /** Quotes an identifier, doubling any " inside it so it can't end the quote. */
-function q(id: string): string {
+export function q(id: string): string {
   return `"${id.replace(/"/g, '""')}"`;
 }
 
-function trunc(name: string, max = 63): string {
+export function trunc(name: string, max = 63): string {
   return name.length <= max ? name : name.slice(0, max);
 }
 
-function pgDefault(col: ColumnDef): string | null {
+export function pgDefault(col: ColumnDef): string | null {
   if (col.defaultValue) return formatLiteral(col.defaultValue);
   if (col.dataType === 'UUID' && col.isPrimaryKey) return 'gen_random_uuid()';
   if (col.dataType === 'TIMESTAMP') return 'NOW()';
@@ -40,7 +40,7 @@ function formatLiteral(val: string): string {
   return `'${val.replace(/'/g, "''")}'`;
 }
 
-function buildColumn(col: ColumnDef): string {
+export function buildColumn(col: ColumnDef): string {
   if (col.dataType === 'SERIAL') {
     const notNull = ' NOT NULL';
     return `  ${q(col.name)} SERIAL${notNull}`;

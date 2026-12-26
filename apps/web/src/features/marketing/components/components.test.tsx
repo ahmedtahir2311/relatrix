@@ -126,7 +126,7 @@ it("questions: one answer open at a time", () => {
   expect(isOpen()).toEqual(["true", "false"]);
   fireEvent.click(second);
   expect(isOpen()).toEqual(["false", "true"]);
-  expect(document.getElementById(second.getAttribute("aria-controls")!)).toHaveTextContent("Relatrix creates tables");
+  expect(document.getElementById(second.getAttribute("aria-controls")!)).toHaveTextContent("compares your design with the database");
   fireEvent.click(second);
   expect(isOpen()).toEqual(["false", "false"]);
 });

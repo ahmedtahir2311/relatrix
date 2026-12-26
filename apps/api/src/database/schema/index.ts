@@ -1,6 +1,7 @@
 export * from './users';
 export * from './password-reset-tokens';
 export * from './schemas';
+export * from './schema-versions';
 export * from './tables';
 export * from './columns';
 export * from './relationships';
@@ -13,6 +14,7 @@ import { relations } from 'drizzle-orm';
 import { users } from './users';
 import { passwordResetTokens } from './password-reset-tokens';
 import { schemas } from './schemas';
+import { schemaVersions } from './schema-versions';
 import { tables } from './tables';
 import { columns } from './columns';
 import { relationships } from './relationships';
@@ -38,6 +40,10 @@ export const schemasRelations = relations(schemas, ({ one, many }) => ({
   relationships: many(relationships),
   generationJobs: many(generationJobs),
   migrationJobs: many(migrationJobs),
+}));
+
+export const schemaVersionsRelations = relations(schemaVersions, ({ one }) => ({
+  schema: one(schemas, { fields: [schemaVersions.schemaId], references: [schemas.id] }),
 }));
 
 export const tablesRelations = relations(tables, ({ one, many }) => ({

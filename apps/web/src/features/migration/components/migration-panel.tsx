@@ -1,23 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { CheckCircle2, Database, FileCode2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Field } from "@/components/ui/field";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { useConnectionsList } from "@/features/connections";
 import { usePreviewMigration, useStartMigration } from "../hooks/use-migrations";
 import { cn, plural } from "@/lib/utils";
 import { saveBlob } from "@/lib/save-blob";
 import { downloadMigrationSql } from "../api/migrations.api";
+import { ConnectionSelect } from "./connection-select";
+import { UpdatePanel } from "./update-panel";
 import { PreviewDialog } from "./preview-dialog";
 import type {
   CreateMigrationJobRequest,
@@ -33,16 +26,23 @@ interface Props {
   schema: Schema;
 }
 
-const MODES: Array<{ id: MigrationMode; label: string; desc: string; destructive?: boolean }> = [
+type PanelMode = MigrationMode | "update";
+
+const MODES: Array<{ id: PanelMode; label: string; desc: string; destructive?: boolean }> = [
   {
     id: "safe",
-    label: "Safe",
-    desc: "CREATE TABLE IF NOT EXISTS and skips existing tables",
+    label: "Create",
+    desc: "Creates the tables that are missing. Skips the ones that exist",
+  },
+  {
+    id: "update",
+    label: "Update",
+    desc: "Changes existing tables to match the design. Keeps their rows",
   },
   {
     id: "replace",
     label: "Replace",
-    desc: "DROP TABLE IF EXISTS + CREATE. Deletes existing tables and their data",
+    desc: "Drops the tables and creates them again. Deletes their data",
     destructive: true,
   },
 ];
@@ -63,7 +63,9 @@ const FORMATS: Array<{ id: MigrationFormat; label: string; desc: string; icon: R
 ];
 
 export function MigrationPanel({ schema }: Props): React.ReactElement {
-  const [mode, setMode] = useState<MigrationMode>("safe");
+  const [panelMode, setPanelMode] = useState<PanelMode>("safe");
+  // Update has a form of its own
+  const mode: MigrationMode = panelMode === "update" ? "safe" : panelMode;
   const [format, setFormat] = useState<MigrationFormat>("SQL_FILE");
   const [connectionId, setConnectionId] = useState<string | undefined>();
   const [connError, setConnError] = useState<string | null>(null);
@@ -143,16 +145,16 @@ export function MigrationPanel({ schema }: Props): React.ReactElement {
   return (
     <div className="space-y-6">
       <Section title="Mode">
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           {MODES.map((m) => (
             <button
               key={m.id}
               type="button"
-              aria-pressed={mode === m.id}
-              onClick={() => setMode(m.id)}
+              aria-pressed={panelMode === m.id}
+              onClick={() => setPanelMode(m.id)}
               className={cn(
                 "flex flex-col items-start gap-1 rounded-md border p-3 text-left transition",
-                mode === m.id
+                panelMode === m.id
                   ? m.destructive
                     ? "border-danger/60 bg-danger/10"
                     : "border-primary bg-primary/10"
@@ -163,7 +165,7 @@ export function MigrationPanel({ schema }: Props): React.ReactElement {
                 <span
                   className={cn(
                     "text-xs font-semibold",
-                    mode === m.id
+                    panelMode === m.id
                       ? m.destructive
                         ? "text-danger"
                         : "text-brand"
@@ -172,7 +174,7 @@ export function MigrationPanel({ schema }: Props): React.ReactElement {
                 >
                   {m.label}
                 </span>
-                {mode === m.id && (
+                {panelMode === m.id && (
                   <CheckCircle2
                     className={cn("h-3.5 w-3.5", m.destructive ? "text-danger" : "text-brand")}
                   />
@@ -184,6 +186,7 @@ export function MigrationPanel({ schema }: Props): React.ReactElement {
         </div>
       </Section>
 
+      {panelMode === "update" ? <UpdatePanel schema={schema} /> : <>
       <Section title="Target">
         <div className="grid grid-cols-2 gap-2">
           {FORMATS.map((f) => (
@@ -209,27 +212,12 @@ export function MigrationPanel({ schema }: Props): React.ReactElement {
         </div>
 
         {format === "DIRECT_APPLY" && (
-          <>
-          <Field label="Target connection" error={connError} className="mt-4">
-            <Select value={connectionId} onValueChange={(v) => { setConnectionId(v); setConnError(null); }}>
-              <SelectTrigger className="w-full min-w-0">
-                <SelectValue placeholder={connections.data?.length === 0 ? "No saved connections" : "Select a saved connection"} />
-              </SelectTrigger>
-              <SelectContent position="popper">
-                {connections.data?.map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
-                    {c.name} · {c.host}:{c.port}/{c.database}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-          {connections.data?.length === 0 && (
-            <p className="mt-2 text-xs text-muted-foreground">
-              Add one on the <Link href="/connections" className="text-brand underline underline-offset-4">Connections page</Link> first.
-            </p>
-          )}
-          </>
+          <ConnectionSelect
+            label="Target connection"
+            value={connectionId}
+            error={connError}
+            onChange={(id) => { setConnectionId(id); setConnError(null); }}
+          />
         )}
       </Section>
 
@@ -272,6 +260,7 @@ export function MigrationPanel({ schema }: Props): React.ReactElement {
           Migrate
         </Button>
       </div>
+      </>}
 
       <PreviewDialog
         open={confirmOpen}
