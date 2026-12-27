@@ -2,14 +2,15 @@
 
 import Link from "next/link";
 import { useDeferredValue, useState } from "react";
-import { Database, SearchX, Trash2 } from "lucide-react";
+import { Database, FlaskConical, Play, SearchX, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { MoreMenu } from "@/components/ui/more-menu";
 import { SearchInput } from "@/components/ui/search-input";
-import { TooltipIconButton } from "@/components/ui/tooltip-icon-button";
 import { PageHeader } from "@/components/layout/page-header";
 import { CreateSchemaDialog, ImportSchemaDialog, useDeleteSchema, useSchemasList } from "@/features/schemas";
 import { cn, formatRelative, plural } from "@/lib/utils";
@@ -38,7 +39,8 @@ export default function SchemasPage(): React.ReactElement {
       <div className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6 lg:p-8">
         <PageHeader
           title="Schemas"
-          description="Visually model relational schemas, then generate referentially-correct datasets at scale."
+          info="schema"
+          description="Plan the tables of a database here, then fill them with realistic data."
           action={<div className="flex flex-wrap gap-2"><ImportSchemaDialog /><CreateSchemaDialog shortcut /></div>}
         />
 
@@ -107,7 +109,7 @@ function SchemaCard({ schema: s, onDelete }: { schema: SchemaSummary; onDelete: 
   return (
     <li className="group relative flex flex-col rounded-lg border border-border bg-panel p-5 transition-colors focus-within:border-primary/60 hover:border-primary/60 hover:bg-panel-2">
       <h2 className="pr-8 font-mono text-sm font-semibold">
-        {/* The link covers the card; the delete button sits above it */}
+        {/* The link covers the card; the menu sits above it */}
         <Link href={`/schemas/${s.id}`} translate="no" className="block truncate after:absolute after:inset-0 after:rounded-lg">
           {s.name}
         </Link>
@@ -119,14 +121,16 @@ function SchemaCard({ schema: s, onDelete }: { schema: SchemaSummary; onDelete: 
         <span>{plural(s.tableCount, "table")}, {plural(s.relationshipCount, "relationship")}</span>
         <span className="shrink-0" title={new Date(s.updatedAt).toLocaleString()}>{formatRelative(s.updatedAt)}</span>
       </div>
-      <TooltipIconButton
-        icon={<Trash2 />}
-        label={`Delete ${s.name}`}
-        side="left"
-        onClick={onDelete}
-        // Always visible on touch screens, where there is no hover
-        className="absolute top-3.5 right-3 z-10 text-muted-foreground transition-opacity hover:text-danger focus-visible:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:opacity-100"
-      />
+      <MoreMenu label={`Actions for ${s.name}`} className="absolute top-3 right-3 z-10 pointer-coarse:top-1.5 pointer-coarse:right-1.5">
+        <DropdownMenuItem asChild>
+          <Link href={`/schemas/${s.id}?panel=generate`}><Play aria-hidden="true" />Generate data</Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href={`/lab?schemaId=${s.id}`}><FlaskConical aria-hidden="true" />Test in the Lab</Link>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem variant="destructive" onSelect={onDelete}><Trash2 aria-hidden="true" />Delete</DropdownMenuItem>
+      </MoreMenu>
     </li>
   );
 }

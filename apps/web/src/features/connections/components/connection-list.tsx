@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
-import { Pencil, Plug, SearchX, Trash2 } from "lucide-react";
+import { Pencil, Plug, SearchX, Trash2, Terminal } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -9,7 +10,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Pagination } from "@/components/ui/pagination";
 import { SearchInput } from "@/components/ui/search-input";
-import { TooltipIconButton } from "@/components/ui/tooltip-icon-button";
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { MoreMenu } from "@/components/ui/more-menu";
 import { cn } from "@/lib/utils";
 import { useConnectionsList, useDeleteConnection } from "../hooks/use-connections";
 import { dialectLabel } from "../lib/dialects";
@@ -141,20 +143,16 @@ export function ConnectionList(): React.ReactElement {
                     <div translate="no" title={c.database} className="truncate font-mono text-xs text-muted-foreground">{c.database}</div>
                   </td>
                   <td className="hidden px-4 py-3 sm:table-cell"><ConnectionStatus status={c.status} /></td>
-                  <td className="w-24 py-3 pr-3">
-                    <div className="relative z-10 flex justify-end gap-1">
-                      <TooltipIconButton
-                        icon={<Pencil />}
-                        label={`Edit ${c.name}`}
-                        className="text-muted-foreground hover:text-foreground"
-                        onClick={() => setEditingId(c.id)}
-                      />
-                      <TooltipIconButton
-                        icon={<Trash2 />}
-                        label={`Delete ${c.name}`}
-                        className="text-muted-foreground hover:text-danger"
-                        onClick={() => setDeleting(c)}
-                      />
+                  <td className="w-14 py-3 pr-3">
+                    <div className="relative z-10 flex justify-end">
+                      <MoreMenu label={`Actions for ${c.name}`}>
+                        <DropdownMenuItem onSelect={() => setEditingId(c.id)}><Pencil aria-hidden="true" />Edit</DropdownMenuItem>
+                        <DropdownMenuItem asChild>
+                          <Link href={`/sql?connectionId=${c.id}`}><Terminal aria-hidden="true" />Open in SQL editor</Link>
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(c)}><Trash2 aria-hidden="true" />Delete</DropdownMenuItem>
+                      </MoreMenu>
                     </div>
                   </td>
                 </tr>

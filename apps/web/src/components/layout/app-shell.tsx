@@ -5,7 +5,9 @@ import { useUiStore } from "@/stores/ui.store";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { GenerationWatcher } from "@/features/generation";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
+import { cn } from "@/lib/utils";
 import { Header } from "./header";
+import { HeaderToolsProvider } from "./header-tools";
 import { SidebarContent } from "./sidebar";
 import { KeyboardShortcutsDialog } from "./keyboard-shortcuts-dialog";
 
@@ -26,11 +28,10 @@ export function AppShell({ children }: { children: React.ReactNode }): React.Rea
         Skip to content
       </a>
 
-      {sidebarOpen && (
-        <aside className="hidden w-60 shrink-0 flex-col border-r border-border bg-sidebar lg:flex">
-          <SidebarContent />
-        </aside>
-      )}
+      {/* Narrow, never gone: every page stays one click away */}
+      <aside className={cn("hidden shrink-0 flex-col border-r border-border bg-sidebar lg:flex", sidebarOpen ? "w-64" : "w-14")}>
+        <SidebarContent compact={!sidebarOpen} />
+      </aside>
 
       <Dialog.Root open={mobileNavOpen} onOpenChange={setMobileNav}>
         <Dialog.Portal>
@@ -46,10 +47,12 @@ export function AppShell({ children }: { children: React.ReactNode }): React.Rea
       </Dialog.Root>
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <Header />
-        <main id="main" tabIndex={-1} className="flex min-h-0 flex-1 overflow-hidden outline-none">
-          <ErrorBoundary>{children}</ErrorBoundary>
-        </main>
+        <HeaderToolsProvider>
+          <Header />
+          <main id="main" tabIndex={-1} className="flex min-h-0 flex-1 overflow-hidden outline-none">
+            <ErrorBoundary>{children}</ErrorBoundary>
+          </main>
+        </HeaderToolsProvider>
       </div>
       <KeyboardShortcutsDialog />
       <GenerationWatcher />

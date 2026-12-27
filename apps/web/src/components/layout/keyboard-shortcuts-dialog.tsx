@@ -16,7 +16,7 @@ const GROUPS: Array<{ scope: string; shortcuts: Array<{ keys: string[]; desc: st
   {
     scope: "Everywhere",
     shortcuts: [
-      { keys: [MOD, "."], desc: "Show or hide the sidebar" },
+      { keys: [MOD, "."], desc: "Collapse or expand the sidebar" },
       { keys: ["?"], desc: "Show this list" },
     ],
   },

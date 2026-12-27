@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { FlaskConical } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -70,7 +71,7 @@ export function LabView({ startKind = "rehearsal", startSchemaId }: Props): Reac
           <p className="text-[13px] text-pretty text-muted-foreground">{about}</p>
           {isOff ? (
             <p role="status" className="rounded-md border border-border bg-panel-2 px-3 py-2.5 text-xs text-pretty">
-              This needs a throwaway database, which this server has not been given. Whoever runs it can set <code className="font-mono">SANDBOX_DATABASE_URL</code>.
+              This needs a test database, so that nothing real is touched. Connect one under <Link href="/integrations" className="text-brand underline underline-offset-4">Integrations</Link>.
             </p>
           ) : schemas.data?.length === 0 ? (
             <p className="text-xs text-muted-foreground">Create a schema first.</p>

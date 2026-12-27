@@ -130,6 +130,7 @@ export function RelationshipDialog({ schema, draft, onClose }: Props): React.Rea
 
           <Field
             label="Type"
+            info="relationshipType"
             hint={type === "MANY_TO_MANY" ? "Relatrix adds a join table for this." : undefined}
           >
             <Select value={type} onValueChange={(v) => onTypeChange(v as RelationshipType)}>
@@ -143,13 +144,13 @@ export function RelationshipDialog({ schema, draft, onClose }: Props): React.Rea
               <Field label="Min children">
                 <NumberInput value={min} min={0} max={max} onCommit={setMin} />
               </Field>
-              <Field label="Max children">
+              <Field label="Max children" info="children">
                 <NumberInput value={max} min={Math.max(1, min)} max={MAX_CHILDREN} onCommit={setMax} />
               </Field>
             </div>
           )}
 
-          <Field label="On delete">
+          <Field label="On delete" info="onDelete">
             <Select value={onDelete} onValueChange={(v) => setOnDelete(v as OnDeleteAction)}>
               <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
               <SelectContent><OnDeleteOptions /></SelectContent>

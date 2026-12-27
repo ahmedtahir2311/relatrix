@@ -43,6 +43,7 @@ service and presenter, and an `index.ts` that is its only public entry.
 | `migration` | Builds `CREATE TABLE` SQL from a schema and either returns it as a file or applies it to a saved connection. Compares a schema with a database or a kept version, and updates the database with `ALTER` statements. Runs inside the request. |
 | `recipes` | Recipes shared by link, and Prisma and Drizzle files. |
 | `lab` | Background runs with a report: migration rehearsals, query tests and tenant checks in a throwaway database, and live data in a user's own. Two BullMQ queues. |
+| `integrations` | What a user connects: an AI key and a server for throwaway databases, encrypted. |
 | `health` | `GET /api/health`: database and Redis status. Public. |
 
 Shared code sits beside the modules: `common/` (auth guard, crypto, filters,

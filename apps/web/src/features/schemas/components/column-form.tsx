@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
+import { InfoTip } from "@/components/ui/info-tip";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -15,6 +16,7 @@ import {
 } from "@/components/ui/select";
 import { useUpdateColumn } from "../hooks/use-schemas";
 import { useSchemaEditorStore } from "../stores/schema.store";
+import type { Term } from "@/lib/glossary";
 import { cn } from "@/lib/utils";
 import {
   type Column,
@@ -135,7 +137,7 @@ export function ColumnForm({ schema }: Props): React.ReactElement | null {
             />
           </Field>
 
-          <Field label="Type">
+          <Field label="Type" info="columnType">
             <Select value={draft.dataType} onValueChange={(v) => setType(v as DataType)}>
               <SelectTrigger className="w-full font-mono">
                 <SelectValue />
@@ -149,12 +151,12 @@ export function ColumnForm({ schema }: Props): React.ReactElement | null {
           </Field>
 
           <div className="grid grid-cols-3 gap-2">
-            <Toggle label="Primary key" value={draft.isPrimaryKey} onChange={(v) => setField("isPrimaryKey", v)} />
-            <Toggle label="Unique" value={draft.isUnique} onChange={(v) => setField("isUnique", v)} />
-            <Toggle label="Nullable" value={draft.isNullable} onChange={(v) => setField("isNullable", v)} />
+            <Toggle label="Primary key" info="primaryKey" value={draft.isPrimaryKey} onChange={(v) => setField("isPrimaryKey", v)} />
+            <Toggle label="Unique" info="unique" value={draft.isUnique} onChange={(v) => setField("isUnique", v)} />
+            <Toggle label="Nullable" info="nullable" value={draft.isNullable} onChange={(v) => setField("isNullable", v)} />
           </div>
 
-          <Field label="Default value" error={defaultError}>
+          <Field label="Default value" info="defaultValue" error={defaultError}>
             <Input
               value={draft.defaultValue ?? ""}
               placeholder="e.g. now() · 'pending' · 0"
@@ -164,7 +166,7 @@ export function ColumnForm({ schema }: Props): React.ReactElement | null {
           </Field>
 
           {providers.length > 0 && (
-            <Field label="Fake data">
+            <Field label="Fake data" info="fakeData">
               <Select
                 value={isOwnList(draft.fakerProvider) ? OWN_LIST : (draft.fakerProvider ?? "auto")}
                 onValueChange={(v) => setField("fakerProvider", v === "auto" ? null : v)}
@@ -213,18 +215,21 @@ function isOwnList(provider: string | null): provider is string {
   return provider?.startsWith(OWN_LIST) ?? false;
 }
 
-function Toggle({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }): React.ReactElement {
+function Toggle({ label, info, value, onChange }: { label: string; info: Term; value: boolean; onChange: (v: boolean) => void }): React.ReactElement {
   return (
-    <button
-      type="button"
-      aria-pressed={value}
-      onClick={() => onChange(!value)}
-      className={cn(
-        "rounded-md border min-h-9 px-2 py-1.5 text-xs transition-colors",
-        value ? "border-primary bg-primary/15 text-foreground" : "border-border bg-panel-2 text-muted-foreground hover:text-foreground",
-      )}
-    >
-      {label}
-    </button>
+    <div className="flex items-center gap-0.5">
+      <button
+        type="button"
+        aria-pressed={value}
+        onClick={() => onChange(!value)}
+        className={cn(
+          "min-h-9 min-w-0 flex-1 rounded-md border px-2 py-1.5 text-xs transition-colors",
+          value ? "border-primary bg-primary/15 text-foreground" : "border-border bg-panel-2 text-muted-foreground hover:text-foreground",
+        )}
+      >
+        {label}
+      </button>
+      <InfoTip term={info} />
+    </div>
   );
 }

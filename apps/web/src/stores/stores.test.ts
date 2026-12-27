@@ -1,3 +1,4 @@
+import { SIDEBAR_STORAGE_KEY } from "@/lib/constants";
 import { beforeEach, describe, expect, it } from "vitest";
 import { AUTH_STORAGE_KEY } from "@/lib/constants";
 import { session } from "@/test/fixtures";
@@ -62,6 +63,10 @@ describe("ui store", () => {
     ui().setSidebar(true);
     ui().toggleSidebar();
     expect(ui().sidebarOpen).toBe(false);
+    // Read again when the app next opens
+    expect(localStorage.getItem(SIDEBAR_STORAGE_KEY)).toBe("collapsed");
+    ui().toggleSidebar();
+    expect(localStorage.getItem(SIDEBAR_STORAGE_KEY)).toBe("open");
     ui().setShortcutsDialog(false);
     ui().toggleShortcutsDialog();
     expect(ui().shortcutsDialogOpen).toBe(true);

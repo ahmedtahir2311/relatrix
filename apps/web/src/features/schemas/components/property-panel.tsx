@@ -153,7 +153,7 @@ function RelationshipProperties({ schema, rel }: { schema: Schema; rel: Relation
         {" references "}
         <span translate="no" className="font-mono text-xs text-foreground">{nameOf(rel.targetTableId, rel.targetColumnId)}</span>
       </p>
-      <Field label="Type">
+      <Field label="Type" info="relationshipType">
         <Select
           value={rel.relationshipType}
           onValueChange={(v) => update.mutate({ id: rel.id, relationshipType: v as RelationshipType })}
@@ -172,7 +172,7 @@ function RelationshipProperties({ schema, rel }: { schema: Schema; rel: Relation
               onCommit={(minCardinality) => update.mutate({ id: rel.id, minCardinality })}
             />
           </Field>
-          <Field label="Max children">
+          <Field label="Max children" info="children">
             <NumberInput
               value={rel.maxCardinality}
               min={Math.max(1, rel.minCardinality)}
@@ -182,7 +182,7 @@ function RelationshipProperties({ schema, rel }: { schema: Schema; rel: Relation
           </Field>
         </div>
       )}
-      <Field label="On delete">
+      <Field label="On delete" info="onDelete">
         <Select value={rel.onDelete} onValueChange={(v) => update.mutate({ id: rel.id, onDelete: v as OnDeleteAction })}>
           <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
           <SelectContent><OnDeleteOptions /></SelectContent>

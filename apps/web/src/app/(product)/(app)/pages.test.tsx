@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useAuthStore } from "@/stores/auth.store";
 import { job, session, shop } from "@/test/fixtures";
-import { click, type } from "@/test/interact";
+import { click, pick, type } from "@/test/interact";
 import { renderUi } from "@/test/render";
 import { fail, ok, recordCalls, startServer, type RecordedCall } from "@/test/server";
 import AccountPage from "./account/page";
@@ -47,11 +47,19 @@ describe("schemas page", () => {
       return ok(list);
     });
     renderUi(<SchemasPage />);
-    fireEvent.click(await screen.findByRole("button", { name: "Delete shop" }));
-    expect(screen.getByRole("alertdialog")).toHaveTextContent("Its 2 tables and 1 relationship will be deleted too");
+    await pick("Actions for shop", "Delete");
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent("Its 2 tables and 1 relationship will be deleted too");
     click("Delete schema");
     expect(await screen.findByText("No schemas yet")).toBeInTheDocument();
     expect(calls.some((c) => c.method === "DELETE" && c.path === "/schemas/s")).toBe(true);
+  });
+
+  it("leads from a card to generating and testing its schema", async () => {
+    api(() => ok([summary]));
+    renderUi(<SchemasPage />);
+    fireEvent.keyDown(await screen.findByRole("button", { name: "Actions for shop" }), { key: "Enter" });
+    expect(await screen.findByRole("menuitem", { name: "Generate data" })).toHaveAttribute("href", "/schemas/s?panel=generate");
+    expect(screen.getByRole("menuitem", { name: "Test in the Lab" })).toHaveAttribute("href", "/lab?schemaId=s");
   });
 
   it("shows an error with a way to retry", async () => {

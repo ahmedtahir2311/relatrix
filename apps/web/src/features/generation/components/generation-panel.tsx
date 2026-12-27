@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown, ChevronRight, Database, FileCode2, FileJson, FileSpreadsheet, Play, ScrollText, Sparkles } from "lucide-react";
 import { toast } from "sonner";
+import { InfoTip } from "@/components/ui/info-tip";
+import type { Term } from "@/lib/glossary";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -160,7 +162,7 @@ export function GenerationPanel({ schema, onJobStarted }: Props): React.ReactEle
   return (
     <div className="space-y-6">
       {/* Per-table row counts */}
-      <Section title="Rows per table">
+      <Section title="Rows per table" info="rowsPerTable">
         {schema.tables.length === 0 ? (
           <p className="text-xs text-muted-foreground">No tables defined yet.</p>
         ) : (
@@ -188,7 +190,7 @@ export function GenerationPanel({ schema, onJobStarted }: Props): React.ReactEle
         )}
       </Section>
 
-      <Section title="Kind of data">
+      <Section title="Kind of data" info="dataKind">
         <DataKindPicker value={kind} onChange={(next) => { setKind(next); setEstimate(null); }} />
         {kind === "facts" && <FactsEditor schema={schema} facts={facts} onChange={(next) => { setFacts(next); setEstimate(null); }} />}
         {kind === "difficult" && (
@@ -199,7 +201,7 @@ export function GenerationPanel({ schema, onJobStarted }: Props): React.ReactEle
       </Section>
 
       {/* Export format */}
-      <Section title="Export format">
+      <Section title="Export format" info="exportFormat">
         <div role="group" aria-label="Export format" className="grid grid-cols-2 gap-2">
           {FORMATS.map((f) => (
             <button
@@ -299,6 +301,7 @@ export function GenerationPanel({ schema, onJobStarted }: Props): React.ReactEle
           <div className="mt-3 space-y-3">
             <Field
               label="Reproducibility seed"
+              info="seed"
               hint="The same seed gives the same data every run"
             >
               <Input
@@ -310,6 +313,7 @@ export function GenerationPanel({ schema, onJobStarted }: Props): React.ReactEle
             </Field>
             <Field
               label="Batch size"
+              info="batchSize"
               hint="Rows inserted per database transaction"
               error={batchError}
             >
@@ -379,10 +383,13 @@ export function GenerationPanel({ schema, onJobStarted }: Props): React.ReactEle
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }): React.ReactElement {
+function Section({ title, info, children }: { title: string; info?: Term; children: React.ReactNode }): React.ReactElement {
   return (
     <div>
-      <h3 className="mb-2 text-[13px] font-medium">{title}</h3>
+      <div className="mb-2 flex items-center gap-1">
+        <h3 className="text-[13px] font-medium">{title}</h3>
+        {info && <InfoTip term={info} className="-my-1" />}
+      </div>
       <div>{children}</div>
     </div>
   );

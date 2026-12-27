@@ -323,7 +323,7 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
                 Paste the URL to fill in the form. Nothing is saved until you review it.
               </DialogDescription>
             </DialogHeader>
-            <Field label="Connection string" error={urlError}>
+            <Field label="Connection string" info="connectionString" error={urlError}>
               <Textarea
                 autoFocus
                 name="connection-string"
@@ -404,7 +404,7 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
             </Field>
 
             <div className="grid grid-cols-[1fr_6rem] gap-3">
-              <Field label="Host" error={fieldErrors.host}>
+              <Field label="Host" info="host" error={fieldErrors.host}>
                 <Input
                   name="host"
                   autoComplete="off"
@@ -416,7 +416,7 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
                   className="font-mono"
                 />
               </Field>
-              <Field label="Port" error={fieldErrors.port}>
+              <Field label="Port" info="port" error={fieldErrors.port}>
                 <Input
                   name="port"
                   inputMode="numeric"
@@ -428,7 +428,7 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
               </Field>
             </div>
 
-            <Field label="Database" error={fieldErrors.database}>
+            <Field label="Database" info="databaseName" error={fieldErrors.database}>
               <Input
                 name="database"
                 autoComplete="off"

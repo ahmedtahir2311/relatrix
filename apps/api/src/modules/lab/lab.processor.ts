@@ -8,6 +8,7 @@ import { DrizzleService } from '../../database/drizzle.service';
 import { labRuns, type LabRun } from '../../database/schema';
 import { SandboxService } from '../../integrations/sandbox/sandbox.service';
 import { ConnectionsService } from '../connections';
+import { IntegrationsService } from '../integrations';
 import { SchemaVersionsService, SchemasService } from '../schemas';
 import { LAB_QUEUE, LIVE_QUEUE, type LabJobData } from './lab.queue';
 import { RunCancelled, type RunContext } from './runs/context';
@@ -33,6 +34,7 @@ abstract class RunProcessor extends WorkerHost implements OnModuleDestroy {
     protected readonly versions: SchemaVersionsService,
     protected readonly connections: ConnectionsService,
     protected readonly sandbox: SandboxService,
+    protected readonly integrations: IntegrationsService,
   ) {
     super();
   }
@@ -87,7 +89,9 @@ abstract class RunProcessor extends WorkerHost implements OnModuleDestroy {
 export class LabProcessor extends RunProcessor {
   protected readonly logger = new Logger(LabProcessor.name);
 
-  protected work(context: RunContext<unknown>): Promise<LabReport> {
+  protected async work(context: RunContext<unknown>): Promise<LabReport> {
+    // Their own server first: they connected it to be used
+    const server = await this.integrations.sandboxServer(context.run.userId);
     const as = <K extends LabKind>() => context as RunContext<LabConfig<K>>;
     return this.sandbox.use(LIMIT_MS, async (sandbox): Promise<LabReport> => {
       switch (context.run.kind) {
@@ -100,7 +104,7 @@ export class LabProcessor extends RunProcessor {
         default:
           throw new Error(`Run ${context.run.id} is in the wrong queue`);
       }
-    });
+    }, server);
   }
 }
 

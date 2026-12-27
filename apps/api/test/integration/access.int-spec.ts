@@ -18,6 +18,7 @@ const ROUTES: Array<[Method, string]> = [
   ['post', '/generation/estimate'], ['post', '/generation/start'], ['get', '/generation/jobs'],
   ['get', `/generation/jobs/${MISSING_ID}`], ['delete', `/generation/jobs/${MISSING_ID}`], ['get', `/generation/jobs/${MISSING_ID}/export`],
   ['get', `/generation/jobs/${MISSING_ID}/report`],
+  ['get', '/integrations'], ['put', '/integrations/ai'], ['put', '/integrations/sandbox'], ['delete', `/integrations/${MISSING_ID}`],
   ['get', '/lab'], ['post', '/lab/runs'], ['get', '/lab/runs'], ['get', `/lab/runs/${MISSING_ID}`],
   ['post', `/lab/runs/${MISSING_ID}/stop`], ['post', `/lab/runs/${MISSING_ID}/rewind`],
   ['post', '/recipes'], ['post', '/recipes/files'], ['get', `/recipes/${MISSING_ID}`], ['post', `/recipes/${MISSING_ID}/copy`], ['delete', `/recipes/${MISSING_ID}`],

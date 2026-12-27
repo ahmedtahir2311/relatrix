@@ -5,6 +5,7 @@ import { z, type ZodType } from "zod";
 import { validateSchema } from "@/features/schemas";
 import { getMockDb, type MockVersion } from "./db";
 import { compareDesigns } from "./compare";
+import { integrationHandlers } from "./integrations";
 import { labHandlers, makeReport, recipeHandlers } from "./lab";
 import {
   buildTemplate,
@@ -735,6 +736,7 @@ export const handlers = [
   }),
 
   ...labHandlers,
+  ...integrationHandlers,
   ...recipeHandlers,
 
   http.get("/api/generation/jobs/:id/export", ({ params }) => {

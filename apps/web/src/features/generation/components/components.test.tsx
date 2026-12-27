@@ -67,8 +67,8 @@ describe("GenerationPanel", () => {
     const { posts } = open();
     click(/^CSV/);
     click("Advanced");
-    type(/seed/i, "7");
-    type(/batch size/i, "500");
+    type("Reproducibility seed", "7");
+    type("Batch size", "500");
     click("Estimate");
     await waitFor(() => expect(posts()).toHaveLength(1));
     expect(posts()[0].body).toMatchObject({ exportFormat: "CSV", seed: 7, batchSize: 500 });
@@ -86,7 +86,7 @@ describe("GenerationPanel", () => {
   it("refuses a batch size out of range", async () => {
     const { posts } = open();
     click("Advanced");
-    type(/batch size/i, "10001");
+    type("Batch size", "10001");
     click("Generate");
     expect(await screen.findByText("Batch size must be between 1 and 10,000")).toBeInTheDocument();
     expect(posts()).toHaveLength(0);

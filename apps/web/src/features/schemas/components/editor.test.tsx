@@ -3,7 +3,7 @@ import { ReactFlowProvider, type Connection, type NodeChange } from "reactflow";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Schema } from "@relatrix/contracts";
 import { shop, table } from "@/test/fixtures";
-import { choose, click, type } from "@/test/interact";
+import { choose, click, pick, type } from "@/test/interact";
 import { renderUi } from "@/test/render";
 import { ok, recordCalls, startServer } from "@/test/server";
 import { useHistoryStore } from "../stores/history.store";
@@ -49,7 +49,7 @@ beforeEach(() => {
 
 describe("TablePanel", () => {
   const open = (schema: Schema = shop(), onUndo = vi.fn()) => {
-    renderUi(<TablePanel schema={schema} onUndo={onUndo} collapsed={false} onToggle={vi.fn()} />);
+    renderUi(<TablePanel schema={schema} onUndo={onUndo} onDuplicate={vi.fn()} collapsed={false} onToggle={vi.fn()} />);
     return onUndo;
   };
 
@@ -75,7 +75,7 @@ describe("TablePanel", () => {
   it("deletes at once and offers to undo", async () => {
     const calls = api();
     const onUndo = open();
-    click("Delete table orders");
+    await pick("Actions for table orders", "Delete");
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Deleted orders", expect.anything()));
     expect(calls[0]).toMatchObject({ method: "DELETE", path: "/schemas/s/tables/orders" });
     toast.success.mock.calls[0][1].action.onClick();

@@ -10,6 +10,7 @@ export * from './generation-jobs';
 export * from './migration-jobs';
 export * from './shared-recipes';
 export * from './lab-runs';
+export * from './integrations';
 
 // ── Drizzle relational query API ─────────────────────────────────────────────
 import { relations } from 'drizzle-orm';

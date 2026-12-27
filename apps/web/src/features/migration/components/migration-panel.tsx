@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { CheckCircle2, Database, FileCode2 } from "lucide-react";
 import { toast } from "sonner";
+import { InfoTip } from "@/components/ui/info-tip";
+import type { Term } from "@/lib/glossary";
 import { Button } from "@/components/ui/button";
 import { useConnectionsList } from "@/features/connections";
 import { usePreviewMigration, useStartMigration } from "../hooks/use-migrations";
@@ -144,7 +146,7 @@ export function MigrationPanel({ schema }: Props): React.ReactElement {
 
   return (
     <div className="space-y-6">
-      <Section title="Mode">
+      <Section title="Mode" info="migrationMode">
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           {MODES.map((m) => (
             <button
@@ -187,7 +189,7 @@ export function MigrationPanel({ schema }: Props): React.ReactElement {
       </Section>
 
       {panelMode === "update" ? <UpdatePanel schema={schema} /> : <>
-      <Section title="Target">
+      <Section title="Target" info="migrationTarget">
         <div className="grid grid-cols-2 gap-2">
           {FORMATS.map((f) => (
             <button
@@ -273,10 +275,13 @@ export function MigrationPanel({ schema }: Props): React.ReactElement {
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }): React.ReactElement {
+function Section({ title, info, children }: { title: string; info?: Term; children: React.ReactNode }): React.ReactElement {
   return (
     <div>
-      <h3 className="mb-2 text-[13px] font-medium">{title}</h3>
+      <div className="mb-2 flex items-center gap-1">
+        <h3 className="text-[13px] font-medium">{title}</h3>
+        {info && <InfoTip term={info} className="-my-1" />}
+      </div>
       <div>{children}</div>
     </div>
   );

@@ -16,9 +16,9 @@ export class LabController {
   constructor(private readonly lab: LabService) {}
 
   @Get()
-  @ApiOperation({ summary: 'What this server can run' })
-  info(): LabInfo {
-    return this.lab.info();
+  @ApiOperation({ summary: 'What this user can run' })
+  info(@CurrentUser() user: AuthenticatedUser): Promise<LabInfo> {
+    return this.lab.info(user.id);
   }
 
   @Post('runs')

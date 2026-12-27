@@ -77,3 +77,10 @@ export const env = validateEnv();
 
 export const isDev = env.NODE_ENV === 'development';
 export const isProd = env.NODE_ENV === 'production';
+
+/**
+ * Whether a user may point Relatrix at a server on its own machine or network.
+ * Only where NODE_ENV says development in so many words: a server that forgot
+ * to set it must not open its network to its users.
+ */
+export const allowsLocalServers = process.env.NODE_ENV === 'development';

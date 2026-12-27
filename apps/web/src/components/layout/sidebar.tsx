@@ -3,112 +3,122 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Image from "next/image";
-import { Database, FlaskConical, LayoutDashboard, Layers, PlugZap, Sparkles, Terminal } from "lucide-react";
+import { FlaskConical, Layers, LayoutDashboard, PanelLeft, PanelLeftClose, Plug, PlugZap, Sparkles, Terminal } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { TooltipIconButton } from "@/components/ui/tooltip-icon-button";
+import { useUiStore } from "@/stores/ui.store";
 import { cn } from "@/lib/utils";
-import { useSchemasList } from "@/features/schemas";
+import { AccountMenu } from "./account-menu";
 
-const NAV = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/schemas", label: "Schemas", icon: Layers },
-  { href: "/generations", label: "Generations", icon: Sparkles },
-  { href: "/lab", label: "Lab", icon: FlaskConical },
-  { href: "/connections", label: "Connections", icon: PlugZap },
-  { href: "/sql", label: "SQL Editor", icon: Terminal },
+// In the order of the work: plan it, fill it, test it. Then the databases it
+// goes to and, out of the way at the foot, what is set up once. Each says what
+// it is for, so nobody has to know the word first
+const GROUPS = [
+  {
+    name: "Workspace",
+    links: [
+      { href: "/dashboard", label: "Dashboard", about: "Everything at a glance", icon: LayoutDashboard },
+      { href: "/schemas", label: "Schemas", about: "Plan your tables", icon: Layers },
+      { href: "/generations", label: "Generations", about: "Fill them with sample data", icon: Sparkles },
+      { href: "/lab", label: "Lab", about: "Try changes safely first", icon: FlaskConical },
+    ],
+  },
+  {
+    name: "Databases",
+    showName: true,
+    links: [
+      { href: "/connections", label: "Connections", about: "The databases you use", icon: PlugZap },
+      { href: "/sql", label: "SQL editor", about: "Ask a database questions", icon: Terminal },
+    ],
+  },
+  { name: "Setup", atFoot: true, links: [{ href: "/integrations", label: "Integrations", about: "AI, test database, email", icon: Plug }] },
 ];
 
 interface Props {
-  /** Taller rows, for the overlay on phones and tablets. */
+  /** For the overlay on phones and tablets, which has its own way to close. */
   touch?: boolean;
+  /** Icons only, to leave the room to the page. */
+  compact?: boolean;
   onNavigate?: () => void;
 }
 
-export function SidebarContent({ touch = false, onNavigate }: Props): React.ReactElement {
+export function SidebarContent({ touch = false, compact = false, onNavigate }: Props): React.ReactElement {
   const pathname = usePathname();
-  const schemas = useSchemasList();
-
-  const row = (active: boolean): string =>
-    cn(
-      "flex items-center rounded-md px-2.5 text-[13px] transition-colors",
-      touch ? "min-h-11" : "min-h-8",
-      active
-        ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
-        : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
-    );
+  const toggle = useUiStore((s) => s.toggleSidebar);
+  const toggleButton = !touch && (
+    <TooltipIconButton
+      icon={compact ? <PanelLeft /> : <PanelLeftClose />}
+      label={compact ? "Expand sidebar (Ctrl/⌘ .)" : "Collapse sidebar (Ctrl/⌘ .)"}
+      side="right"
+      onClick={toggle}
+      className="text-muted-foreground hover:text-foreground"
+    />
+  );
 
   return (
     <>
-      <Link
-        href="/dashboard"
-        onClick={onNavigate}
-        className="flex h-14 shrink-0 items-center gap-2.5 border-b border-border px-4 -outline-offset-2!"
-      >
-        {/* Source: design/brand/logo/relatrix-mark.svg (copied by pnpm design:export) */}
-        <Image src="/brand/relatrix-mark.svg" alt="" width={28} height={28} loading="eager" />
-        <span translate="no" className="text-[15px] font-semibold tracking-tight">Relatrix</span>
-      </Link>
+      <div className={cn("flex h-14 shrink-0 items-center", compact ? "justify-center" : "justify-between pr-2 pl-4")}>
+        <Link href="/dashboard" onClick={onNavigate} aria-label={compact ? "Relatrix" : undefined} className="flex items-center gap-2.5 rounded-md">
+          {/* Source: design/brand/logo/relatrix-mark.svg (copied by pnpm design:export) */}
+          <Image src="/brand/relatrix-mark.svg" alt="" width={28} height={28} loading="eager" />
+          {!compact && <span translate="no" className="text-[15px] font-semibold tracking-tight">Relatrix</span>}
+        </Link>
+        {!compact && toggleButton}
+      </div>
+      {compact && <div className="flex justify-center pb-1">{toggleButton}</div>}
 
-      <nav aria-label="Main" className="flex flex-col gap-0.5 p-2">
-        {NAV.map(({ href, label, icon: Icon }) => {
-          const active = pathname === href || pathname.startsWith(`${href}/`);
-          return (
-            <Link
-              key={href}
-              href={href}
-              onClick={onNavigate}
-              aria-current={active ? "page" : undefined}
-              className={cn(row(active), "gap-2.5")}
-            >
-              <Icon className={cn("size-4", active && "text-brand")} aria-hidden="true" />
-              {label}
-            </Link>
-          );
-        })}
+      <nav aria-label="Main" className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-2", compact ? "gap-3" : "gap-4")}>
+        {GROUPS.map(({ name, showName, atFoot, links }) => (
+          <div key={name} className={cn(atFoot && "mt-auto", showName && "border-t border-border pt-3")}>
+            {showName && !compact && <h2 className="px-3 pb-1.5 text-xs font-medium text-muted-foreground">{name}</h2>}
+            <ul aria-label={name} className="flex flex-col gap-0.5">
+              {links.map(({ href, label, about, icon: Icon }) => {
+                const active = pathname === href || pathname.startsWith(`${href}/`);
+                const link = (
+                  <Link
+                    href={href}
+                    onClick={onNavigate}
+                    aria-current={active ? "page" : undefined}
+                    aria-label={compact ? label : undefined}
+                    className={cn(
+                      "group flex rounded-lg transition-colors",
+                      compact ? "h-10 items-center justify-center" : "gap-3 px-3 py-2",
+                      active ? "bg-primary/15" : "hover:bg-sidebar-accent",
+                    )}
+                  >
+                    <Icon
+                      className={cn("size-[18px] shrink-0 transition-colors", !compact && "mt-px", active ? "text-brand" : "text-muted-foreground group-hover:text-foreground")}
+                      aria-hidden="true"
+                    />
+                    {!compact && (
+                      <span className="min-w-0">
+                        <span className={cn("block text-sm leading-5", active ? "font-medium text-foreground" : "text-foreground/85")}>{label}</span>
+                        <span className="block truncate text-xs leading-4 text-muted-foreground">{about}</span>
+                      </span>
+                    )}
+                  </Link>
+                );
+                return (
+                  <li key={href}>
+                    {compact ? (
+                      <Tooltip>
+                        <TooltipTrigger asChild>{link}</TooltipTrigger>
+                        <TooltipContent side="right">
+                          <span><strong className="block font-medium">{label}</strong>{about}</span>
+                        </TooltipContent>
+                      </Tooltip>
+                    ) : link}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
       </nav>
 
-      <nav aria-labelledby={touch ? "nav-schemas-touch" : "nav-schemas"} className="flex min-h-0 flex-1 flex-col border-t border-border">
-        <h2 id={touch ? "nav-schemas-touch" : "nav-schemas"} className="px-4.5 pt-3 pb-1.5 text-xs font-medium text-muted-foreground">
-          Your schemas
-        </h2>
-        <div className="flex-1 overflow-y-auto overscroll-contain px-2 pb-2">
-          {schemas.isPending ? (
-            <div className="space-y-1" aria-hidden="true">
-              <div className="h-8 animate-pulse rounded-md bg-muted" />
-              <div className="h-8 animate-pulse rounded-md bg-muted" />
-            </div>
-          ) : schemas.isError ? (
-            <button type="button" onClick={() => void schemas.refetch()} className={cn(row(false), "w-full text-left")}>
-              Couldn’t load schemas. Try again
-            </button>
-          ) : schemas.data.length === 0 ? (
-            <p className="px-2.5 py-1 text-xs text-muted-foreground">Schemas you create appear here.</p>
-          ) : (
-            schemas.data.map((s) => {
-              const active = pathname === `/schemas/${s.id}` || pathname.startsWith(`/schemas/${s.id}/`);
-              return (
-                <Link
-                  key={s.id}
-                  href={`/schemas/${s.id}`}
-                  onClick={onNavigate}
-                  aria-current={active ? "page" : undefined}
-                  title={s.name}
-                  className={cn(row(active), "mb-0.5 justify-between gap-2")}
-                >
-                  <span className="flex min-w-0 items-center gap-2.5">
-                    <Database className="size-3.5 shrink-0" aria-hidden="true" />
-                    <span translate="no" className="truncate font-mono text-xs">{s.name}</span>
-                  </span>
-                  <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                    {s.tableCount}
-                    <span className="sr-only">{s.tableCount === 1 ? " table" : " tables"}</span>
-                  </span>
-                </Link>
-              );
-            })
-          )}
-        </div>
-      </nav>
-
-      <div className="shrink-0 border-t border-border px-4.5 py-3 text-xs text-muted-foreground">v0.1 · Preview build</div>
+      <div className="shrink-0 border-t border-border p-2">
+        <AccountMenu compact={compact} onNavigate={onNavigate} />
+      </div>
     </>
   );
 }

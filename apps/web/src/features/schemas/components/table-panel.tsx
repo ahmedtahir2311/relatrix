@@ -1,7 +1,9 @@
 "use client";
 
-import { KeyRound, Link2, PanelLeftClose, Plus, Trash2 } from "lucide-react";
+import { Copy, KeyRound, Link2, PanelLeftClose, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut } from "@/components/ui/dropdown-menu";
+import { MoreMenu } from "@/components/ui/more-menu";
 import { TooltipIconButton } from "@/components/ui/tooltip-icon-button";
 import { cn, plural } from "@/lib/utils";
 import { useCreateColumn, useCreateTable } from "../hooks/use-schemas";
@@ -15,6 +17,7 @@ import type { Schema } from "@relatrix/contracts";
 interface Props {
   schema: Schema;
   onUndo: () => void;
+  onDuplicate: (tableId: string) => void;
   collapsed: boolean;
   onToggle: () => void;
 }
@@ -23,7 +26,10 @@ interface Props {
 const ROW_ACTION =
   "text-muted-foreground hover:text-danger pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:opacity-100";
 
-export function TablePanel({ schema, onUndo, collapsed, onToggle }: Props): React.ReactElement {
+const MENU_BUTTON =
+  "pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:opacity-100 data-[state=open]:opacity-100!";
+
+export function TablePanel({ schema, onUndo, onDuplicate, collapsed, onToggle }: Props): React.ReactElement {
   const selectedId = useSchemaEditorStore((s) => s.selectedTableId);
   const selectTable = useSchemaEditorStore((s) => s.selectTable);
   const selectColumn = useSchemaEditorStore((s) => s.selectColumn);
@@ -86,13 +92,15 @@ export function TablePanel({ schema, onUndo, collapsed, onToggle }: Props): Reac
                 <span className="block text-[11px] text-muted-foreground">{plural(t.columns.length, "column")}</span>
               </span>
             </button>
-            <TooltipIconButton
-              icon={<Trash2 className="size-3.5" />}
-              label={`Delete table ${t.name}`}
-              side="right"
-              className={ROW_ACTION}
-              onClick={() => deleteTable(t.id)}
-            />
+            <MoreMenu label={`Actions for table ${t.name}`} className={cn("size-8", MENU_BUTTON)}>
+              <DropdownMenuItem onSelect={() => onDuplicate(t.id)}>
+                <Copy aria-hidden="true" />Duplicate<DropdownMenuShortcut className="pointer-coarse:hidden">Ctrl/⌘ D</DropdownMenuShortcut>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" onSelect={() => deleteTable(t.id)}>
+                <Trash2 aria-hidden="true" />Delete<DropdownMenuShortcut className="pointer-coarse:hidden">Del</DropdownMenuShortcut>
+              </DropdownMenuItem>
+            </MoreMenu>
           </li>
         ))}
       </ul>

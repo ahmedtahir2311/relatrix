@@ -60,6 +60,7 @@ export default function GenerationsPage(): React.ReactElement {
         <div className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6 lg:p-8">
           <PageHeader
             title="Generations"
+            info="generation"
             description="All data generation jobs across your schemas."
             action={
               <Button size="lg" onClick={() => setModalOpen(true)}>

@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { Database } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { InfoTip } from "@/components/ui/info-tip";
+import type { Term } from "@/lib/glossary";
 import { ErrorState } from "@/components/ui/error-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { AreaChart } from "@/components/charts/area-chart";
@@ -142,6 +144,7 @@ function Overview({ schemas, jobs, connections }: {
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <Panel
             title="Recent jobs"
+            info="job"
             className="lg:col-span-2"
             action={
               <Link href="/generations" className="rounded-sm text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
@@ -185,7 +188,7 @@ function Overview({ schemas, jobs, connections }: {
             )}
           </Panel>
 
-          <Panel title="Export formats" note="By number of jobs">
+          <Panel title="Export formats" info="exportFormats" note="By number of jobs">
             <DonutChart slices={charts.formats} centerLabel={jobs.length === 1 ? "job" : "jobs"} centerValue={formatNumber(jobs.length)} />
           </Panel>
 
@@ -198,8 +201,9 @@ function Overview({ schemas, jobs, connections }: {
   );
 }
 
-function Panel({ title, note, action, className, children }: {
+function Panel({ title, info, note, action, className, children }: {
   title: string;
+  info?: Term;
   note?: string;
   action?: React.ReactNode;
   className?: string;
@@ -208,7 +212,10 @@ function Panel({ title, note, action, className, children }: {
   return (
     <section className={cn("min-w-0 rounded-lg border border-border bg-panel p-5", className)}>
       <div className="mb-5 flex items-baseline justify-between gap-3">
-        <h2 className="text-sm font-semibold">{title}</h2>
+        <div className="flex items-center gap-1">
+          <h2 className="text-sm font-semibold">{title}</h2>
+          {info && <InfoTip term={info} className="-my-1" />}
+        </div>
         {action ?? (note && <p className="text-xs text-muted-foreground">{note}</p>)}
       </div>
       {children}

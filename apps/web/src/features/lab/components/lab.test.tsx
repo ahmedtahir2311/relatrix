@@ -99,7 +99,7 @@ describe("starting a run", () => {
 
   it("says when the server has no sandbox, and when a start is refused", async () => {
     open(<LabView />, { sandbox: false });
-    expect(await screen.findByText(/SANDBOX_DATABASE_URL/)).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Integrations" })).toHaveAttribute("href", "/integrations");
     expect(screen.queryByRole("button", { name: "Rehearse the update" })).not.toBeInTheDocument();
   });
 

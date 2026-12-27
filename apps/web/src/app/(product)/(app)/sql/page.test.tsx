@@ -7,7 +7,8 @@ import { fail, ok, recordCalls, startServer } from "@/test/server";
 import SqlPage from "./page";
 
 const push = vi.hoisted(() => vi.fn());
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+const nav = vi.hoisted(() => ({ query: "" }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }), useSearchParams: () => new URLSearchParams(nav.query) }));
 
 const server = startServer();
 const connection = { id: "c1", name: "Local", dialect: "postgresql", host: "h", port: 5432, database: "shop", username: "u", ssl: false, status: "ok" };
@@ -28,6 +29,14 @@ async function run(reply: () => Response, sql = "  SELECT 1  ") {
 }
 
 describe("SQL page", () => {
+  it("starts on the connection in the link", async () => {
+    nav.query = "connectionId=c1";
+    server.use(recordCalls(() => ok([connection])).handler);
+    renderUi(<SqlPage />);
+    nav.query = "";
+    await waitFor(() => expect(screen.getByRole("combobox")).toHaveTextContent("Local"));
+  });
+
   it("runs the query on the chosen connection and shows the rows", async () => {
     const calls = await run(() =>
       ok({ rows: [{ id: 1, note: null }], fields: [{ name: "id" }, { name: "note" }], rowCount: 1, command: "SELECT", executionTimeMs: 3 }),

@@ -44,7 +44,7 @@ export function VersionsDrawer({ schema, open, onClose }: Props): React.ReactEle
   return (
     <SideDrawer title="Versions" open={open} onClose={onClose}>
       <form onSubmit={(e) => void onSave(e)} noValidate className="space-y-3">
-        <Field label="Save this design as" error={error}>
+        <Field label="Save this design as" info="versions" error={error}>
           <Input value={label} maxLength={100} placeholder="Before the checkout rework" onChange={(e) => { setLabel(e.target.value); setError(null); }} />
         </Field>
         <Button type="submit" className="w-full" disabled={save.isPending}>{save.isPending ? "Saving…" : "Save version"}</Button>

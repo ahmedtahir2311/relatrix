@@ -8,6 +8,7 @@ import { DrizzleService } from '../../database/drizzle.service';
 import { labRuns, type LabRun } from '../../database/schema';
 import { SandboxService } from '../../integrations/sandbox/sandbox.service';
 import { ConnectionsService } from '../connections';
+import { IntegrationsService } from '../integrations';
 import { SchemaVersionsService, SchemasService } from '../schemas';
 import { LAB_QUEUE, LIVE_QUEUE, type LabJobData } from './lab.queue';
 import { eventsOf, rewind } from './runs/live';
@@ -22,12 +23,13 @@ export class LabService {
     private readonly versions: SchemaVersionsService,
     private readonly connections: ConnectionsService,
     private readonly sandbox: SandboxService,
+    private readonly integrations: IntegrationsService,
     @InjectQueue(LAB_QUEUE) private readonly lab: Queue<LabJobData>,
     @InjectQueue(LIVE_QUEUE) private readonly live: Queue<LabJobData>,
   ) {}
 
-  info(): LabInfo {
-    return { sandbox: this.sandbox.isAvailable };
+  async info(userId: string): Promise<LabInfo> {
+    return { sandbox: this.sandbox.isAvailable || (await this.integrations.hasSandbox(userId)) };
   }
 
   async start(userId: string, dto: StartLabRunDto): Promise<LabRun> {
@@ -36,8 +38,8 @@ export class LabService {
     if ('connectionId' in dto && dto.connectionId) await this.connections.find(dto.connectionId, userId);
     if (dto.kind === 'rehearsal' && dto.versionId) await this.versions.getDesign(schema.id, dto.versionId, userId);
     if (dto.kind === 'tenants' && !schema.tables.some((t) => t.id === dto.tenantTableId)) throw new BadRequestException('Choose a table of this schema.');
-    if (dto.kind !== 'live' && !this.sandbox.isAvailable) {
-      throw new ServiceUnavailableException('This server has no sandbox database, which this needs. Set SANDBOX_DATABASE_URL.');
+    if (dto.kind !== 'live' && !(await this.info(userId)).sandbox) {
+      throw new ServiceUnavailableException('This needs a test database. Connect one under Integrations.');
     }
 
     // Each takes a database, or writes to one, so a user gets one of a kind at a time

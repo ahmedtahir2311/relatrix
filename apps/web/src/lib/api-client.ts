@@ -169,4 +169,5 @@ export const queryKeys = {
   labRuns: () => ["lab-runs"] as const,
   labRun: (id: string) => ["lab-runs", id] as const,
   labInfo: () => ["lab-info"] as const,
+  integrations: () => ["integrations"] as const,
 };

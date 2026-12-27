@@ -1,10 +1,10 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { Suspense } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useHistoryStore } from "@/features/schemas/stores/history.store";
 import { useSchemaEditorStore } from "@/features/schemas";
 import { shop } from "@/test/fixtures";
-import { click } from "@/test/interact";
+import { click, pick } from "@/test/interact";
 import { renderUi } from "@/test/render";
 import { fail, ok, recordCalls, startServer, type RecordedCall } from "@/test/server";
 import SchemaEditorPage from "./page";
@@ -65,7 +65,14 @@ describe("schema editor", () => {
     await waitFor(() => expect(writes()).toMatchObject([{ method: "POST", path: "/schemas/s/tables", body: { name: "users_copy", positionX: 60 } }]));
   });
 
-  // Only the name, color and position are sent
+  it("copies a table from its menu, selected or not", async () => {
+    const writes = await open();
+    await ready();
+    click("Show tables");
+    await pick("Actions for table orders", "Duplicate");
+    await waitFor(() => expect(writes()).toMatchObject([{ method: "POST", path: "/schemas/s/tables", body: { name: "orders_copy" } }]));
+  });
+
   it("Ctrl+D copies the table's columns too", async () => {
     const writes = await open();
     await ready();
@@ -80,7 +87,7 @@ describe("schema editor", () => {
     await open();
     await ready();
     // The drawers' own buttons can share a name with the toolbar's
-    const toolbar = (name: string) => document.querySelector<HTMLElement>(`button[aria-label="${name}"][aria-expanded]`)!;
+    const toolbar = (name: string) => within(screen.getByRole("toolbar", { name: "Schema tools" })).getByRole("button", { name });
     const openDrawers = () => ["Generate", "Migrate", "SQL"].filter((name) => toolbar(name).getAttribute("aria-expanded") === "true");
     expect(openDrawers()).toEqual(["Generate"]);
     key({ key: "Escape" });
@@ -91,6 +98,17 @@ describe("schema editor", () => {
     expect(openDrawers()).toEqual(["SQL"]);
     key({ key: "Enter", ctrlKey: true });
     expect(openDrawers()).toEqual(["Generate"]);
+  });
+
+  it("offers the same tools from the menu that small screens get", async () => {
+    await open((c) => (c.path.endsWith("/versions") ? ok([]) : undefined));
+    await ready();
+    const tools = within(screen.getByRole("toolbar", { name: "Schema tools" }));
+    await pick("More tools", /^Versions/);
+    await waitFor(() => expect(tools.getByRole("button", { name: "Versions" })).toHaveAttribute("aria-expanded", "true"));
+    await pick("More tools", /^Edit with SQL/);
+    await waitFor(() => expect(tools.getByRole("button", { name: "SQL" })).toHaveAttribute("aria-expanded", "true"));
+    expect(tools.getByRole("link", { name: "Lab" })).toHaveAttribute("href", "/lab?schemaId=s");
   });
 
   it("marks the tables that a query test found slow", async () => {

@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 import { CircleAlert, CircleCheck, Gauge, Loader2, Play, Plug, Terminal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CodeEditor } from "@/components/ui/code-editor";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { ErrorState } from "@/components/ui/error-state";
+import { InfoTip } from "@/components/ui/info-tip";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { dialectLabel, useConnectionsList, useExecuteQuery } from "@/features/connections";
 import { useLabStore } from "@/features/lab";
@@ -23,8 +24,13 @@ FROM users
 LIMIT 20;`;
 
 export default function SqlPage(): React.ReactElement {
+  return <Suspense><SqlEditor /></Suspense>;
+}
+
+function SqlEditor(): React.ReactElement {
   const router = useRouter();
-  const [connectionId, setConnectionId] = useState("");
+  const startConnection = useSearchParams().get("connectionId");
+  const [connectionId, setConnectionId] = useState(startConnection ?? "");
   const [sql, setSql] = useState("");
   const connections = useConnectionsList();
   const query = useExecuteQuery();
@@ -56,6 +62,7 @@ export default function SqlPage(): React.ReactElement {
               ))}
             </SelectContent>
           </Select>
+          <InfoTip term="sqlEditor" />
           {selected && (
             <p className="hidden min-w-0 truncate text-xs text-muted-foreground md:block">
               {dialectLabel(selected.dialect)}, <span translate="no" className="font-mono">{selected.host}/{selected.database}</span>

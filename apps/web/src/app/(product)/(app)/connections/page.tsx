@@ -9,6 +9,7 @@ export default function ConnectionsPage(): React.ReactElement {
       <div className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6 lg:p-8">
         <PageHeader
           title="Connections"
+            info="connection"
           description="Saved databases for direct seeding, migrations, and the SQL editor."
           action={<ConnectionForm />}
         />

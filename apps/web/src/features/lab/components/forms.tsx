@@ -153,7 +153,7 @@ function LiveForm({ schemaId, pending, onStart }: FormProps): React.ReactElement
       </div>
       <Picker label="Speed" value={String(speed)} placeholder="" options={Object.entries(LIVE_SPEEDS).map(([value, label]) => ({ value, label }))} onChange={(v) => setSpeed(Number(v) as typeof speed)} />
       <Picker label="Rhythm" value={rhythm} placeholder="" options={Object.entries(LIVE_RHYTHMS).map(([value, label]) => ({ value, label }))} onChange={(v) => setRhythm(v as LiveRhythm)} />
-      <Field label="Seed" hint="The same seed tells the same story."><NumberInput min={0} max={2_147_483_647} value={seed} onCommit={setSeed} className="tabular-nums" /></Field>
+      <Field label="Seed" info="seed" hint="The same seed tells the same story."><NumberInput min={0} max={2_147_483_647} value={seed} onCommit={setSeed} className="tabular-nums" /></Field>
     </Form>
   );
 }

@@ -32,11 +32,18 @@ const STARTS: Array<{ id: SchemaTemplate | null; name: string; description: stri
 interface Props {
   /** Also open with the N key. Set it on one dialog per page. */
   shortcut?: boolean;
+  /** What opens it, in place of the "New schema" button. */
+  trigger?: React.ReactNode;
+  /** For a dialog that something else opens. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
-export function CreateSchemaDialog({ shortcut = false }: Props): React.ReactElement {
+export function CreateSchemaDialog({ shortcut = false, trigger, open: openProp, onOpenChange }: Props): React.ReactElement {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = openProp ?? ownOpen;
+  const setOpen = onOpenChange ?? setOwnOpen;
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [template, setTemplate] = useState<SchemaTemplate | null>(null);
@@ -81,12 +88,16 @@ export function CreateSchemaDialog({ shortcut = false }: Props): React.ReactElem
 
   return (
     <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) reset(); }}>
-      <DialogTrigger asChild>
-        <Button>
-          <Plus className="h-3.5 w-3.5" />
-          New schema
-        </Button>
-      </DialogTrigger>
+      {trigger !== null && (
+        <DialogTrigger asChild>
+          {trigger ?? (
+            <Button>
+              <Plus className="h-3.5 w-3.5" />
+              New schema
+            </Button>
+          )}
+        </DialogTrigger>
+      )}
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-[520px]">
         <DialogHeader>
           <DialogTitle>New schema</DialogTitle>

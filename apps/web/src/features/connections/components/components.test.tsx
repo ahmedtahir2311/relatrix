@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { connection } from "@/test/fixtures";
-import { click, type } from "@/test/interact";
+import { click, pick, type } from "@/test/interact";
 import { renderUi } from "@/test/render";
 import { fail, ok, recordCalls, startServer, type RecordedCall } from "@/test/server";
 import { ConnectionDetailsDialog } from "./connection-details-dialog";
@@ -209,10 +209,12 @@ describe("ConnectionList", () => {
       return ok(list);
     });
     renderUi(<ConnectionList />);
-    fireEvent.click(await screen.findByRole("button", { name: "Delete Local" }));
+    await pick("Actions for Local", "Delete");
+    await screen.findByRole("alertdialog");
     click("Cancel");
     expect(calls.some((c) => c.method === "DELETE")).toBe(false);
-    click("Delete Local");
+    await pick("Actions for Local", "Delete");
+    await screen.findByRole("alertdialog");
     click("Delete connection");
     expect(await screen.findByText("No connections yet")).toBeInTheDocument();
     expect(calls.find((c) => c.method === "DELETE")?.path).toBe("/connections/c1");
@@ -221,10 +223,20 @@ describe("ConnectionList", () => {
   it("says so when a delete fails, and keeps the row", async () => {
     api((c) => (c.method === "DELETE" ? fail(500, "X", "down") : ok([saved])));
     renderUi(<ConnectionList />);
-    fireEvent.click(await screen.findByRole("button", { name: "Delete Local" }));
+    await pick("Actions for Local", "Delete");
+    await screen.findByRole("alertdialog");
     click("Delete connection");
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Couldn’t delete Local", { description: "down" }));
     expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+  });
+
+  it("edits a connection, or takes it to the SQL editor, from its menu", async () => {
+    api(() => ok([saved]));
+    renderUi(<ConnectionList />);
+    fireEvent.keyDown(await screen.findByRole("button", { name: "Actions for Local" }), { key: "Enter" });
+    expect(await screen.findByRole("menuitem", { name: "Open in SQL editor" })).toHaveAttribute("href", "/sql?connectionId=c1");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
+    expect(await screen.findByText("Edit connection")).toBeInTheDocument();
   });
 
   it("opens the details, and the form from there", async () => {

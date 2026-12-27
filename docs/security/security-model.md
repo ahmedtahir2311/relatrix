@@ -92,6 +92,22 @@ Code: `apps/api/src/integrations/sandbox`, `apps/api/src/modules/lab`. Why:
   read-only mode with a 10-second limit. No row leaves it.
 - Give the server no access to your network: it runs code from users.
 
+## What users connect
+
+Code: `apps/api/src/modules/integrations`. Why:
+[decision 0009](../decisions/0009-user-integrations.md).
+
+- AI keys and test server addresses are encrypted like saved passwords, and no
+  endpoint returns them: only the last four characters, or the host and user.
+- An AI key is sent to its provider's fixed address and nowhere else. Redirects
+  are refused, because they would take the key along.
+- A test server goes through the SSRF guard on every use, and only the host,
+  port, user, password, database and `sslmode` of its address are read: the
+  driver would open files on our server for some other options.
+- It is refused when it holds other databases, or is Relatrix's own server.
+- Local addresses are allowed only when `NODE_ENV` is set to `development`.
+  Set it to `production` on every server that others can reach.
+
 ## Shared recipes
 
 - A link holds 192 random bits, and needs an account to open. It shows the

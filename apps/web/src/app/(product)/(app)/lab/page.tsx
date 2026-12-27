@@ -17,7 +17,7 @@ export default function LabPage(): React.ReactElement {
     <ErrorBoundary>
       <div className="flex-1 overflow-y-auto">
         <div className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6 lg:p-8">
-          <PageHeader title="Lab" description="Try a design against realistic data before your users do." />
+          <PageHeader title="Lab" info="lab" description="Try a design against realistic data before your users do." />
           <Suspense><Lab /></Suspense>
         </div>
       </div>

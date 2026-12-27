@@ -12,6 +12,7 @@ import { SchemasModule } from './modules/schemas/schemas.module';
 import { ConnectionsModule } from './modules/connections/connections.module';
 import { GenerationModule } from './modules/generation/generation.module';
 import { RecipesModule } from './modules/recipes/recipes.module';
+import { IntegrationsModule } from './modules/integrations';
 import { LabModule } from './modules/lab/lab.module';
 import { MigrationModule } from './modules/migration/migration.module';
 import { JwtAuthGuard } from './common/auth/jwt-auth.guard';
@@ -42,6 +43,7 @@ import { env, isDev } from './config/env';
     GenerationModule,
     MigrationModule,
     RecipesModule,
+    IntegrationsModule,
     LabModule,
   ],
   providers: [

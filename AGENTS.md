@@ -27,7 +27,7 @@ src/
 │   ├── (marketing)/  public pages: static, indexed, never call the API
 │   └── (product)/    the app and sign-in pages, inside Providers
 ├── features/       one folder per feature, named like the API modules
-│   ├── auth/  schemas/  connections/  generation/  migration/  recipes/  lab/
+│   ├── auth/  schemas/  connections/  generation/  migration/  recipes/  lab/  integrations/
 │   ├── marketing/       the public pages (no API module)
 │   │   ├── api/         calls to the API (typed with @relatrix/contracts)
 │   │   ├── hooks/       TanStack Query hooks and other hooks
@@ -57,6 +57,7 @@ src/
 ├── integrations/   external systems
 │   ├── target-db/  drivers for users' own databases, behind the SSRF guard
 │   ├── sandbox/    throwaway databases, for SQL that users wrote
+│   ├── ai/         checks a key with its provider
 │   └── email/
 ├── database/       Drizzle schema, migrations, seed
 ├── redis/          Redis client

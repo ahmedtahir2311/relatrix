@@ -331,7 +331,7 @@ export function SchemaCanvas({ schema, onUndo, slowTableIds }: CanvasProps): Rea
 
       {/* Pointer and keyboard hints: no use on touch screens */}
       {schema.tables.length > 0 && (
-        <p className="pointer-events-none absolute top-4 left-4 hidden rounded-md border border-border bg-panel px-3 py-1.5 text-[11px] text-muted-foreground xl:pointer-fine:block">
+        <p className="pointer-events-none absolute top-4 left-4 hidden max-w-[calc(100%-5.5rem)] rounded-md border border-border bg-panel px-3 py-1.5 text-[11px] text-muted-foreground xl:pointer-fine:block">
           Press <kbd className="font-sans text-foreground">T</kbd> to add a table. Drag from column to column to relate them. Double-click a column to edit it.
         </p>
       )}

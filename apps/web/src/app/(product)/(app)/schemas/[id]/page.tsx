@@ -3,13 +3,18 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { use, useState } from "react";
-import { GitBranch, History, Play, Redo2, ShieldCheck, Terminal, Undo2 } from "lucide-react";
+import { FlaskConical, GitBranch, History, Play, Redo2, ShieldCheck, Terminal, Undo2 } from "lucide-react";
 import { ReactFlowProvider } from "reactflow";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { GLOSSARY, type Term } from "@/lib/glossary";
+import { HeaderTools } from "@/components/layout/header-tools";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { ErrorState } from "@/components/ui/error-state";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
+import { Explained } from "@/components/ui/explained";
+import { MoreMenu } from "@/components/ui/more-menu";
 import { TooltipIconButton } from "@/components/ui/tooltip-icon-button";
 import {
   ColumnForm,
@@ -77,8 +82,8 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
     clearSelection();
   };
 
-  const duplicateTable = (): void => {
-    const table = schema.data?.tables.find((t) => t.id === selTableId);
+  const duplicateTable = (tableId: string | null): void => {
+    const table = schema.data?.tables.find((t) => t.id === tableId);
     if (!table) return;
     createTable.mutate({
       name: freeCopyName(table.name, schema.data?.tables ?? []),
@@ -110,7 +115,7 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
     { combo: "escape", handler: () => (drawer ? setDrawer(null) : clearSelection()) },
     { combo: "mod+z", handler: () => history.undo() },
     { combo: "mod+shift+z", handler: () => history.redo() },
-    { combo: "mod+d", handler: duplicateTable },
+    { combo: "mod+d", handler: () => duplicateTable(selTableId) },
   ]);
 
   if (schema.isError && !schema.data) {
@@ -128,6 +133,8 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
   }
   if (!schema.data) return <LoadingSpinner fullscreen label="Loading schema" />;
 
+  const labHref = `/lab?schemaId=${id}`;
+
   const onValidate = async (): Promise<void> => {
     try {
       const { valid, issues } = await validate.mutateAsync();
@@ -144,14 +151,9 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
   return (
     <ErrorBoundary>
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <div className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border bg-panel px-3 sm:px-4">
-          <div className="flex min-w-0 items-baseline gap-3">
-            <h1 translate="no" className="truncate font-mono text-sm font-semibold">{schema.data.name}</h1>
-            {schema.data.description && (
-              <p className="hidden min-w-0 truncate text-xs text-muted-foreground xl:block">{schema.data.description}</p>
-            )}
-          </div>
-          <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+        <h1 translate="no" className="sr-only">{schema.data.name}</h1>
+        <HeaderTools>
+          <div role="toolbar" aria-label="Schema tools" className="flex flex-1 items-center gap-1">
             <TooltipIconButton
               icon={<Undo2 />}
               label="Undo (Ctrl/⌘ Z)"
@@ -164,49 +166,59 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
               onClick={history.redo}
               disabled={!history.canRedo || history.pending}
             />
-            <Button variant="ghost" onClick={() => void onValidate()} disabled={validate.isPending} aria-label="Validate">
-              <ShieldCheck aria-hidden="true" />
-              <span className="hidden lg:inline">Validate</span>
-            </Button>
-            <Button
-              variant={drawer === "versions" ? "secondary" : "ghost"}
-              aria-expanded={drawer === "versions"}
-              aria-label="Versions"
-              onClick={() => toggleDrawer("versions")}
-            >
-              <History aria-hidden="true" />
-              <span className="hidden lg:inline">Versions</span>
-            </Button>
-            <Button
-              variant={drawer === "migrate" ? "secondary" : "ghost"}
-              aria-expanded={drawer === "migrate"}
-              aria-label="Migrate"
-              onClick={() => toggleDrawer("migrate")}
-            >
-              <GitBranch aria-hidden="true" />
-              <span className="hidden lg:inline">Migrate</span>
-            </Button>
-            <Button
-              variant={drawer === "sql" ? "secondary" : "ghost"}
-              aria-expanded={drawer === "sql"}
-              aria-label="SQL"
-              onClick={() => toggleDrawer("sql")}
-            >
-              <Terminal aria-hidden="true" />
-              <span className="hidden lg:inline">SQL</span>
-            </Button>
-            <Button aria-expanded={drawer === "generate"} aria-label="Generate" onClick={() => toggleDrawer("generate")}>
-              <Play aria-hidden="true" />
-              <span className="hidden sm:inline">Generate</span>
-            </Button>
+
+            {/* Tools for the design itself. Short of room, they fold into a menu that keeps their names */}
+            <div className="flex items-center gap-1 border-l border-border pl-2 max-xl:hidden">
+              <Explained term="sqlTool">
+                <Button variant={drawer === "sql" ? "secondary" : "ghost"} aria-expanded={drawer === "sql"} onClick={() => toggleDrawer("sql")}>
+                  <Terminal aria-hidden="true" />SQL
+                </Button>
+              </Explained>
+              <Explained term="versions">
+                <Button variant={drawer === "versions" ? "secondary" : "ghost"} aria-expanded={drawer === "versions"} onClick={() => toggleDrawer("versions")}>
+                  <History aria-hidden="true" />Versions
+                </Button>
+              </Explained>
+              <Explained term="validate">
+                <Button variant="ghost" onClick={() => void onValidate()} disabled={validate.isPending}>
+                  <ShieldCheck aria-hidden="true" />Validate
+                </Button>
+              </Explained>
+              <Explained term="labTool">
+                <Button asChild variant="ghost">
+                  <Link href={labHref}><FlaskConical aria-hidden="true" />Lab</Link>
+                </Button>
+              </Explained>
+            </div>
+            <MoreMenu label="More tools" className="xl:hidden">
+              <DropdownMenuItem onSelect={() => toggleDrawer("sql")}><Terminal aria-hidden="true" /><MenuText name="Edit with SQL" term="sqlTool" /></DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => toggleDrawer("versions")}><History aria-hidden="true" /><MenuText name="Versions" term="versions" /></DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => void onValidate()} disabled={validate.isPending}><ShieldCheck aria-hidden="true" /><MenuText name="Validate" term="validate" /></DropdownMenuItem>
+              <DropdownMenuItem asChild><Link href={labHref}><FlaskConical aria-hidden="true" /><MenuText name="Test in the Lab" term="labTool" /></Link></DropdownMenuItem>
+            </MoreMenu>
+
+            {/* What leaves the editor: the tables, and the rows */}
+            <div className="ml-auto flex items-center gap-2 pl-2 xl:border-l xl:border-border">
+              <Explained term="migrate">
+                <Button variant={drawer === "migrate" ? "secondary" : "outline"} aria-expanded={drawer === "migrate"} onClick={() => toggleDrawer("migrate")}>
+                  <GitBranch aria-hidden="true" />Migrate
+                </Button>
+              </Explained>
+              <Explained term="generate">
+                <Button aria-expanded={drawer === "generate"} onClick={() => toggleDrawer("generate")}>
+                  <Play aria-hidden="true" />Generate
+                </Button>
+              </Explained>
+            </div>
           </div>
-        </div>
+        </HeaderTools>
 
         {/* clip, not hidden: focusing a field in a drawer that is still sliding in would scroll a hidden one */}
         <div className="relative flex min-h-0 flex-1 overflow-clip">
           <TablePanel
             schema={schema.data}
             onUndo={history.undo}
+            onDuplicate={duplicateTable}
             collapsed={!panels.tables}
             onToggle={() => togglePanel("tables")}
           />
@@ -231,5 +243,15 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
         <ColumnForm schema={schema.data} />
       </div>
     </ErrorBoundary>
+  );
+}
+
+/** A tool in the menu, with what it does: touch screens show no tooltips. */
+function MenuText({ name, term }: { name: string; term: Term }): React.ReactElement {
+  return (
+    <span className="py-0.5">
+      <span className="block">{name}</span>
+      <span className="block text-xs text-pretty text-muted-foreground">{GLOSSARY[term].text}</span>
+    </span>
   );
 }
