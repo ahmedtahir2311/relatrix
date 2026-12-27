@@ -10,6 +10,7 @@ import type {
   TableStat,
 } from "../types";
 import type {
+  Recipe,
   GenerationErrorInfo,
   GenerationExportInfo,
 } from "@relatrix/contracts";
@@ -30,6 +31,10 @@ interface GenerationState {
   tableRowCounts: Record<string, number>;
   setTableRowCount: (tableId: string, count: number) => void;
   getTableRowCount: (tableId: string) => number;
+
+  /** Settings from a recipe, for the panel of one schema to start with. */
+  preset: { schemaId: string; recipe: Recipe } | null;
+  applyPreset: (schemaId: string, recipe: Recipe) => void;
 
   currentTable: string | null;
   tableProgress: { rows: number; total: number; percent: number } | null;
@@ -72,6 +77,13 @@ export const useGenerationStore = create<GenerationState>((set, get) => ({
   setTableRowCount: (tableId, count) =>
     set((s) => ({ tableRowCounts: { ...s.tableRowCounts, [tableId]: count } })),
   getTableRowCount: (tableId) => get().tableRowCounts[tableId] ?? 100,
+
+  preset: null,
+  applyPreset: (schemaId, recipe) =>
+    set((s) => ({
+      preset: { schemaId, recipe },
+      tableRowCounts: { ...s.tableRowCounts, ...Object.fromEntries(recipe.design.tables.map((t) => [t.id, Math.max(1, recipe.rows[t.name] ?? 100)])) },
+    })),
 
   currentTable: null,
   tableProgress: null,

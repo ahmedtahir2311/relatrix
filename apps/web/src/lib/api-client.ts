@@ -165,4 +165,8 @@ export const queryKeys = {
   generation: (id: string) => ["generations", id] as const,
   connections: () => ["connections"] as const,
   migrations: () => ["migrations"] as const,
+  recipe: (token: string) => ["recipes", token] as const,
+  labRuns: () => ["lab-runs"] as const,
+  labRun: (id: string) => ["lab-runs", id] as const,
+  labInfo: () => ["lab-info"] as const,
 };

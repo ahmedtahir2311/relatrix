@@ -14,9 +14,9 @@ import { ConnectionsService, type SavedConnection } from '../connections';
 import { SchemaVersionsService } from '../schemas';
 import { ExpectedError } from '../../common/error-tracking';
 import { Paginated } from '../../common/paginated';
-import { buildSQL, buildTableSql, commentText } from './sql-builder';
+import { buildSQL, buildTableSql, commentText, type Design } from '@relatrix/engine';
 import { compareDesign, type Comparison } from './compare/compare';
-import { snapshotOf, toDesign, type Design } from './compare/design';
+import { snapshotOf, toDesign } from './compare/design';
 import { WRITERS } from './compare/writer';
 import {
   replaceSchemaSchema,

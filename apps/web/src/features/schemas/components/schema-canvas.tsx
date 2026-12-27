@@ -106,9 +106,11 @@ function computeLayout(
 interface CanvasProps {
   schema: Schema;
   onUndo: () => void;
+  /** Marked on the canvas. */
+  slowTableIds?: string[];
 }
 
-export function SchemaCanvas({ schema, onUndo }: CanvasProps): React.ReactElement {
+export function SchemaCanvas({ schema, onUndo, slowTableIds }: CanvasProps): React.ReactElement {
   const { fitView, project } = useReactFlow();
 
   const selectedTableId = useSchemaEditorStore((s) => s.selectedTableId);
@@ -196,6 +198,7 @@ export function SchemaCanvas({ schema, onUndo }: CanvasProps): React.ReactElemen
             table: t,
             selected: t.id === selectedTableId,
             rowCount: rowCounts[t.id] ?? 100,
+            slow: slowTableIds?.includes(t.id),
             onRowCountChange: (n: number) => setRowCount(t.id, n),
             onAddColumn: (payload) =>
               createColumn.mutate({ tableId: t.id, isNullable: true, ...payload }),
@@ -207,7 +210,7 @@ export function SchemaCanvas({ schema, onUndo }: CanvasProps): React.ReactElemen
     // mutate/mutateAsync are stable) — depending on the whole object here
     // would recompute every node on every render for no reason.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [schema.tables, selectedTableId, pendingPositions, rowCounts, setRowCount, createColumn.mutate],
+    [schema.tables, selectedTableId, pendingPositions, rowCounts, setRowCount, createColumn.mutate, slowTableIds],
   );
 
   const edges: Edge<RelationshipEdgeData>[] = useMemo(

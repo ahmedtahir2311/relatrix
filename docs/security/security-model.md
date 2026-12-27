@@ -73,12 +73,37 @@ Code: `apps/api/src/integrations/target-db`, `apps/api/src/common/security`.
   `GET /connections/:id/credentials`, which returns the owner's password on
   purpose and is rate-limited.
 
+- A live run writes to a user's database for up to an hour. It has a time and a
+  row limit, one at a time for each user, and only updates and deletes rows it
+  inserted, by their key.
+
+## Users' SQL in the sandbox
+
+Code: `apps/api/src/integrations/sandbox`, `apps/api/src/modules/lab`. Why:
+[decision 0008](../decisions/0008-sandbox-databases.md).
+
+- Queries, policies and a design's default expressions run on a server that
+  holds nothing else. The API does not start if that is its own server.
+- They run as roles without any rights outside one throwaway database. The
+  superuser never touches a table there. Don't add a way to get one.
+- Tested queries run one statement at a time (extended protocol), read-only,
+  as a role that can only read, for at most 10 seconds.
+- A rehearsal reads the real database's table sizes, and counts rows, in
+  read-only mode with a 10-second limit. No row leaves it.
+- Give the server no access to your network: it runs code from users.
+
+## Shared recipes
+
+- A link holds 192 random bits, and needs an account to open. It shows the
+  design and the settings, not who made it. Its owner can switch it off.
+- A recipe has no connection and no password in it.
+
 ## Input and output
 
 - Every body is validated by its Zod schema from `@relatrix/contracts`
   (`ZodValidationPipe`). Every id in a path goes through `ParseUUIDPipe`.
 - Fake data providers are looked up only among Faker's own functions, never
-  inherited properties (`callFakerProvider`).
+  inherited properties (`callFakerProvider` in `packages/engine`).
 - Generated SQL escapes strings for its database: MySQL also needs
   backslashes doubled.
 - Table and column names must be SQL identifiers of at most 63 characters.

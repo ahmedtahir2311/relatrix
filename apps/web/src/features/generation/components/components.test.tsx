@@ -108,8 +108,7 @@ describe("GenerationPanel", () => {
     click("Estimate");
     await waitFor(() => expect(posts()).toHaveLength(1));
     expect(posts()[0].body).toMatchObject({ realistic: true });
-    screen.getByRole("switch", { name: /Realistic data/ }).click();
-    await waitFor(() => expect(screen.getByRole("switch")).not.toBeChecked());
+    click(/^Plain/);
     click("Estimate");
     await waitFor(() => expect(posts()).toHaveLength(2));
     expect(posts()[1].body).toMatchObject({ realistic: false });

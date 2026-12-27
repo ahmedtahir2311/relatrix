@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnApplicationShutdown, OnModuleInit } from '@nestjs/common';
 import { drizzle, NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import * as schema from './schema';
@@ -9,7 +9,7 @@ export type DrizzleDb = NodePgDatabase<typeof schema>;
 export type DbTransaction = Parameters<Parameters<DrizzleDb['transaction']>[0]>[0];
 
 @Injectable()
-export class DrizzleService implements OnModuleInit, OnModuleDestroy {
+export class DrizzleService implements OnModuleInit, OnApplicationShutdown {
   private readonly logger = new Logger(DrizzleService.name);
   private pool!: Pool;
 
@@ -34,7 +34,8 @@ export class DrizzleService implements OnModuleInit, OnModuleDestroy {
     this.logger.log('PostgreSQL connected');
   }
 
-  async onModuleDestroy() {
+  // Not onModuleDestroy: background work gets to save its state before this
+  async onApplicationShutdown() {
     await this.pool.end();
     this.logger.log('PostgreSQL pool closed');
   }

@@ -11,6 +11,7 @@ import { DrizzleService } from '../../database/drizzle.service';
 import { dbConnections, type DbConnection } from '../../database/schema';
 import { CryptoService } from '../../common/security/crypto.service';
 import { DbDriverFactory } from '../../integrations/target-db/db-driver.factory';
+import type { IDbDriver } from '../../integrations/target-db/db-driver.interface';
 import { readSnapshot, type DbSnapshot } from '../../integrations/target-db/db-snapshot';
 import { Paginated } from '../../common/paginated';
 import {
@@ -200,27 +201,31 @@ export class ConnectionsService {
     return { row, databaseKey };
   }
 
-  /** The tables in the connection's database. */
-  async readTables({ row }: SavedConnection): Promise<DbSnapshot> {
+  /** Opens the database for some work, and closes it again. */
+  async use<T>({ row }: SavedConnection, work: (driver: IDbDriver) => Promise<T>): Promise<T> {
     const driver = await this.factory.createFromConnection(row);
     try {
-      return await readSnapshot(driver, row.dialect);
-    } catch (err) {
-      const { message, code } = err as { message?: string; code?: string };
-      throw new BadRequestException(`Could not read the database: ${message || code || 'no reason given'}`);
+      return await work(driver);
     } finally {
       await driver.disconnect().catch(() => undefined);
     }
   }
 
+  /** The tables in the connection's database. */
+  async readTables(connection: SavedConnection): Promise<DbSnapshot> {
+    return this.use(connection, async (driver) => {
+      try {
+        return await readSnapshot(driver, connection.row.dialect);
+      } catch (err) {
+        const { message, code } = err as { message?: string; code?: string };
+        throw new BadRequestException(`Could not read the database: ${message || code || 'no reason given'}`);
+      }
+    });
+  }
+
   /** Runs a script Relatrix wrote. */
-  async run({ row }: SavedConnection, script: string): Promise<void> {
-    const driver = await this.factory.createFromConnection(row);
-    try {
-      await driver.executeSql(script);
-    } finally {
-      await driver.disconnect().catch(() => undefined);
-    }
+  async run(connection: SavedConnection, script: string): Promise<void> {
+    await this.use(connection, (driver) => driver.executeSql(script));
   }
 
   async revealCredentials(id: string, userId: string) {

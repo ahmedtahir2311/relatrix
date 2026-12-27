@@ -1,7 +1,7 @@
 import type { DbDialect } from '@relatrix/contracts';
-import type { ColumnDef, TableDef } from '../sql-builder';
+import type { ColumnDef, Design, TableDef } from '@relatrix/engine';
 import { compareDesign } from './compare';
-import { snapshotOf, type Design } from './design';
+import { snapshotOf } from './design';
 import { WRITERS } from './writer';
 
 // That databases accept the SQL is tested in test/integration/evolve.int-spec.ts

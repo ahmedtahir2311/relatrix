@@ -32,7 +32,7 @@ const SECTIONS = [
     points: [
       "Your password is stored as a hash, not as text.",
       "Changing it signs out every other session.",
-      "Your schemas, jobs and connections are visible to your account only.",
+      "Your schemas, jobs and connections are visible to your account only. A design you share by link can be opened with that link until you switch it off.",
     ],
   },
   {

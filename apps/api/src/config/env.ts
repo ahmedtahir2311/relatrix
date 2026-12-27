@@ -10,6 +10,13 @@ const envSchema = z.object({
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
   REDIS_URL: z.string().min(1, 'REDIS_URL is required'),
 
+  /**
+   * A PostgreSQL server for throwaway databases, as a superuser. Users' SQL
+   * runs there, so it must not be the server that holds Relatrix's own data.
+   * Without it, rehearsals, query tests and tenant checks are switched off.
+   */
+  SANDBOX_DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }).optional(),
+
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
   JWT_EXPIRES_IN: z.string().default('15m'),
   JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
@@ -38,6 +45,9 @@ const envSchema = z.object({
     .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace'])
     .default('debug'),
 }).superRefine((vars, ctx) => {
+  if (vars.SANDBOX_DATABASE_URL && URL.canParse(vars.DATABASE_URL) && new URL(vars.SANDBOX_DATABASE_URL).host === new URL(vars.DATABASE_URL).host) {
+    ctx.addIssue({ code: 'custom', path: ['SANDBOX_DATABASE_URL'], message: "Must be another server than DATABASE_URL: users' SQL runs on it" });
+  }
   if (vars.NODE_ENV !== 'production') return;
   // Their defaults would only show up as password resets that never arrive
   for (const key of ['SMTP_URL', 'EMAIL_FROM', 'WEB_APP_URL'] as const) {

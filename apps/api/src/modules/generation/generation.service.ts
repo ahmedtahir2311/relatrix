@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -9,13 +10,13 @@ import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { DrizzleService } from '../../database/drizzle.service';
 import { EXPORT_CONTENT_KEYS, generationJobs, type StoredExportInfo } from '../../database/schema';
 import { Paginated } from '../../common/paginated';
-import { topologicalSort } from './faker/faker.engine';
-import { planRowCounts } from './faker/parents';
+import { FactError, planGeneration } from '@relatrix/engine';
 import { GENERATION_QUEUE, type GenerationJobData } from './generation.queue';
 import {
   type CancelGenerationResponse,
   type GenerationEstimate,
   type GenerationExportInfo,
+  type GenerationReport,
   type StartGenerationDto,
 } from '@relatrix/contracts';
 import type { GenerationJobSummaryRow } from './generation.presenter';
@@ -37,6 +38,7 @@ const SAFE_JOB_COLS = {
   rowsEstimated: generationJobs.rowsEstimated,
   exportInfo: exportInfoWithoutContent,
   errorInfo: generationJobs.errorInfo,
+  hasReport: sql<boolean>`${generationJobs.report} IS NOT NULL`,
   createdAt: generationJobs.createdAt,
   startedAt: generationJobs.startedAt,
   completedAt: generationJobs.completedAt,
@@ -52,26 +54,19 @@ export class GenerationService {
   async estimate(userId: string, dto: StartGenerationDto): Promise<GenerationEstimate> {
     const schema = await this.loadSchema(dto.schemaId, userId);
 
-    const tableDefs = schema.tables.map((t) => ({
-      id: t.id,
-      name: t.name,
-      displayName: t.displayName,
-      columns: t.columns,
-    }));
-
-    const relDefs = schema.relationships.map((r) => ({
-      sourceTableId: r.sourceTableId,
-      sourceColumnId: r.sourceColumnId,
-      targetTableId: r.targetTableId,
-      targetColumnId: r.targetColumnId,
-      relationshipType: r.relationshipType,
-      minCardinality: r.minCardinality,
-      maxCardinality: r.maxCardinality,
-    }));
-
-    const sorted = topologicalSort(tableDefs, relDefs);
-
-    const { counts: perTable, warnings } = planRowCounts(sorted, relDefs, (id) => dto.tableRowCounts[id] ?? dto.batchSize, dto.realistic);
+    let plan: ReturnType<typeof planGeneration>;
+    try {
+      plan = planGeneration(schema, {
+        rows: Object.fromEntries(schema.tables.map((t) => [t.id, dto.tableRowCounts[t.id] ?? dto.batchSize])),
+        realistic: dto.realistic,
+        facts: dto.facts,
+        today: dto.today ? new Date(dto.today) : undefined,
+      });
+    } catch (err) {
+      if (err instanceof FactError) throw new BadRequestException(err.message);
+      throw err;
+    }
+    const { tables: sorted, counts: perTable, warnings } = plan;
     const totalRows = Object.values(perTable).reduce((sum, count) => sum + count, 0);
 
     return {
@@ -95,6 +90,9 @@ export class GenerationService {
       batchSize: dto.batchSize,
       locale: dto.locale,
       realistic: dto.realistic,
+      difficult: dto.difficult,
+      facts: dto.facts,
+      today: dto.today ?? new Date().toISOString().slice(0, 10),
       exportFormat: dto.exportFormat,
       dialect: dto.dialect,
       connectionId: dto.connectionId,
@@ -162,6 +160,16 @@ export class GenerationService {
 
     if (!job) throw new NotFoundException('Generation job not found');
     return job.exportInfo;
+  }
+
+  async getReport(id: string, userId: string): Promise<GenerationReport> {
+    const [job] = await this.db.db
+      .select({ report: generationJobs.report })
+      .from(generationJobs)
+      .where(and(eq(generationJobs.id, id), eq(generationJobs.userId, userId)))
+      .limit(1);
+    if (!job?.report) throw new NotFoundException('This job has no report');
+    return job.report;
   }
 
   async cancel(id: string, userId: string): Promise<CancelGenerationResponse> {

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_FACTS, factSchema, type Fact } from './facts';
 import {
   DB_DIALECTS,
   EXPORT_FORMATS,
@@ -51,6 +52,17 @@ export const startGenerationSchema = z
      * a few parents with most of the children. Off: every value on its own.
      */
     realistic: z.boolean().default(true),
+    /** The share of rows, in percent, that get a value chosen to break things. */
+    difficult: z.number().int().min(0).max(100).default(0),
+    /** What should be true of the rows. */
+    facts: z.array(factSchema).max(MAX_FACTS).default([]),
+    /** The day the rows are made for, today if left out. The same day and seed give the same rows. */
+    today: z.iso.date().optional(),
+  })
+  .refine((d) => d.facts.length === 0 || d.realistic, { error: 'Facts need realistic data', path: ['facts'] })
+  .refine((d) => d.facts.length === 0 || d.difficult === 0, {
+    error: 'Choose facts or difficult data: difficult values would make the answers wrong',
+    path: ['difficult'],
   })
   .refine((d) => d.exportFormat !== 'DIRECT_SEED' || !!d.connectionId, {
     error: 'connectionId is required when exportFormat is DIRECT_SEED',
@@ -89,6 +101,10 @@ export interface GenerationJobConfig {
   connectionId?: string;
   /** Missing on jobs from before it could be chosen; those are false. */
   realistic?: boolean;
+  difficult?: number;
+  facts?: Fact[];
+  /** Missing on older jobs, whose dates depend on the day they ran. */
+  today?: string;
 }
 
 /** Download the file with GET downloadUrl (authenticated). */
@@ -123,6 +139,8 @@ export interface GenerationJob {
   rowsEstimated: number;
   exportInfo: GenerationExportInfo | null;
   errorInfo: GenerationErrorInfo | null;
+  /** Whether GET /generation/jobs/:id/report has something to say. */
+  hasReport: boolean;
   createdAt: string;
   startedAt: string | null;
   completedAt: string | null;

@@ -23,11 +23,12 @@ import {
   type CancelGenerationResponse,
   type GenerationEstimate,
   type GenerationJob,
+  type GenerationReport,
   type PaginationQueryDto,
   type StartGenerationDto,
 } from '@relatrix/contracts';
 import { Paginated } from '../../common/paginated';
-import { toGenerationJob } from './generation.presenter';
+import { toGenerationJob, toGenerationReport } from './generation.presenter';
 
 @ApiTags('generation')
 @ApiBearerAuth('access-token')
@@ -74,6 +75,12 @@ export class GenerationController {
   @ApiOperation({ summary: 'Cancel a pending job or acknowledge a completed/failed one' })
   cancel(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string): Promise<CancelGenerationResponse> {
     return this.generation.cancel(id, user.id);
+  }
+
+  @Get('jobs/:id/report')
+  @ApiOperation({ summary: 'What the rows of a job contain: an answer key, difficult rows, and rows to refuse' })
+  async report(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string): Promise<GenerationReport> {
+    return toGenerationReport(await this.generation.getReport(id, user.id));
   }
 
   @Get('jobs/:id/export')

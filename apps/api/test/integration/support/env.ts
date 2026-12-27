@@ -4,6 +4,9 @@ process.env.DATABASE_URL =
   process.env.TEST_DATABASE_URL ?? 'postgresql://postgres:password@localhost:5432/relatrix_test';
 process.env.REDIS_URL = process.env.TEST_REDIS_URL ?? 'redis://localhost:6379/15';
 
+// A server of its own: users' SQL runs there. pnpm services:up starts one
+process.env.SANDBOX_DATABASE_URL = process.env.TEST_SANDBOX_URL ?? 'postgresql://postgres:password@localhost:5440/postgres';
+
 // Not development: that would start the pino-pretty worker thread
 process.env.NODE_ENV = 'staging';
 process.env.LOG_LEVEL = 'fatal';

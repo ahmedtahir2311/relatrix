@@ -1,12 +1,7 @@
 import type { DbDialect } from '@relatrix/contracts';
 import type { DbSnapshot } from '../../../integrations/target-db/db-snapshot';
-import type { RelationshipDef, TableDef } from '../sql-builder';
+import type { Design } from '@relatrix/engine';
 import { WRITERS } from './writer';
-
-export interface Design {
-  tables: TableDef[];
-  relationships: RelationshipDef[];
-}
 
 /** Takes a schema row, or a version of one, which have the same fields. */
 export function toDesign(schema: Design): Design {
@@ -49,7 +44,7 @@ export function snapshotOf(design: Design, dialect: DbDialect): DbSnapshot {
         const from = t.columns.find((c) => c.id === r.sourceColumnId);
         const target = tables.get(r.targetTableId);
         const to = target?.columns.find((c) => c.id === r.targetColumnId);
-        return from && target && to ? [{ from: from.name, table: target.name, to: to.name, onDelete: r.onDelete }] : [];
+        return from && target && to ? [{ from: from.name, table: target.name, to: to.name, onDelete: r.onDelete ?? ('NO_ACTION' as const) }] : [];
       });
       return {
         name: t.name,

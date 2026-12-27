@@ -18,6 +18,7 @@
     "services:mysql": "docker compose -f infra/compose/dev.yml --profile mysql up -d --wait mysql",
     "services:down": "docker compose -f infra/compose/dev.yml --profile mysql down",
     "services:logs": "docker compose -f infra/compose/dev.yml logs -f",
+    "relatrix": "node packages/cli/bin/relatrix.js",
     "secrets:gen": "sh infra/scripts/gen-secrets.sh",
     "db:migrate": "turbo run db:migrate",
     "db:seed": "turbo run db:seed",

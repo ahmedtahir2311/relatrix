@@ -21,6 +21,7 @@ Set up the API first, because its address is compiled into the web app.
    | `CORS_ORIGINS` | The web app's address, such as `https://relatrix.example.com` |
    | `WEB_APP_URL` | The same address; links in emails use it |
    | `SMTP_URL`, `EMAIL_FROM` | Your mail server |
+   | `SANDBOX_DATABASE_URL` | Optional: a second PostgreSQL server (15 or later), as superuser, for the Lab. Users' SQL runs on it, so keep nothing else there and give it no way into your network. Without it, only live data works in the Lab |
    | `SENTRY_DSN` | Optional: see [Error tracking](#3-error-tracking) |
 
 4. Apply the migrations, now and before each new version:

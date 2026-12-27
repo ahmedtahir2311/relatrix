@@ -1,6 +1,7 @@
 import './instrument';
 import { NestFactory } from '@nestjs/core';
 import { Logger } from 'nestjs-pino';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { IoAdapter } from '@nestjs/platform-socket.io';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
@@ -11,13 +12,16 @@ import { TransformInterceptor } from './common/interceptors/transform.intercepto
 import { env, isDev } from './config/env';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     // Buffer logs until the Pino logger is ready
     bufferLogs: true,
   });
 
   // ── Logger ─────────────────────────────────────────────────────────────────
   app.useLogger(app.get(Logger));
+
+  // A large design is saved whole, and is part of a recipe. The default is 100 kB
+  app.useBodyParser('json', { limit: '2mb' });
 
   // ── WebSocket (Socket.IO) ──────────────────────────────────────────────────
   app.useWebSocketAdapter(new IoAdapter(app));

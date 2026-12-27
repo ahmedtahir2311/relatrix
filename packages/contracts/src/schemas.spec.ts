@@ -98,7 +98,7 @@ describe('defaults', () => {
     ['column', createColumnSchema, { tableId: id, name: 'c' },
       { dataType: 'TEXT', isPrimaryKey: false, isNullable: true, isUnique: false, isForeignKey: false, position: 0 }],
     ['relationship', createRelationshipSchema, ends, { relationshipType: 'ONE_TO_MANY', minCardinality: 0, maxCardinality: 1, onDelete: 'NO_ACTION' }],
-    ['generation', startGenerationSchema, { schemaId: id }, { tableRowCounts: {}, batchSize: 10, exportFormat: 'SQL', dialect: 'postgresql', locale: 'en', realistic: true }],
+    ['generation', startGenerationSchema, { schemaId: id }, { tableRowCounts: {}, batchSize: 10, exportFormat: 'SQL', dialect: 'postgresql', locale: 'en', realistic: true, difficult: 0, facts: [] }],
     ['preview', previewMigrationSchema, { schemaId: id }, { dialect: 'postgresql', mode: 'safe' }],
     ['pagination', paginationQuerySchema, {}, { offset: 0, limit: 20 }],
   ])('%s', (_name, schema: ZodType, input, defaults) => {

@@ -8,6 +8,8 @@ export * from './relationships';
 export * from './connections';
 export * from './generation-jobs';
 export * from './migration-jobs';
+export * from './shared-recipes';
+export * from './lab-runs';
 
 // ── Drizzle relational query API ─────────────────────────────────────────────
 import { relations } from 'drizzle-orm';

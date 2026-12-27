@@ -1,8 +1,13 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { useLabStore } from "@/features/lab";
+import { click } from "@/test/interact";
 import { renderUi } from "@/test/render";
 import { fail, ok, recordCalls, startServer } from "@/test/server";
 import SqlPage from "./page";
+
+const push = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 
 const server = startServer();
 const connection = { id: "c1", name: "Local", dialect: "postgresql", host: "h", port: 5432, database: "shop", username: "u", ssl: false, status: "ok" };
@@ -34,6 +39,13 @@ describe("SQL page", () => {
   it("shows the database's error", async () => {
     await run(() => fail(400, "BAD_REQUEST", 'syntax error at or near "SELEC"'));
     expect(await screen.findByText(/syntax error at or near/)).toBeInTheDocument();
+  });
+
+  it("sends the query to the lab", async () => {
+    await run(() => ok({ rows: [], fields: [], rowCount: 0, command: "SELECT", executionTimeMs: 3 }));
+    click("Test on more data");
+    expect(push).toHaveBeenCalledWith("/lab?kind=queries");
+    expect(useLabStore.getState().queries).toEqual(["SELECT 1"]);
   });
 
   it("does not run blank SQL", async () => {

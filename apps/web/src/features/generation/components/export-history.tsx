@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
+import { ReportButton } from "./report-dialog";
 import { useGenerationsList } from "../hooks/use-generations";
 import { saveJobExport } from "../lib/save-job-export";
 import { formatBytes, formatNumber } from "@/lib/utils";
@@ -85,6 +86,7 @@ export function ExportHistory({ schemaId, limit }: Props): React.ReactElement {
               </div>
             </div>
             <div className="flex items-center gap-1">
+              {j.hasReport && <ReportButton jobId={j.id} name={j.schemaName} />}
               {j.status === "completed" && (
                 <Button
                   size="sm"

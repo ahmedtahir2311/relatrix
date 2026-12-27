@@ -12,7 +12,9 @@ relatrix/
 │   ├── web/     @relatrix/web  Next.js 16 frontend          (http://localhost:3000)
 │   └── api/     @relatrix/api  NestJS API + WebSocket server (http://localhost:3001/api); layout in AGENTS.md
 ├── packages/
-│   └── contracts/   what the API and the web app agree on (see AGENTS.md)
+│   ├── contracts/   what the API and the web app agree on (see AGENTS.md)
+│   ├── engine/      turns a design into rows, SQL and code
+│   └── cli/         the relatrix command: fills a database from a recipe
 ├── design/      logo, icons, social images and the palette  (design/README.md)
 ├── infra/       local Postgres + Redis, helper scripts        (infra/README.md)
 └── docs/        architecture, security model, guides, decisions (docs/README.md)
@@ -58,7 +60,7 @@ Run from the repository root. Turborepo runs each task in every app that defines
 | `pnpm typecheck` | Type-check both apps |
 | `pnpm test` | Unit tests for both apps (Vitest for web, Jest for API) |
 | `pnpm test:integration` | Tests of the running API. Needs `pnpm services:up` |
-| `pnpm services:up` / `services:down` / `services:logs` | Start, stop or follow local Postgres and Redis |
+| `pnpm services:up` / `services:down` / `services:logs` | Start, stop or follow local Postgres, Redis and the sandbox |
 | `pnpm services:mysql` | Start MySQL too, for the MySQL integration tests |
 | `pnpm secrets:gen` | Print a new `JWT_SECRET` and `ENCRYPTION_KEY` |
 | `pnpm design:export` | Render the design sources and update the web app's icons |
@@ -74,7 +76,7 @@ They create two databases, `relatrix_test` and `relatrix_test_target`, and empty
 TEST_REDIS_URL=redis://localhost:6381/15 pnpm test:integration
 ```
 
-`TEST_DATABASE_URL` does the same for Postgres. Its database name must end in `_test`.
+`TEST_DATABASE_URL` does the same for Postgres, and `TEST_SANDBOX_URL` for the sandbox. The database name must end in `_test`.
 
 The MySQL tests are skipped unless `TEST_MYSQL_URL` says where a server is. CI always runs them.
 

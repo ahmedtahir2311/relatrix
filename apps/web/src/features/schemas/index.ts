@@ -8,6 +8,7 @@ export {
   useDeleteSchema,
   useSchema,
   useSchemasList,
+  useSchemaVersions,
   useValidateSchema,
 } from "./hooks/use-schemas";
 export { useSchemaEditorStore } from "./stores/schema.store";

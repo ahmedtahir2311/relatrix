@@ -42,6 +42,25 @@ services:
       timeout: 5s
       retries: 10
 
+  # Throwaway databases for rehearsals, query tests and tenant checks. Users'
+  # SQL runs here, so it is a server of its own. Keeps nothing.
+  sandbox:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: password
+    # Speed over safety: nothing here has to survive a crash
+    command: ["postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off", "-c", "max_wal_size=2GB"]
+    ports:
+      - "127.0.0.1:${SANDBOX_PORT:-5440}:5432"
+    tmpfs:
+      - /var/lib/postgresql/data:size=6g
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   # Only for the MySQL integration tests: pnpm services:mysql. Keeps nothing.
   mysql:
     image: mysql:9

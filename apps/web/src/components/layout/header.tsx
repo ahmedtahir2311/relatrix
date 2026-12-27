@@ -30,6 +30,8 @@ const SECTIONS: Record<string, string> = {
   generations: "Generations",
   connections: "Connections",
   sql: "SQL Editor",
+  lab: "Lab",
+  recipes: "Recipes",
   account: "Account",
 };
 
@@ -44,6 +46,9 @@ function crumbsFor(pathname: string, schemaName: string): Crumb[] {
   if (section === "schemas" && id) crumbs.push({ label: schemaName, href: `/schemas/${id}` });
   if (section === "schemas" && sub === "generate") crumbs.push({ label: "Generate" });
   if (section === "generations" && id === "progress") crumbs.push({ label: "Progress" });
+
+  // There is no list of recipes to go to
+  if (section === "recipes") return [crumbs[0], { label: "Shared recipe" }];
 
   // The last one is the current page, not a link
   return crumbs.map((c, i) => (i === crumbs.length - 1 ? { label: c.label } : c));

@@ -5,20 +5,13 @@ import { and, eq, ne } from 'drizzle-orm';
 import { reportError } from '../../common/error-tracking';
 import { DrizzleService } from '../../database/drizzle.service';
 import { generationJobs, dbConnections } from '../../database/schema';
-import type { GenerationJobConfig } from '@relatrix/contracts';
+import type { DbDialect, GenerationJobConfig, RefusalCheck } from '@relatrix/contracts';
+import type { IDbDriver } from '../../integrations/target-db/db-driver.interface';
 import type { StoredExportInfo } from '../../database/schema/generation-jobs';
 import { DbDriverFactory } from '../../integrations/target-db/db-driver.factory';
 import { GenerationGateway } from './generation.gateway';
 import { GENERATION_QUEUE, type GenerationJobData } from './generation.queue';
-import {
-  FakerEngine,
-  TableDef,
-  RelationshipDef,
-  GeneratedData,
-  topologicalSort,
-  formatSQL,
-  formatCSV,
-} from './faker/faker.engine';
+import { FactError, formatCSV, formatSQL, generateTables, topologicalSort, type GeneratedData, type TableDef } from '@relatrix/engine';
 
 @Processor(GENERATION_QUEUE)
 export class GenerationProcessor extends WorkerHost {
@@ -51,52 +44,25 @@ export class GenerationProcessor extends WorkerHost {
 
       if (!schema) throw new Error(`Schema ${config.schemaId} not found`);
 
-      const tableDefs: TableDef[] = schema.tables.map((t) => ({
-        id: t.id,
-        name: t.name,
-        displayName: t.displayName,
-        columns: t.columns.map((c) => ({
-          id: c.id,
-          name: c.name,
-          dataType: c.dataType,
-          isPrimaryKey: c.isPrimaryKey,
-          isNullable: c.isNullable,
-          isUnique: c.isUnique,
-          isForeignKey: c.isForeignKey,
-          defaultValue: c.defaultValue,
-          fakerProvider: c.fakerProvider,
-          position: c.position,
-        })),
-      }));
-
-      const relDefs: RelationshipDef[] = schema.relationships.map((r) => ({
-        sourceTableId: r.sourceTableId,
-        sourceColumnId: r.sourceColumnId,
-        targetTableId: r.targetTableId,
-        targetColumnId: r.targetColumnId,
-        relationshipType: r.relationshipType,
-        minCardinality: r.minCardinality,
-        maxCardinality: r.maxCardinality,
-      }));
-
-      const sortedTables = topologicalSort(tableDefs, relDefs);
-      const allTablesMap = new Map(tableDefs.map((t) => [t.id, t]));
-
-      const totalRows = sortedTables.reduce(
-        (sum, t) => sum + (config.tableRowCounts[t.id] ?? config.batchSize),
-        0,
-      );
-
-      const engine = new FakerEngine(config.seed, config.locale, { realistic: config.realistic ?? false });
-      const generatedData: GeneratedData = new Map();
+      const rowsOf = (tableId: string): number => config.tableRowCounts[tableId] ?? config.batchSize;
+      const sortedTables = topologicalSort(schema.tables, schema.relationships);
+      const totalRows = sortedTables.reduce((sum, t) => sum + rowsOf(t.id), 0);
       let totalGenerated = 0;
 
       // ── Generation phase ────────────────────────────────────────────────────
-      for (const table of sortedTables) {
-        const count = config.tableRowCounts[table.id] ?? config.batchSize;
-        const rows = engine.generateTable(table, count, allTablesMap, generatedData, relDefs);
-        generatedData.set(table.id, rows);
-        totalGenerated += rows.length;
+      const steps = generateTables(schema, {
+        rows: Object.fromEntries(sortedTables.map((t) => [t.id, rowsOf(t.id)])),
+        seed: config.seed,
+        locale: config.locale,
+        today: config.today ? new Date(config.today) : undefined,
+        realistic: config.realistic ?? false,
+        difficult: config.difficult,
+        facts: config.facts,
+      });
+      let step = steps.next();
+      while (!step.done) {
+        const { table, rows } = step.value;
+        totalGenerated += rows;
 
         this.gateway.emitProgress(jobId, {
           stage: 'generating',
@@ -108,9 +74,11 @@ export class GenerationProcessor extends WorkerHost {
         });
 
         if (!(await this.patchJob(jobId, { rowsGenerated: totalGenerated }))) return;
+        step = steps.next();
       }
-
-      engine.finish(sortedTables, relDefs, generatedData);
+      const { data: generatedData, report } = step.value;
+      // Rows that a fact enters twice come on top
+      totalGenerated = [...generatedData.values()].reduce((sum, rows) => sum + rows.length, 0);
 
       // ── Export phase ────────────────────────────────────────────────────────
       this.gateway.emitProgress(jobId, {
@@ -120,19 +88,22 @@ export class GenerationProcessor extends WorkerHost {
         percentComplete: 95,
       });
 
-      const exportInfo = await this.buildExport(
+      const { dialect, checks, ...exportInfo } = await this.buildExport(
         config,
         sortedTables,
         generatedData,
         schemaName,
         jobId,
         userId,
+        (forDialect) => report(forDialect).refusals,
       );
+      const made = config.facts?.length || config.difficult ? { ...report(dialect), ...(checks && { refusals: checks }) } : null;
 
       const saved = await this.patchJob(jobId, {
         status: 'completed',
         rowsGenerated: totalGenerated,
         exportInfo,
+        report: made,
         completedAt: new Date(),
       });
       if (!saved) return;
@@ -142,7 +113,8 @@ export class GenerationProcessor extends WorkerHost {
     } catch (err) {
       const message = (err as Error).message;
       this.logger.error(`Job ${jobId} failed: ${message}`);
-      reportError(err);
+      // A fact that can't be true is for the user to change
+      if (!(err instanceof FactError)) reportError(err);
       await this.patchJob(jobId, {
         status: 'failed',
         errorInfo: { code: 'GENERATION_ERROR', message },
@@ -160,14 +132,17 @@ export class GenerationProcessor extends WorkerHost {
     schemaName: string,
     jobId: string,
     userId: string,
-  ): Promise<StoredExportInfo> {
+    refusals: (dialect: DbDialect) => RefusalCheck[],
+  ): Promise<StoredExportInfo & { dialect: DbDialect; checks?: RefusalCheck[] }> {
+    const dialect = config.dialect ?? 'postgresql';
     const ts = new Date().toISOString().replace(/[:.]/g, '-');
     const baseName = `${schemaName.replace(/\s+/g, '_')}_${ts}`;
     const downloadUrl = `/api/generation/jobs/${jobId}/export`;
 
     if (config.exportFormat === 'SQL') {
-      const sql = formatSQL(tables, data, config.dialect);
+      const sql = formatSQL(tables, data, dialect);
       return {
+        dialect,
         format: 'SQL',
         fileName: `${baseName}.sql`,
         fileSizeBytes: Buffer.byteLength(sql, 'utf8'),
@@ -181,6 +156,7 @@ export class GenerationProcessor extends WorkerHost {
       for (const t of tables) json[t.name] = data.get(t.id) ?? [];
       const jsonStr = JSON.stringify(json);
       return {
+        dialect,
         format: 'JSON',
         fileName: `${baseName}.json`,
         fileSizeBytes: Buffer.byteLength(jsonStr, 'utf8'),
@@ -198,6 +174,7 @@ export class GenerationProcessor extends WorkerHost {
         totalSize += Buffer.byteLength(content, 'utf8');
       }
       return {
+        dialect,
         format: 'CSV',
         fileName: `${baseName}.csv`,
         fileSizeBytes: totalSize,
@@ -226,14 +203,18 @@ export class GenerationProcessor extends WorkerHost {
 
       const driver = await this.driverFactory.createFromConnection(conn);
       const sql = formatSQL(tables, data, conn.dialect);
+      let checks: RefusalCheck[];
       try {
         await driver.executeSql(sql);
+        checks = await tryRefusals(driver, refusals(conn.dialect));
       } finally {
         await driver.disconnect().catch(() => undefined);
       }
 
       const rowsInserted = tables.reduce((s, t) => s + (data.get(t.id)?.length ?? 0), 0);
       return {
+        dialect: conn.dialect,
+        checks,
         format: 'DIRECT_SEED',
         fileName: '',
         fileSizeBytes: 0,
@@ -258,4 +239,20 @@ export class GenerationProcessor extends WorkerHost {
       .returning({ id: generationJobs.id });
     return updated.length > 0;
   }
+}
+
+/** Tries each row the database should refuse, and takes it out again if it does not. */
+async function tryRefusals(driver: IDbDriver, checks: RefusalCheck[]): Promise<RefusalCheck[]> {
+  const tried: RefusalCheck[] = [];
+  for (const check of checks) {
+    try {
+      await driver.executeSql(`BEGIN;\n${check.sql}`);
+      tried.push({ ...check, refused: false });
+    } catch (err) {
+      tried.push({ ...check, refused: true, message: (err as Error).message });
+    } finally {
+      await driver.executeSql('ROLLBACK;');
+    }
+  }
+  return tried;
 }

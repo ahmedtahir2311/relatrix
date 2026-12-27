@@ -11,6 +11,8 @@ import { AuthModule } from './modules/auth/auth.module';
 import { SchemasModule } from './modules/schemas/schemas.module';
 import { ConnectionsModule } from './modules/connections/connections.module';
 import { GenerationModule } from './modules/generation/generation.module';
+import { RecipesModule } from './modules/recipes/recipes.module';
+import { LabModule } from './modules/lab/lab.module';
 import { MigrationModule } from './modules/migration/migration.module';
 import { JwtAuthGuard } from './common/auth/jwt-auth.guard';
 import { throttlerOptions } from './common/security/throttler.config';
@@ -39,6 +41,8 @@ import { env, isDev } from './config/env';
     ConnectionsModule,
     GenerationModule,
     MigrationModule,
+    RecipesModule,
+    LabModule,
   ],
   providers: [
     // Rate limiter runs first — fail fast before auth processing

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { canReference } from './common';
 import { layoutTables } from './layout';
+import { startGenerationSchema } from './generation';
+import { startLabRunSchema } from './lab';
+import { recipeSchema } from './recipes';
 import { compareSchemaSchema, updateDatabaseSchema } from './migration';
 import { createSchemaSchema, replaceSchemaSchema } from './schemas';
 import { SCHEMA_TEMPLATES, buildTemplate, type SchemaTemplate } from './templates';
@@ -71,5 +74,40 @@ describe('comparing and updating', () => {
   });
   it('never allows data loss by default', () => {
     expect(updateDatabaseSchema.parse({ schemaId: id, connectionId: id, fingerprint: 'x' }).allowDataLoss).toBe(false);
+  });
+});
+
+describe('facts, recipes and lab runs', () => {
+  const id = '3f1c2a4e-8b7d-4c3a-9e1f-2a6b5c4d3e2f';
+  const accepts = (schema: { safeParse: (v: unknown) => { success: boolean } }, value: object): boolean => schema.safeParse(value).success;
+
+  it('facts need realistic rows, without difficult ones', () => {
+    const facts = [{ type: 'missing_day', tableId: id }];
+    expect(accepts(startGenerationSchema, { schemaId: id, facts })).toBe(true);
+    expect(accepts(startGenerationSchema, { schemaId: id, facts, realistic: false })).toBe(false);
+    expect(accepts(startGenerationSchema, { schemaId: id, facts, difficult: 5 })).toBe(false);
+    expect(accepts(startGenerationSchema, { schemaId: id, facts: Array(11).fill(facts[0]) })).toBe(false);
+  });
+
+  it('a rehearsal starts from one thing', () => {
+    const run = (extra: object) => accepts(startLabRunSchema, { kind: 'rehearsal', schemaId: id, ...extra });
+    expect([run({ connectionId: id }), run({ versionId: id }), run({}), run({ connectionId: id, versionId: id })]).toEqual([true, true, false, false]);
+  });
+
+  it('a live run has limits', () => {
+    const run = (extra: object) => accepts(startLabRunSchema, { kind: 'live', schemaId: id, connectionId: id, ...extra });
+    expect([run({}), run({ minutes: 61 }), run({ rowsPerMinute: 601 }), run({ speed: 5 })]).toEqual([true, false, false, false]);
+  });
+
+  it('the setting that names a tenant cannot hold SQL', () => {
+    const run = (settingName: string) => accepts(startLabRunSchema, { kind: 'tenants', schemaId: id, tenantTableId: id, settingName });
+    expect([run('app.tenant_id'), run("x', true); DROP"), run('tenant')]).toEqual([true, false, false]);
+  });
+
+  it('a recipe says which day it is for', () => {
+    const recipe = { relatrix: 1, design: { name: 'x', tables: [], relationships: [] }, rows: {}, seed: 1 };
+    expect(accepts(recipeSchema, recipe)).toBe(false);
+    expect(accepts(recipeSchema, { ...recipe, today: '2026-06-15' })).toBe(true);
+    expect(accepts(recipeSchema, { ...recipe, today: 'today' })).toBe(false);
   });
 });

@@ -5,6 +5,7 @@ import { z, type ZodType } from "zod";
 import { validateSchema } from "@/features/schemas";
 import { getMockDb, type MockVersion } from "./db";
 import { compareDesigns } from "./compare";
+import { labHandlers, makeReport, recipeHandlers } from "./lab";
 import {
   buildTemplate,
   compareSchemaSchema,
@@ -709,6 +710,7 @@ export const handlers = [
       estimate: null,
       exportInfo: null,
       errorInfo: null,
+      hasReport: cfg.facts.length > 0 || cfg.difficult > 0,
       createdAt: new Date().toISOString(),
       startedAt: null,
       completedAt: null,
@@ -725,6 +727,15 @@ export const handlers = [
     job.status = "cancelled";
     return ok({ id: job.id, status: job.status });
   }),
+
+  http.get("/api/generation/jobs/:id/report", ({ params }) => {
+    const job = getMockDb().jobs.find((j) => j.id === params.id);
+    if (!job?.hasReport) return fail("NOT_FOUND", "This job has no report", 404);
+    return ok(makeReport(job));
+  }),
+
+  ...labHandlers,
+  ...recipeHandlers,
 
   http.get("/api/generation/jobs/:id/export", ({ params }) => {
     const job = getMockDb().jobs.find((j) => j.id === params.id);

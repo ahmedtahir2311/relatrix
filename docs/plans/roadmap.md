@@ -18,29 +18,17 @@ Status: `idea` (not designed yet) · `designing` · `building` · `done`
 | U1 | **Schemas that keep evolving** | Import a live database, edit it on the canvas, see what changed, and get a safe `ALTER` migration | `done` |
 | U2 | **Data that behaves like a real business** | Test data whose rows agree with each other, not random values per column | `done` |
 | U3 | **Describe an app, get a database** | AI drafts the schema and matching test data from a sentence | `idea` |
-| U4 | **Test data with an answer key** | Say what should be true ("revenue grows 8% a month, 5% of customers leave") and get data where it is, plus the right answers to check a report against | `idea` |
-| U5 | **Migration rehearsal** | Run a migration on a full-size throwaway copy first: how long it takes, what it locks, what it breaks | `idea` |
-| U6 | **See next year's slow queries** | Fill the design to its future size, run your queries, and learn which ones slow down and which index fixes them | `idea` |
-| U7 | **Data that tries to break your app** | Rows chosen to find bugs: longest names, right-to-left text, leap days, parents with no children | `idea` |
-| U8 | **A database that is alive** | New orders, edits and cancellations keep arriving, at any speed, so dashboards and jobs can be tested in motion | `idea` |
-| U9 | **Tenant leak check** | Fill two tenants, sign in as one, and prove it can't reach the other's rows | `idea` |
-| U10 | **Test data as a recipe** | A small file in the repo that gives every developer and every CI run the same database | `idea` |
+| U4 | **Test data with an answer key** | Say what should be true ("revenue grows 8% a month, 5% of customers leave") and get data where it is, plus the right answers to check a report against | `done` |
+| U5 | **Migration rehearsal** | Run a migration on a full-size throwaway copy first: how long it takes, what it locks, what it breaks | `done` |
+| U6 | **See next year's slow queries** | Fill the design to its future size, run your queries, and learn which ones slow down and which index fixes them | `done` |
+| U7 | **Data that tries to break your app** | Rows chosen to find bugs: longest names, right-to-left text, leap days, parents with no children | `done` |
+| U8 | **A database that is alive** | New orders, edits and cancellations keep arriving, at any speed, so dashboards and jobs can be tested in motion | `done` |
+| U9 | **Tenant leak check** | Fill two tenants, sign in as one, and prove it can't reach the other's rows | `done` |
+| U10 | **Test data as a recipe** | A small file in the repo that gives every developer and every CI run the same database | `done` |
 | U11 | **Relatrix for AI assistants** | Coding assistants design schemas and fill test databases through Relatrix, within limits you set | `idea` |
 
-U3 would get new users started. The order of the rest is not decided; it
-depends on who Relatrix is mainly for.
-
-U4 to U11 were added in December 2026. They share one strength: Relatrix knows
-both the design and the data, so it can test one against the other. The
-suggested order is U10, U7, then U4:
-
-- **U10** is the smallest, because a job already has a seed.
-- **U7** needs little beyond today's generator.
-- **U4** is the most distinctive, and builds on U2.
-
-A quick search in December 2026 found no tool that does U4 or U8, though it
-was not a full market study. U9 and U11 exist elsewhere; their value here is
-that the design and the data are already in one place.
+Left: U3 gets new users started, and U11 lets coding assistants use Relatrix.
+Which comes first depends on who Relatrix is mainly for.
 
 ### U1. Schemas that keep evolving
 
@@ -76,75 +64,87 @@ names get plain values. U3 could help there.
 
 ### U4. Test data with an answer key
 
-A wrong total on a dashboard looks just like a right one. With random data
-nobody knows what the number should be.
+Done December 2026. In the Generate panel, under "With an answer key".
 
-- [ ] State facts about the data: growth, share of customers who leave, best seller
-- [ ] Generate rows that make those facts true, to the last cent
-- [ ] An answer key with each expected number and the SQL that proves it
-- [ ] Hidden cases to find: a duplicate payment, a fraud pattern, a missing day
+- [x] State facts about the data: growth, share of customers who leave, best seller
+- [x] Generate rows that make those facts true, to the last cent
+- [x] An answer key with each expected number and the SQL that proves it
+- [x] Hidden cases to find: a duplicate payment, a fraud pattern, a missing day
 
-Needs: U2.
+To make an amount grow exactly, the price on an order line can differ from the
+product's. The answers are for the job's own rows: an empty table is best.
 
 ### U5. Migration rehearsal
 
-A change that is instant on an empty database can block a large one for
-minutes ([an example](https://hackernoon.com/our-postgresql-migration-took-14-milliseconds-in-ci-and-19-minutes-in-production)).
+Done December 2026, for PostgreSQL. In the Lab. How it works:
+[decision 0008](../decisions/0008-sandbox-databases.md).
 
-- [ ] Create a throwaway database at the size of the real one
-- [ ] Run the migration there while other queries keep running
-- [ ] Report the time, the locks, and the rows that break a new rule
-- [ ] Suggest a safer way in steps, and rehearse the way back too
+- [x] Create a throwaway database at the size of the real one (up to 1,000,000 rows a table)
+- [x] Run the migration there while other queries keep running
+- [x] Report the time, the locks, and the rows that break a new rule
+- [x] Suggest a safer way in steps, and rehearse the way back too
 
-Needs: U1, and the two [foundations](#foundations) below.
+The Update button still runs everything at once. Running the safer steps from
+Relatrix would be the next step.
 
 ### U6. See next year's slow queries
 
-- [ ] Paste the queries the app runs, or pick them from the SQL editor
-- [ ] Measure them at 1×, 10× and 100× the rows, and draw the curve
-- [ ] Try indexes and keep only those that help, with the measured gain
-- [ ] Mark the slow tables on the canvas
+Done December 2026, on PostgreSQL. In the Lab.
 
-Needs: uneven spread from U2, or the results mislead; both foundations.
+- [x] Paste the queries the app runs, or send them from the SQL editor
+- [x] Measure them at 1×, 10× and 100× the rows, and draw the curve
+- [x] Try indexes and keep only those that help, with the measured gain
+- [x] Mark the slow tables on the canvas
+
+Every table grows alike, also ones that would stay small in real life.
 
 ### U7. Data that tries to break your app
 
-- [ ] A "difficult data" switch that mixes such rows in, at a chosen share
-- [ ] Values at the limits of each column: longest, empty, zero, largest
-- [ ] Text that breaks layouts: right-to-left, emoji, very long words
-- [ ] Dates that break code: leap days, clock changes, year ends
-- [ ] Rows the database must refuse, to prove its rules work
-- [ ] A list of which row tests what
+Done December 2026. In the Generate panel, under "Difficult".
+
+- [x] A "difficult data" switch that mixes such rows in, at a chosen share
+- [x] Values at the limits of each column: longest, empty, zero, largest
+- [x] Text that breaks layouts: right-to-left, emoji, very long words
+- [x] Dates that break code: leap days, clock changes, year ends
+- [x] Rows the database must refuse, to prove its rules work
+- [x] A list of which row tests what
 
 ### U8. A database that is alive
 
-- [ ] Describe how a record lives: an order is placed, paid, shipped, returned
-- [ ] Keep writing changes to a connected database, live or sped up
-- [ ] Set a rhythm: quiet nights, busy Fridays, a sale
-- [ ] Stop, rewind and replay from the same seed
+Done December 2026, for PostgreSQL and MySQL. In the Lab.
 
-Needs: U2. Writes to a user's database for a long time, so it needs a clear
-stop button, a time limit and a row limit.
+- [x] Describe how a record lives: an order is placed, paid, shipped, returned
+- [x] Keep writing changes to a connected database, live or sped up
+- [x] Set a rhythm: quiet nights, busy Fridays, a sale
+- [x] Stop, rewind and replay from the same seed
+
+A record's life comes from its date columns and its list of statuses. At most
+60 minutes and 600 rows a minute. It only changes rows it added itself.
 
 ### U9. Tenant leak check
 
-- [ ] Mark the column that says who owns a row
-- [ ] Fill two tenants with rows that are easy to tell apart
-- [ ] As one tenant, try to read, add, change and delete the other's rows
-- [ ] Report each leak, and write the row-level security rule that closes it
+Done December 2026. In the Lab.
 
-PostgreSQL only: MySQL has no row-level security.
-[rlsgrid](https://pypi.org/project/rlsgrid/) does this check on the command
-line.
+- [x] Say whose rows they are: choose the table of tenants, and links lead to it
+- [x] Fill two tenants with rows that are easy to tell apart
+- [x] As one tenant, try to read, add, change and delete the other's rows
+- [x] Report each leak, and write the row-level security rule that closes it
+
+PostgreSQL only: MySQL has no row-level security. It tests the policies, not
+the app: one that connects as the owner of the tables skips them.
 
 ### U10. Test data as a recipe
 
-- [ ] One file with the schema version, the row counts, the language and the seed
-- [ ] A command that fills a local or CI database from it
-- [ ] A link that opens the same schema and data for a teammate
-- [ ] Types and seed files for Prisma and Drizzle
+Done December 2026. "Save as a recipe" in the Generate panel. Why it needs no
+access key: [decision 0007](../decisions/0007-engine-package.md).
 
-Needs: access keys for programs; today only a signed-in person can use the API.
+- [x] One file with the schema version, the row counts, the language and the seed
+- [x] A command that fills a local or CI database from it
+- [x] A link that opens the same schema and data for a teammate
+- [x] Types and seed files for Prisma and Drizzle
+
+To do before others can use the command: publish it on npm. The Prisma files are
+for Prisma 6; version 7 moved the database address out of the schema.
 
 ### U11. Relatrix for AI assistants
 
@@ -153,17 +153,16 @@ Needs: access keys for programs; today only a signed-in person can use the API.
 - [ ] Limits per key: which schemas and which connections, read-only by default
 - [ ] A log of what each assistant did
 
-Needs: access keys, as in U10. Tonic and Delphix offer MCP servers for test
+Needs: access keys for programs; today only a signed-in person can use the
+API. Tonic and Delphix offer MCP servers for test
 data.
 
 ### Foundations
 
-Two pieces of work that several ideas wait for.
-
-- **Throwaway databases** (U5, U6; useful for U9). Relatrix would run them
-  itself, apart from its own database, with limits on time, size and cost.
-- **Large data** (U5, U6). A job makes at most 10,000 rows per table today and
-  keeps its export in a database row. Both have to change.
+- **Throwaway databases**: done, for PostgreSQL. They need a server
+  (`SANDBOX_DATABASE_URL`).
+- **Large data**: done for throwaway databases only. A generation job still
+  makes at most 10,000 rows a table and keeps its export in a database row.
 
 ## Unfinished
 
@@ -184,10 +183,6 @@ Two pieces of work that several ideas wait for.
 
 Found while fixing the above, not started.
 
-- One-to-one relationships: two generated children can get the same parent,
-  so inserting fails if the foreign key is unique.
-- After a direct seed into PostgreSQL, a `SERIAL` column's counter still
-  starts at 1, so the next normal insert can hit an existing number.
 - SQL typed into the schema editor: table-level `PRIMARY KEY`, `UNIQUE` and
   `FOREIGN KEY` lines are skipped without a message.
 - If renewing the session fails because the network is down, the user is

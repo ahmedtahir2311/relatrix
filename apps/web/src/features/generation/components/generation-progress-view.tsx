@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Activity, ArrowLeft, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { JobReport } from "./report-dialog";
 import { ProgressConsole } from "./progress-console";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useGeneration } from "../hooks/use-generations";
@@ -33,7 +34,7 @@ interface Props {
 export function GenerationProgressView({ schemaId, jobId, backHref, backLabel, emptyStateHint, emptyStateCtaLabel }: Props): React.ReactElement {
   const status = useGenerationStore((s) => s.status);
   // Links from the header and toasts carry only the job ID
-  const job = useGeneration(schemaId ? undefined : (jobId ?? undefined));
+  const job = useGeneration(jobId ?? undefined);
   const ownerId = schemaId ?? job.data?.schemaId ?? undefined;
   const schema = useSchema(ownerId);
 
@@ -58,6 +59,7 @@ export function GenerationProgressView({ schemaId, jobId, backHref, backLabel, e
             </span>
           )}
         </div>
+        {jobId && status === "completed" && <JobReport jobId={jobId} name={schema.data?.name ?? "job"} />}
         {/* A failed job can't be resumed: start another from the schema */}
         {status === "failed" && (
           <Button asChild size="sm" variant="outline">

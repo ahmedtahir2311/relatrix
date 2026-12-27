@@ -22,7 +22,7 @@ export type ArchiveTableDto = z.output<typeof archiveTableSchema>;      // what 
   or for the forms' messages.
 
 `pnpm dev` rebuilds the package on change. When running one app's script
-directly, run `pnpm --filter @relatrix/contracts build` first.
+directly, run `pnpm --filter @relatrix/contracts --filter @relatrix/engine build` first.
 
 ## 2. API (`apps/api/src/modules/<module>`)
 

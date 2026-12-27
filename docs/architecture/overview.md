@@ -15,6 +15,7 @@ browser ──HTTP──▶ apps/web (Next.js 16)
       /generation           │                            BullMQ queue
                             └──▶ users' databases (PostgreSQL / MySQL)
                                  only through DbDriverFactory
+                            └──▶ sandbox (PostgreSQL)   throwaway databases, a server of its own
 ```
 
 | Part | Where | What it does |
@@ -22,6 +23,8 @@ browser ──HTTP──▶ apps/web (Next.js 16)
 | Web app | `apps/web` | The UI. Talks to the API over HTTP and, for generation progress, Socket.IO. Can run against an in-browser mock API (MSW) with `NEXT_PUBLIC_ENABLE_MOCKS=true`. |
 | API | `apps/api` | One NestJS process (a modular monolith): REST under `/api`, a Socket.IO namespace, and the BullMQ worker. Swagger at `/api/docs` in development and staging. |
 | Contracts | `packages/contracts` | Request schemas (Zod), response types, the response envelope and the WebSocket events. Both apps import it, so they can't disagree about the API. |
+| Engine | `packages/engine` | Turns a design into rows, SQL, answer keys, timelines and Prisma or Drizzle files. Opens no connections. Used by the API and the command. |
+| Command | `packages/cli` | `relatrix`: fills a database from a recipe file, without the API. |
 | Design | `design` | Logo, icons and social images, and the script that exports them. |
 | Infra | `infra` | Local Postgres and Redis, and helper scripts. |
 
@@ -38,10 +41,12 @@ service and presenter, and an `index.ts` that is its only public entry.
 | `connections` | Saved connections to users' databases: test, query, reveal credentials. |
 | `generation` | Data generation jobs: queued in BullMQ, progress over Socket.IO, exports (SQL, JSON, CSV). |
 | `migration` | Builds `CREATE TABLE` SQL from a schema and either returns it as a file or applies it to a saved connection. Compares a schema with a database or a kept version, and updates the database with `ALTER` statements. Runs inside the request. |
+| `recipes` | Recipes shared by link, and Prisma and Drizzle files. |
+| `lab` | Background runs with a report: migration rehearsals, query tests and tenant checks in a throwaway database, and live data in a user's own. Two BullMQ queues. |
 | `health` | `GET /api/health`: database and Redis status. Public. |
 
 Shared code sits beside the modules: `common/` (auth guard, crypto, filters,
-pipes), `integrations/` (users' databases, email), `database/` (Drizzle
+pipes), `integrations/` (users' databases, the sandbox, email), `database/` (Drizzle
 schema and migrations), `redis/`, `config/` (environment, validated at
 startup). The import rules between them are in [AGENTS.md](../../AGENTS.md)
 and enforced by `pnpm lint`.
@@ -49,7 +54,7 @@ and enforced by `pnpm lint`.
 ## Web features
 
 `apps/web/src/features/<name>` mirrors the API modules: `auth`, `schemas`,
-`connections`, `generation`, `migration`. Each has `api/` (calls typed with
+`connections`, `generation`, `migration`, `recipes`, `lab`. Each has `api/` (calls typed with
 `@relatrix/contracts`), `hooks/` (TanStack Query), `components/`, `stores/`
 (zustand) and `lib/`, and exports its public pieces from `index.ts`. Routes
 in `src/app` only compose features. `marketing` is the exception: it holds
@@ -103,15 +108,29 @@ Why it works this way: [decision 0006](../decisions/0006-updating-databases.md).
    estimate says where it changed them.
 2. `GenerationProcessor` builds rows with Faker in dependency order (parents
    before children), then writes the export or, for direct seeding, inserts
-   into the user's database. With `realistic` on, `faker/parents.ts` spreads
-   children unevenly within their limits, and `faker/realism.ts` puts dates in
-   order and adds up totals. It goes by column names, and never changes a
+   into the user's database. The rules are in
+   `packages/engine/src/generate`: `parents.ts` spreads children unevenly within
+   their limits, `realism.ts` puts dates in order and adds up totals, `facts.ts`
+   makes the user's facts true, `difficult.ts` mixes in values that break things. It goes by column names, and never changes a
    column whose fake data the user chose.
 3. Progress goes out on the `generation` Socket.IO namespace to the job's
    room. Clients join it with `subscribe`; the gateway checks that the job is
    theirs.
-4. The export is stored with the job and downloaded from
+4. What the rows contain, such as an answer key, is stored as the job's report
+   (`GET /api/generation/jobs/:id/report`).
+5. The export is stored with the job and downloaded from
    `GET /api/generation/jobs/:id/export` with the access token.
+
+## A lab run, end to end
+
+1. `POST /api/lab/runs` stores a run and queues it. A user has at most one of
+   each kind at a time.
+2. `LabProcessor` asks `SandboxService` for a throwaway database, fills it and
+   does the work (`modules/lab/runs`). `LiveProcessor` instead writes to the
+   user's database, a change at a time, from a story worked out beforehand.
+3. The page asks for the run every second. A stopped run is noticed at its next
+   step, and a server that stops ends its runs first.
+4. A live run stores its script, so its rows can be found and deleted again.
 
 ## Errors
 
@@ -122,7 +141,7 @@ the [security model](../security/security-model.md#error-tracking).
 ## Data stores
 
 - **PostgreSQL** (Drizzle, `apps/api/src/database`): users, schemas, tables,
-  columns, relationships, kept versions, saved connections (passwords encrypted with
+  columns, relationships, kept versions, shared recipes, lab runs, saved connections (passwords encrypted with
   AES-256-GCM), generation and migration jobs, reset tokens.
 - **Redis**: refresh-token records (`rt:<id>`), signed-out access tokens
   (`bl:<id>`) and the BullMQ queue. Losing Redis signs everyone out and drops

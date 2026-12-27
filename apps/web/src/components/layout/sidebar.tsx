@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Image from "next/image";
-import { Database, LayoutDashboard, Layers, PlugZap, Sparkles, Terminal } from "lucide-react";
+import { Database, FlaskConical, LayoutDashboard, Layers, PlugZap, Sparkles, Terminal } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSchemasList } from "@/features/schemas";
 
@@ -11,6 +11,7 @@ const NAV = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/schemas", label: "Schemas", icon: Layers },
   { href: "/generations", label: "Generations", icon: Sparkles },
+  { href: "/lab", label: "Lab", icon: FlaskConical },
   { href: "/connections", label: "Connections", icon: PlugZap },
   { href: "/sql", label: "SQL Editor", icon: Terminal },
 ];

@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { CircleAlert, CircleCheck, Loader2, Play, Plug, Terminal } from "lucide-react";
+import { CircleAlert, CircleCheck, Gauge, Loader2, Play, Plug, Terminal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CodeEditor } from "@/components/ui/code-editor";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -10,6 +11,7 @@ import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { ErrorState } from "@/components/ui/error-state";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { dialectLabel, useConnectionsList, useExecuteQuery } from "@/features/connections";
+import { useLabStore } from "@/features/lab";
 import { cn, plural } from "@/lib/utils";
 import type { QueryResult } from "@relatrix/contracts";
 
@@ -21,6 +23,7 @@ FROM users
 LIMIT 20;`;
 
 export default function SqlPage(): React.ReactElement {
+  const router = useRouter();
   const [connectionId, setConnectionId] = useState("");
   const [sql, setSql] = useState("");
   const connections = useConnectionsList();
@@ -28,6 +31,11 @@ export default function SqlPage(): React.ReactElement {
 
   const selected = connections.data?.find((c) => c.id === connectionId);
   const canRun = selected !== undefined && sql.trim() !== "" && !query.isPending;
+
+  const testAtScale = (): void => {
+    useLabStore.getState().addQuery(sql.trim());
+    router.push("/lab?kind=queries");
+  };
 
   const run = (): void => {
     if (canRun) query.mutate({ id: connectionId, sql: sql.trim() });
@@ -60,6 +68,10 @@ export default function SqlPage(): React.ReactElement {
               disabled={query.isPending || (!sql && !query.data && !query.error)}
             >
               Clear
+            </Button>
+            <Button variant="ghost" onClick={testAtScale} disabled={!sql.trim()}>
+              <Gauge aria-hidden="true" />
+              Test on more data
             </Button>
             <Button onClick={run} disabled={!canRun} title="Ctrl/⌘ + Enter">
               {query.isPending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Play aria-hidden="true" />}

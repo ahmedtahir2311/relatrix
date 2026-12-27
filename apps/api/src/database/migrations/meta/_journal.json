@@ -36,6 +36,20 @@
       "when": 1798285425547,
       "tag": "0004_schema_versions",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798307853744,
+      "tag": "0005_reports_and_recipes",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798308618023,
+      "tag": "0006_lab_runs",
+      "breakpoints": true
     }
   ]
 }

@@ -13,6 +13,8 @@ write a new record that supersedes the old one, and mark the old one
 | [0004](0004-nestjs-11-commonjs.md) | Stay on NestJS 11 (CommonJS) for now | Accepted |
 | [0005](0005-token-versioning.md) | End sessions with a per-user token version | Accepted |
 | [0006](0006-updating-databases.md) | Update databases by comparing, and remember what was applied | Accepted |
+| [0007](0007-engine-package.md) | The generator and the SQL builders are a package | Accepted |
+| [0008](0008-sandbox-databases.md) | Throwaway databases on a PostgreSQL server of their own | Accepted |
 
 ## Template
 

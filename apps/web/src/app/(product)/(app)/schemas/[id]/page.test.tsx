@@ -27,7 +27,7 @@ beforeEach(() => {
 });
 
 async function open(reply: (c: RecordedCall) => Response | undefined = () => undefined) {
-  const { calls, handler } = recordCalls((c) => reply(c) ?? ok(c.path === "/connections" ? [] : { ...shop() }));
+  const { calls, handler } = recordCalls((c) => reply(c) ?? ok(c.path === "/connections" || c.path.startsWith("/lab/runs") ? [] : { ...shop() }));
   server.use(handler);
   const params = Promise.resolve({ id: "s" });
   await act(async () => { renderUi(<Suspense><SchemaEditorPage params={params} /></Suspense>); });
@@ -91,6 +91,13 @@ describe("schema editor", () => {
     expect(openDrawers()).toEqual(["SQL"]);
     key({ key: "Enter", ctrlKey: true });
     expect(openDrawers()).toEqual(["Generate"]);
+  });
+
+  it("marks the tables that a query test found slow", async () => {
+    const report = { kind: "queries", slowTableIds: ["orders"], sizes: [], queries: [], indexes: [], timeLimitMs: 1 };
+    await open((c) => (c.path.startsWith("/lab/runs") ? ok([{ id: "r", kind: "queries", status: "running", report: null }, { id: "q", kind: "queries", status: "completed", report }]) : undefined));
+    await ready();
+    expect(await screen.findAllByText("slow")).toHaveLength(1);
   });
 
   it("reports what the API's validator found", async () => {

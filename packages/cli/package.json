@@ -1,0 +1,32 @@
+{
+  "name": "@relatrix/cli",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The relatrix command: fills a database from a recipe file.",
+  "bin": {
+    "relatrix": "./bin/relatrix.js"
+  },
+  "files": [
+    "bin",
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run --globals src",
+    "test:integration": "vitest run --globals test"
+  },
+  "dependencies": {
+    "@relatrix/contracts": "workspace:*",
+    "@relatrix/engine": "workspace:*",
+    "mysql2": "^3.27.0",
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  }
+}

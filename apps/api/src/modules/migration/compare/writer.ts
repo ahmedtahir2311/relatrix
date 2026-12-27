@@ -1,8 +1,6 @@
 import type { DataType, DbDialect } from '@relatrix/contracts';
 import type { DbColumn, DbForeignKey, DbKey } from '../../../integrations/target-db/db-snapshot';
-import * as mysql from '../sql-builder/mysql.builder';
-import * as postgres from '../sql-builder/postgres.builder';
-import type { ColumnDef, TableDef } from '../sql-builder';
+import { mysqlBuilder as mysql, postgresBuilder as postgres, type ColumnDef, type TableDef } from '@relatrix/engine';
 
 /** What a column that is already in the database has to become. */
 export interface ColumnUpdate {

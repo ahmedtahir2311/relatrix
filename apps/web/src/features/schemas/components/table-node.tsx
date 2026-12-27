@@ -14,6 +14,8 @@ export interface TableNodeData {
   table: Table;
   selected?: boolean;
   rowCount: number;
+  /** A query test read all of it, slowly. */
+  slow?: boolean;
   onRowCountChange: (n: number) => void;
   onAddColumn: (payload: { name: string; dataType: DataType; isPrimaryKey: boolean }) => void;
 }
@@ -79,6 +81,7 @@ function TableNodeImpl({ data, selected }: NodeProps<TableNodeData>): React.Reac
         <div className="flex items-center gap-2">
           <div className="h-2 w-2 rounded-full" style={{ backgroundColor: table.color }} />
           <span className="font-mono text-xs font-semibold">{table.name}</span>
+          {data.slow && <span title="A tested query reads this whole table. See the Lab." className="rounded bg-warn/15 px-1.5 text-[11px] text-warn">slow</span>}
         </div>
         <div className="flex items-center gap-2">
                     {editingRowCount ? (

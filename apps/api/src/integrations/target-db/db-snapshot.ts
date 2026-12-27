@@ -56,7 +56,7 @@ export interface DbForeignKey {
 }
 
 /** Reads the tables of the database the driver is connected to. Changes nothing. */
-export async function readSnapshot(driver: IDbDriver, dialect: DbDialect): Promise<DbSnapshot> {
+export async function readSnapshot(driver: Pick<IDbDriver, 'executeQuery'>, dialect: DbDialect): Promise<DbSnapshot> {
   const query = async <T>(sql: string): Promise<T[]> => (await driver.executeQuery(sql)).rows as T[];
   return { dialect, tables: dialect === 'postgresql' ? await readPostgres(query) : await readMysql(query) };
 }

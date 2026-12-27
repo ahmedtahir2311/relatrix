@@ -49,7 +49,7 @@ export const job = (overrides: Partial<GenerationJob> = {}): GenerationJob => ({
   id: "j1", schemaId: "s", schemaName: "shop", status: "running",
   config: { schemaId: "s", tableRowCounts: {}, seed: 1, batchSize: 10, locale: "en", exportFormat: "SQL" },
   estimate: { totalRows: 20, perTable: { users: 10, orders: 10 }, estimatedDurationMs: 1, estimatedSizeBytes: 1, insertOrder: ["users", "orders"] },
-  rowsGenerated: 0, rowsEstimated: 20, exportInfo: null, errorInfo: null, createdAt: now, startedAt: now, completedAt: null,
+  rowsGenerated: 0, rowsEstimated: 20, exportInfo: null, errorInfo: null, hasReport: false, createdAt: now, startedAt: now, completedAt: null,
   ...overrides,
 });
 

@@ -3,13 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown, ChevronRight, Database, FileCode2, FileJson, FileSpreadsheet, Play, Sparkles } from "lucide-react";
+import { ChevronDown, ChevronRight, Database, FileCode2, FileJson, FileSpreadsheet, Play, ScrollText, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
-import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -27,6 +26,10 @@ import { DEFAULT_BATCH_SIZE, DEFAULT_SEED } from "../lib/constants";
 import { formatBytes, formatDuration, formatNumber } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import { RowCountWarnings } from "./row-count-warnings";
+import { DataKindPicker, kindOf, type DataKind } from "./data-kind-picker";
+import { FactsEditor } from "./facts-editor";
+import { RecipeDialog } from "./recipe-dialog";
+import { isComplete, type FactDraft } from "../lib/facts";
 import { EstimateDialog } from "./estimate-dialog";
 import { GENERATION_LOCALES, MAX_ROWS_PER_TABLE } from "@relatrix/contracts";
 import type {
@@ -56,10 +59,16 @@ export function GenerationPanel({ schema, onJobStarted }: Props): React.ReactEle
   const rowCounts = useGenerationStore((s) => s.tableRowCounts);
   const setRowCount = useGenerationStore((s) => s.setTableRowCount);
 
-  const [seed, setSeed] = useState(DEFAULT_SEED);
+  const saved = useGenerationStore((s) => s.preset);
+  const preset = saved?.schemaId === schema.id ? saved.recipe : undefined;
+
+  const [seed, setSeed] = useState(preset?.seed ?? DEFAULT_SEED);
   const [batchSize, setBatchSize] = useState(DEFAULT_BATCH_SIZE);
-  const [realistic, setRealistic] = useState(true);
-  const [locale, setLocale] = useState<GenerationLocale>("en");
+  const [kind, setKind] = useState<DataKind>(() => kindOf(preset));
+  const [facts, setFacts] = useState<FactDraft[]>(() => preset?.facts ?? []);
+  const [difficult, setDifficult] = useState(preset?.difficult || 10);
+  const [locale, setLocale] = useState<GenerationLocale>(preset?.locale ?? "en");
+  const [recipeOpen, setRecipeOpen] = useState(false);
   const [dialect, setDialect] = useState<DbDialect>("postgresql");
   const [format, setFormat] = useState<ExportFormat>("SQL");
   const [connectionId, setConnectionId] = useState<string | undefined>();
@@ -77,13 +86,19 @@ export function GenerationPanel({ schema, onJobStarted }: Props): React.ReactEle
     schema.tables.map((t) => [t.id, Math.min(rowCounts[t.id] ?? 100, MAX_ROWS_PER_TABLE)]),
   );
 
+  // A fact that is still missing a choice waits for it
+  const finished = facts.filter(isComplete);
   const config: StartGenerationRequest = {
     schemaId: schema.id,
     tableRowCounts,
     seed,
     batchSize,
     locale,
-    realistic,
+    realistic: kind !== "plain",
+    difficult: kind === "difficult" ? difficult : 0,
+    facts: kind === "facts" ? finished : [],
+    // Made for the day of the recipe, so that it gives the recipe's rows
+    today: preset?.today,
     exportFormat: format,
     dialect,
     connectionId: format === "DIRECT_SEED" ? connectionId : undefined,
@@ -100,6 +115,10 @@ export function GenerationPanel({ schema, onJobStarted }: Props): React.ReactEle
 
   const validateForm = (): boolean => {
     let ok = true;
+    if (kind === "facts" && finished.length < Math.max(1, facts.length)) {
+      toast.error(facts.length === 0 ? "Add a fact first" : "Finish or remove the facts that miss a choice");
+      ok = false;
+    }
     if (batchSize < 1 || batchSize > 10_000) {
       setAdvancedOpen(true);
       setBatchError("Batch size must be between 1 and 10,000");
@@ -169,12 +188,15 @@ export function GenerationPanel({ schema, onJobStarted }: Props): React.ReactEle
         )}
       </Section>
 
-      <Switch
-        label="Realistic data"
-        hint="Dates in order, totals that add up, a few customers with most of the orders. Off: every value on its own."
-        checked={realistic}
-        onChange={(on) => { setRealistic(on); setEstimate(null); }}
-      />
+      <Section title="Kind of data">
+        <DataKindPicker value={kind} onChange={(next) => { setKind(next); setEstimate(null); }} />
+        {kind === "facts" && <FactsEditor schema={schema} facts={facts} onChange={(next) => { setFacts(next); setEstimate(null); }} />}
+        {kind === "difficult" && (
+          <Field label="Share of difficult rows, in percent" hint="The job says which rows test what, and tries rows your database must refuse." className="mt-4">
+            <NumberInput min={1} max={100} value={difficult} onCommit={setDifficult} className="tabular-nums" />
+          </Field>
+        )}
+      </Section>
 
       {/* Export format */}
       <Section title="Export format">
@@ -338,6 +360,12 @@ export function GenerationPanel({ schema, onJobStarted }: Props): React.ReactEle
           Generate
         </Button>
       </div>
+
+      <Button variant="outline" className="w-full" onClick={() => setRecipeOpen(true)} disabled={schema.tables.length === 0}>
+        <ScrollText className="h-3.5 w-3.5" />
+        Save as a recipe
+      </Button>
+      <RecipeDialog open={recipeOpen} onOpenChange={setRecipeOpen} schema={schema} settings={config} />
 
       <EstimateDialog
         open={confirmOpen}

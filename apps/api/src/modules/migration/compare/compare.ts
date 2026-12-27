@@ -1,8 +1,7 @@
 import type { ChangeRisk, DataType, SchemaChange } from '@relatrix/contracts';
 import { isExpression, sameDefault } from '../../../integrations/target-db/default-value';
 import type { DbColumn, DbForeignKey, DbKey, DbSnapshot, DbTable } from '../../../integrations/target-db/db-snapshot';
-import type { ColumnDef, TableDef } from '../sql-builder';
-import type { Design } from './design';
+import type { ColumnDef, Design, TableDef } from '@relatrix/engine';
 import { WRITERS, nativeType, type ColumnUpdate } from './writer';
 
 export interface Comparison {
@@ -115,7 +114,7 @@ export function compareDesign(wanted: Design, database: DbSnapshot, base?: Desig
     const column = from?.columns.find((c) => c.id === r.sourceColumnId);
     const refColumn = to?.columns.find((c) => c.id === r.targetColumnId);
     if (!from || !to || !column || !refColumn) continue;
-    const link = { table: from.name, column: column.name, refTable: to.name, refColumn: refColumn.name, onDelete: r.onDelete };
+    const link = { table: from.name, column: column.name, refTable: to.name, refColumn: refColumn.name, onDelete: r.onDelete ?? 'NO_ACTION' };
     links.set(linkKey(link), link);
     // Both sides of a MySQL foreign key need the same type, down to UNSIGNED and the collation
     const parent = find(db.tables, to.name)?.columns.find((c) => c.name === refColumn.name);

@@ -28,6 +28,7 @@ import {
   VersionsDrawer,
 } from "@/features/schemas";
 import { GenerationDrawer } from "@/features/generation";
+import { useSlowTables } from "@/features/lab";
 import { MigrationDrawer } from "@/features/migration";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { plural } from "@/lib/utils";
@@ -57,6 +58,7 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
   const selRelId = useSchemaEditorStore((s) => s.selectedRelationshipId);
   const clearSelection = useSchemaEditorStore((s) => s.clearSelection);
 
+  const slowTableIds = useSlowTables(id);
   const createTable = useCreateTable(id);
   const history = useSchemaHistory(schema.data);
   const { deleteTable, deleteColumn, deleteRelationship } = useSchemaDeletion(schema.data, history.undo);
@@ -210,7 +212,7 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
           />
           <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
             <ReactFlowProvider>
-              <SchemaCanvas schema={schema.data} onUndo={history.undo} />
+              <SchemaCanvas schema={schema.data} onUndo={history.undo} slowTableIds={slowTableIds} />
             </ReactFlowProvider>
             <ValidationBar schema={schema.data} />
             <SqlDrawer open={drawer === "sql"} onClose={() => setDrawer(null)} schema={schema.data} />

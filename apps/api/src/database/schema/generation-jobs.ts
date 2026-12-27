@@ -6,6 +6,7 @@ import {
   type GenerationEstimate,
   type GenerationExportInfo,
   type GenerationJobConfig,
+  type GenerationReport,
 } from '@relatrix/contracts';
 import { users } from './users';
 import { schemas } from './schemas';
@@ -28,6 +29,8 @@ export const generationJobs = pgTable('generation_jobs', {
   rowsGenerated: integer('rows_generated').notNull().default(0),
   rowsEstimated: integer('rows_estimated').notNull().default(0),
   exportInfo: jsonb('export_info').$type<StoredExportInfo>(),
+  // Only when there is something to report: facts, or difficult data
+  report: jsonb('report').$type<GenerationReport>(),
   errorInfo: jsonb('error_info').$type<GenerationErrorInfo>(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   startedAt: timestamp('started_at', { withTimezone: true }),

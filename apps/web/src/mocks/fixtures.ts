@@ -237,6 +237,7 @@ export const RECENT_JOBS: GenerationJob[] = [
     },
     estimate: null,
     errorInfo: null,
+    hasReport: false,
   },
   {
     id: id("job_002"),
@@ -261,6 +262,7 @@ export const RECENT_JOBS: GenerationJob[] = [
       code: "CONNECTION_TIMEOUT",
       message: "Could not reach staging-db.internal:5432 after 30s",
     },
+    hasReport: false,
     estimate: null,
     exportInfo: null,
   },

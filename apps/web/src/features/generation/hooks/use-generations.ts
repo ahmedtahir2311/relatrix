@@ -6,6 +6,7 @@ import {
   cancelGeneration,
   estimateGeneration,
   getGeneration,
+  getReport,
   listGenerations,
   startGeneration,
 } from "../api/generations.api";
@@ -23,6 +24,16 @@ export function useGeneration(id: string | undefined) {
     queryKey: id ? queryKeys.generation(id) : ["generations", "none"],
     queryFn: () => getGeneration(id as string).then((r) => r.data),
     enabled: Boolean(id),
+  });
+}
+
+export function useGenerationReport(id: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [...queryKeys.generation(id), "report"],
+    queryFn: () => getReport(id).then((r) => r.data),
+    enabled,
+    // A finished job never changes
+    staleTime: Infinity,
   });
 }
 

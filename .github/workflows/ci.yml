@@ -41,6 +41,12 @@ jobs:
           POSTGRES_PASSWORD: password
         ports: ["5432:5432"]
         options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+      sandbox:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: password
+        ports: ["5440:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
       redis:
         image: redis:7-alpine
         ports: ["6379:6379"]
@@ -62,7 +68,6 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @relatrix/contracts build
       - run: pnpm test:integration
 
   images:

@@ -23,7 +23,6 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@faker-js/faker": "^10.6.0",
     "@nestjs/bullmq": "^11.0.5",
     "@nestjs/common": "^11.2.14",
     "@nestjs/core": "^11.2.14",
@@ -35,6 +34,7 @@
     "@nestjs/throttler": "^6.8.0",
     "@nestjs/websockets": "^11.2.14",
     "@relatrix/contracts": "workspace:*",
+    "@relatrix/engine": "workspace:*",
     "@sentry/nestjs": "^11.29.0",
     "bcryptjs": "^3.0.3",
     "bullmq": "^5.81.6",

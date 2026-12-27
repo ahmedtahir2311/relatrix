@@ -13,7 +13,7 @@ import {
   relationships,
 } from '../../database/schema';
 import { Paginated } from '../../common/paginated';
-import { findCircularDependencies } from '../../common/utils/topological-sort';
+import { findCircularDependencies } from '@relatrix/engine';
 import {
   canReference,
   buildTemplate,

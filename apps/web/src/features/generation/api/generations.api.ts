@@ -2,6 +2,7 @@ import type {
   ApiResponse,
   GenerationEstimate,
   GenerationJob,
+  GenerationReport,
   PaginatedResponse,
   StartGenerationRequest,
 } from "@relatrix/contracts";
@@ -32,6 +33,11 @@ export async function startGeneration(
   config: StartGenerationRequest,
 ): Promise<ApiResponse<GenerationJob>> {
   const res = await apiClient.post("/generation/start", config);
+  return res.data;
+}
+
+export async function getReport(id: string): Promise<ApiResponse<GenerationReport>> {
+  const res = await apiClient.get(`/generation/jobs/${id}/report`);
   return res.data;
 }
 
