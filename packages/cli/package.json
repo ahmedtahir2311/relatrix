@@ -2,6 +2,12 @@
   "name": "@relatrix/cli",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ahmedtahir2311/relatrix.git",
+    "directory": "packages/cli"
+  },
   "description": "Fills a database from a recipe file: the relatrix command, and seed() for tests.",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

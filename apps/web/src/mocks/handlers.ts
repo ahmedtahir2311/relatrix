@@ -3,12 +3,14 @@
 import { http, HttpResponse } from "msw";
 import { z, type ZodType } from "zod";
 import { validateSchema } from "@/features/schemas";
-import { getMockDb, type MockVersion } from "./db";
+import { getMockDb, PASSWORDS, type MockUser, type MockVersion } from "./db";
+import { codeFiles } from "@relatrix/engine";
+import { estimateOf, resultOf } from "./generation";
 import { assistantHandlers } from "./assistant";
 import { accessHandlers } from "./access";
 import { compareDesigns } from "./compare";
 import { integrationHandlers } from "./integrations";
-import { labHandlers, makeReport, recipeHandlers } from "./lab";
+import { labHandlers, recipeHandlers } from "./lab";
 import {
   buildTemplate,
   compareSchemaSchema,
@@ -24,12 +26,12 @@ import {
   replaceSchemaSchema,
   saveVersionSchema,
   startGenerationSchema,
-  MAX_ROWS_PER_JOB,
   updateDatabaseSchema,
   type AuthSession,
   type ChangePasswordRequest,
   type ForgotPasswordRequest,
-  type GenerationEstimate,
+  type CodeFormat,
+  type DbDialect,
   type GenerationJob,
   type MigrationJob,
   type MigrationPreview,
@@ -130,23 +132,7 @@ function compareWithConnection(schema: Schema, connectionId: string): Response |
   return ok(compareDesigns(last?.design, schema, connection.dialect));
 }
 
-// Passwords aren't part of the public DbConnection shape (mirrors the real
-// backend, which never returns them on list/create), so the mock keeps them
-// in a side map keyed by connection id for the credentials-reveal endpoint.
-const CONNECTION_PASSWORDS = new Map<string, string>();
-
-const DUMMY_USERS = [
-  {
-    id: "user_001",
-    email: "demo@relatrix.dev",
-    password: "demo1234",
-    name: "Demo User",
-    avatarUrl: null as string | null,
-    createdAt: "2026-01-15T10:00:00Z",
-  },
-];
-
-function makeSession(user: (typeof DUMMY_USERS)[number]): AuthSession {
+function makeSession(user: MockUser): AuthSession {
   const expires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
   return {
     user: {
@@ -168,13 +154,18 @@ function userIdOf(token: string): string {
   return token.replace(/^(mock_refresh|mock|reset)_/, "").replace(/_\d+$/, "");
 }
 
+/** After a reload nobody knows the password of an account made in the demo, so any will do. */
+function isPasswordOf(user: MockUser, password: string): boolean {
+  return (PASSWORDS.get(user.id) ?? password) === password;
+}
+
 export const handlers = [
   // ── Auth ──────────────────────────────────────────────────
   http.post("/api/auth/sign-in", async ({ request }) => {
     const body = (await request.json()) as SignInRequest;
-    const found = DUMMY_USERS.find((u) => u.email.toLowerCase() === body.email.toLowerCase());
+    const found = getMockDb().users.find((u) => u.email.toLowerCase() === body.email.toLowerCase());
     if (!found) return fail("INVALID_CREDENTIALS", "No account with that email", 401);
-    if (found.password !== body.password) {
+    if (!isPasswordOf(found, body.password)) {
       return fail("INVALID_CREDENTIALS", "Incorrect password", 401);
     }
     return ok(makeSession(found), "Signed in");
@@ -182,18 +173,18 @@ export const handlers = [
 
   http.post("/api/auth/sign-up", async ({ request }) => {
     const body = (await request.json()) as SignUpRequest;
-    if (DUMMY_USERS.some((u) => u.email.toLowerCase() === body.email.toLowerCase())) {
+    if (getMockDb().users.some((u) => u.email.toLowerCase() === body.email.toLowerCase())) {
       return fail("EMAIL_TAKEN", "An account with that email already exists", 409);
     }
-    const newUser = {
+    const newUser: MockUser = {
       id: crypto.randomUUID(),
       email: body.email,
-      password: body.password,
       name: body.name,
-      avatarUrl: null as string | null,
+      avatarUrl: null,
       createdAt: new Date().toISOString(),
     };
-    DUMMY_USERS.push(newUser);
+    getMockDb().users.push(newUser);
+    PASSWORDS.set(newUser.id, body.password);
     return ok(makeSession(newUser), "Account created");
   }),
 
@@ -204,7 +195,7 @@ export const handlers = [
       return fail("INVALID_TOKEN", "Refresh token is invalid or expired", 401);
     }
     const userId = userIdOf(token);
-    const found = DUMMY_USERS.find((u) => u.id === userId);
+    const found = getMockDb().users.find((u) => u.id === userId);
     if (!found) return fail("INVALID_TOKEN", "Refresh token is invalid or expired", 401);
     return ok(makeSession(found), "Session refreshed");
   }),
@@ -216,7 +207,7 @@ export const handlers = [
     if (!auth.startsWith("Bearer ")) return fail("UNAUTHENTICATED", "No session", 401);
     const token = auth.slice(7);
     const userId = userIdOf(token);
-    const found = DUMMY_USERS.find((u) => u.id === userId);
+    const found = getMockDb().users.find((u) => u.id === userId);
     if (!found) return fail("UNAUTHENTICATED", "Session not found", 401);
     return ok({
       id: found.id,
@@ -233,11 +224,11 @@ export const handlers = [
     if (!auth.startsWith("Bearer ")) return fail("UNAUTHENTICATED", "No session", 401);
     const token = auth.slice(7);
     const userId = userIdOf(token);
-    const found = DUMMY_USERS.find((u) => u.id === userId);
+    const found = getMockDb().users.find((u) => u.id === userId);
     if (!found) return fail("UNAUTHENTICATED", "Session not found", 401);
     const body = (await request.json()) as UpdateProfileRequest;
     if (body.email && body.email.toLowerCase() !== found.email.toLowerCase()) {
-      if (DUMMY_USERS.some((u) => u.id !== found.id && u.email.toLowerCase() === body.email!.toLowerCase())) {
+      if (getMockDb().users.some((u) => u.id !== found.id && u.email.toLowerCase() === body.email!.toLowerCase())) {
         return fail("EMAIL_TAKEN", "An account with that email already exists", 409);
       }
       found.email = body.email;
@@ -259,23 +250,23 @@ export const handlers = [
     if (!auth.startsWith("Bearer ")) return fail("UNAUTHENTICATED", "No session", 401);
     const token = auth.slice(7);
     const userId = userIdOf(token);
-    const found = DUMMY_USERS.find((u) => u.id === userId);
+    const found = getMockDb().users.find((u) => u.id === userId);
     if (!found) return fail("UNAUTHENTICATED", "Session not found", 401);
     const body = (await request.json()) as ChangePasswordRequest;
-    if (body.currentPassword !== found.password) {
+    if (!isPasswordOf(found, body.currentPassword)) {
       return fail("INVALID_CREDENTIALS", "Current password is incorrect", 401);
     }
     if (body.newPassword.length < 8) {
       return fail("VALIDATION_ERROR", "New password must be at least 8 characters", 400);
     }
-    found.password = body.newPassword;
+    PASSWORDS.set(found.id, body.newPassword);
     // Like the API: other sessions end, this tab gets a new one
     return ok(makeSession(found));
   }),
 
   http.post("/api/auth/forgot-password", async ({ request }) => {
     const body = (await request.json()) as ForgotPasswordRequest;
-    const found = DUMMY_USERS.find((u) => u.email.toLowerCase() === body.email.toLowerCase());
+    const found = getMockDb().users.find((u) => u.email.toLowerCase() === body.email.toLowerCase());
     // Same answer either way, so the response doesn't reveal which emails
     // are registered. There is no email in mock mode: the link goes to the
     // browser console instead.
@@ -294,12 +285,12 @@ export const handlers = [
     if (userId === "unknown") {
       return fail("INVALID_TOKEN", "Reset link is invalid or expired", 400);
     }
-    const found = DUMMY_USERS.find((u) => u.id === userId);
+    const found = getMockDb().users.find((u) => u.id === userId);
     if (!found) return fail("INVALID_TOKEN", "Reset link is invalid or expired", 400);
     if (body.newPassword.length < 8) {
       return fail("VALIDATION_ERROR", "Password must be at least 8 characters", 400);
     }
-    found.password = body.newPassword;
+    PASSWORDS.set(found.id, body.newPassword);
     return ok({ ok: true } as const);
   }),
 
@@ -416,9 +407,8 @@ export const handlers = [
   http.get("/api/schemas/:id/code", ({ params, request }) => {
     const schema = findSchema(params.id as string);
     if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
-    const format = new URL(request.url).searchParams.get("format") ?? "code";
-    const tables = schema.tables.map((t) => `// ${t.name}: ${t.columns.map((c) => c.name).join(", ")}`);
-    return ok([{ name: `sample-${format}.txt`, content: `// Sample data. The API writes the real ${format} files.\n${tables.join("\n")}\n` }]);
+    const { searchParams } = new URL(request.url);
+    return ok(codeFiles((searchParams.get("format") ?? "prisma") as CodeFormat, schema, (searchParams.get("dialect") ?? "postgresql") as DbDialect));
   }),
 
   http.post("/api/schemas/:id/validate", ({ params }) => {
@@ -689,26 +679,8 @@ export const handlers = [
     const schema = findSchema(cfg.schemaId);
     if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
 
-    const perTable: Record<string, number> = {};
-    let total = 0;
-    schema.tables.forEach((t) => {
-      const count = cfg.tableRowCounts[t.id] ?? 100;
-      perTable[t.id] = count;
-      total += count;
-    });
-
-    if (total > MAX_ROWS_PER_JOB) return fail("BAD_REQUEST", `One job can make ${MAX_ROWS_PER_JOB} rows for all tables together`, 400);
-
-    const insertOrder = schema.tables.map((t) => t.id);
-    const estimate: GenerationEstimate = {
-      totalRows: total,
-      perTable,
-      estimatedDurationMs: Math.ceil(1_000 + total * 0.05),
-      estimatedSizeBytes: total * 240,
-      insertOrder,
-      warnings: [],
-    };
-    return ok(estimate);
+    const estimate = estimateOf(schema, cfg);
+    return typeof estimate === "string" ? fail("BAD_REQUEST", estimate) : ok(estimate);
   }),
 
   http.post("/api/generation/start", async ({ request }) => {
@@ -716,13 +688,15 @@ export const handlers = [
     if (cfg instanceof Response) return cfg;
     const schema = findSchema(cfg.schemaId);
     if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
+    const estimate = estimateOf(schema, cfg);
+    if (typeof estimate === "string") return fail("BAD_REQUEST", estimate);
     const job: GenerationJob = {
       id: crypto.randomUUID(),
       schemaId: cfg.schemaId,
       schemaName: schema.name,
       status: "pending",
-      config: { ...cfg, seed: cfg.seed ?? Math.floor(Math.random() * 2 ** 32) },
-      estimate: null,
+      config: { ...cfg, tableRowCounts: estimate.perTable, seed: cfg.seed ?? Math.floor(Math.random() * 2 ** 32), today: cfg.today ?? new Date().toISOString().slice(0, 10) },
+      estimate,
       exportInfo: null,
       errorInfo: null,
       hasReport: cfg.facts.length > 0 || cfg.difficult > 0,
@@ -730,17 +704,20 @@ export const handlers = [
       startedAt: null,
       completedAt: null,
       rowsGenerated: 0,
-      rowsEstimated: 0,
+      rowsEstimated: estimate.totalRows,
     };
-    getMockDb().jobs.unshift(job);
+    const db = getMockDb();
+    db.jobs.unshift(job);
+    db.designs[job.id] = structuredClone({ tables: schema.tables, relationships: schema.relationships });
     return ok(job, "Job queued");
   }),
 
   http.delete("/api/generation/jobs/:id/record", ({ params }) => {
-    const { jobs } = getMockDb();
+    const { jobs, designs } = getMockDb();
     const at = jobs.findIndex((j) => j.id === params.id);
     if (at === -1) return fail("NOT_FOUND", "Job not found", 404);
     const [job] = jobs.splice(at, 1);
+    delete designs[job.id];
     // The simulated run looks at the job itself
     job.status = "cancelled";
     return ok({ id: job.id });
@@ -753,10 +730,10 @@ export const handlers = [
     return ok({ id: job.id, status: job.status });
   }),
 
-  http.get("/api/generation/jobs/:id/report", ({ params }) => {
+  http.get("/api/generation/jobs/:id/report", async ({ params }) => {
     const job = getMockDb().jobs.find((j) => j.id === params.id);
     if (!job?.hasReport) return fail("NOT_FOUND", "This job has no report", 404);
-    return ok(makeReport(job));
+    return ok((await resultOf(job)).report);
   }),
 
   ...labHandlers,
@@ -765,71 +742,11 @@ export const handlers = [
   ...assistantHandlers,
   ...recipeHandlers,
 
-  http.get("/api/generation/jobs/:id/export", ({ params }) => {
+  http.get("/api/generation/jobs/:id/export", async ({ params }) => {
     const job = getMockDb().jobs.find((j) => j.id === params.id);
-    if (!job) return fail("NOT_FOUND", "Job not found", 404);
-    const schema = job.schemaId ? findSchema(job.schemaId) : undefined;
-    if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
-    const fmt = job.config.exportFormat;
-    let body = "";
-    let mime = "text/plain";
-    if (fmt === "SQL") {
-      body = schema.tables
-        .map((t) => {
-          const cols = t.columns.map((c) => `  ${c.name} ${c.dataType}${c.isPrimaryKey ? " PRIMARY KEY" : ""}`).join(",\n");
-          return `-- Table: ${t.name}\nCREATE TABLE ${t.name} (\n${cols}\n);\n\nINSERT INTO ${t.name} VALUES (...);  -- ${job.rowsGenerated.toLocaleString()} rows\n`;
-        })
-        .join("\n");
-      mime = "application/sql";
-    } else if (fmt === "JSON") {
-      body = JSON.stringify({ schema: schema.name, seed: job.config.seed, tables: schema.tables.map((t) => t.name) }, null, 2);
-      mime = "application/json";
-    } else if (fmt === "CSV") {
-      const t = schema.tables[0];
-      body = `${t?.columns.map((c) => c.name).join(",") ?? ""}\n# ${job.rowsGenerated} rows`;
-      mime = "text/csv";
-    } else {
-      body = `Direct seed completed for ${schema.name}`;
-    }
-    return new HttpResponse(body, { status: 200, headers: { "Content-Type": mime } });
-  }),
-
-  http.get("/api/schemas/:id/tables/:tableId/preview", ({ params, request }) => {
-    const schema = findSchema(params.id as string);
-    if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
-    const table = schema.tables.find((t) => t.id === params.tableId);
-    if (!table) return fail("NOT_FOUND", "Table not found", 404);
-    const url = new URL(request.url);
-    const limit = Number(url.searchParams.get("limit") ?? 10);
-    const rows = Array.from({ length: Math.min(limit, 10) }).map((_, i) => {
-      const row: Record<string, string | number | boolean> = {};
-      table.columns.forEach((c) => {
-        switch (c.dataType) {
-          case "UUID":
-            row[c.name] = `${i.toString(16).padStart(8, "0")}-1234-5678-9abc-def012345678`;
-            break;
-          case "SERIAL":
-          case "INTEGER":
-          case "BIGINT":
-            row[c.name] = i + 1;
-            break;
-          case "DECIMAL":
-            row[c.name] = (i + 1) * 19.99;
-            break;
-          case "BOOLEAN":
-            row[c.name] = i % 2 === 0;
-            break;
-          case "TIMESTAMP":
-          case "DATE":
-            row[c.name] = new Date(Date.now() - i * 86400000).toISOString();
-            break;
-          default:
-            row[c.name] = `sample_${c.name}_${i + 1}`;
-        }
-      });
-      return row;
-    });
-    return ok(rows);
+    if (!job?.exportInfo) return fail("NOT_FOUND", "Export not available", 404);
+    const { file } = await resultOf(job);
+    return new HttpResponse(await file.arrayBuffer(), { headers: { "Content-Type": file.type } });
   }),
 
   // ── Connections ───────────────────────────────────────────
@@ -855,7 +772,7 @@ export const handlers = [
       updatedAt: new Date().toISOString(),
     };
     getMockDb().connections.push(conn);
-    CONNECTION_PASSWORDS.set(conn.id, body.password);
+    PASSWORDS.set(conn.id, body.password);
     return ok(conn);
   }),
 
@@ -1070,6 +987,6 @@ export const handlers = [
   http.get("/api/connections/:id/credentials", ({ params }) => {
     const conn = getMockDb().connections.find((c) => c.id === params.id);
     if (!conn) return fail("NOT_FOUND", "Connection not found", 404);
-    return ok({ password: CONNECTION_PASSWORDS.get(conn.id) ?? "correcthorsebatterystaple" });
+    return ok({ password: PASSWORDS.get(conn.id) ?? "correcthorsebatterystaple" });
   }),
 ];

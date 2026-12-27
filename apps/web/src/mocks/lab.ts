@@ -4,28 +4,25 @@ import {
   recipeFilesSchema,
   shareRecipeSchema,
   startLabRunSchema,
-  type GenerationJob,
-  type GenerationReport,
   type LabReport,
   type LabRun,
-  type Recipe,
   type Schema,
 } from "@relatrix/contracts";
+import { codeFiles, FactError, recipeDesign, runRecipe } from "@relatrix/engine";
 import { getMockDb } from "./db";
 
-// Stand-ins for the lab and for recipes. The numbers are made up, but have the
-// shape of the real ones. Kept for as long as the page is open.
+// Stand-ins for the lab, whose numbers are made up but have the shape of the real
+// ones, and for shared recipes.
 
 const RUN_MS = 3_000;
-const runs: Array<LabRun & { until: number }> = [];
-const recipes = new Map<string, { recipe: Recipe; createdAt: string }>();
+type Run = LabRun & { until: number };
 
 const ok = (data: unknown, meta?: object): Response => HttpResponse.json({ success: true, message: "OK", data, ...(meta && { meta }) } as never);
 const fail = (code: string, message: string, status: number): Response => HttpResponse.json({ success: false, error: { code, message } }, { status });
 const schemaOf = (id: string | null): Schema | undefined => getMockDb().schemas.find((s) => s.id === id);
 
 /** A run as it is by now. */
-function advance(run: (typeof runs)[number]): LabRun {
+function advance(run: Run): LabRun {
   const left = run.until - Date.now();
   if (run.status === "running") {
     run.progress = { percent: Math.min(99, Math.round((1 - left / RUN_MS) * 100)), message: "Working on it" };
@@ -37,7 +34,7 @@ function advance(run: (typeof runs)[number]): LabRun {
   return shown;
 }
 
-function reportFor(run: (typeof runs)[number]): LabReport {
+function reportFor(run: Run): LabReport {
   const schema = schemaOf(run.schemaId);
   const tables = schema?.tables ?? [];
   const config = run.config;
@@ -71,7 +68,7 @@ function reportFor(run: (typeof runs)[number]): LabReport {
   }
 }
 
-const find = (id: unknown) => runs.find((r) => r.id === id);
+const find = (id: unknown) => getMockDb().labRuns.find((r) => r.id === id);
 
 export const labHandlers = [
   http.get("/api/lab", () => ok({ sandbox: true })),
@@ -81,19 +78,19 @@ export const labHandlers = [
     if (!parsed.success) return fail("VALIDATION_ERROR", parsed.error.issues[0].message, 400);
     const schema = schemaOf(parsed.data.schemaId);
     if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
-    if (runs.some((r) => r.kind === parsed.data.kind && advance(r).status === "running")) return fail("CONFLICT", "One of these is still going. Stop it, or wait for it to end.", 409);
+    if (getMockDb().labRuns.some((r) => r.kind === parsed.data.kind && advance(r).status === "running")) return fail("CONFLICT", "One of these is still going. Stop it, or wait for it to end.", 409);
     const run = {
       id: crypto.randomUUID(), kind: parsed.data.kind, schemaId: schema.id, schemaName: schema.name, status: "running" as const, config: parsed.data,
       progress: { percent: 0, message: "Waiting" }, report: null, error: null, createdAt: new Date().toISOString(), finishedAt: null, until: Date.now() + RUN_MS,
     };
-    runs.unshift(run);
+    getMockDb().labRuns.unshift(run);
     return ok(advance(run));
   }),
 
   http.get("/api/lab/runs", ({ request }) => {
     const { searchParams } = new URL(request.url);
     const [kind, schemaId] = [searchParams.get("kind"), searchParams.get("schemaId")];
-    const list = runs.filter((r) => (!kind || r.kind === kind) && (!schemaId || r.schemaId === schemaId)).map(advance);
+    const list = getMockDb().labRuns.filter((r) => (!kind || r.kind === kind) && (!schemaId || r.schemaId === schemaId)).map(advance);
     return ok(list, { total: list.length, offset: 0, limit: 10 });
   }),
 
@@ -123,23 +120,30 @@ export const recipeHandlers = [
     const parsed = shareRecipeSchema.safeParse(await request.json());
     if (!parsed.success) return fail("VALIDATION_ERROR", parsed.error.issues[0].message, 400);
     const token = crypto.randomUUID().replaceAll("-", "");
-    recipes.set(token, { recipe: parsed.data.recipe, createdAt: new Date().toISOString() });
-    return ok({ token, isMine: true, ...recipes.get(token) });
+    const shared = { recipe: parsed.data.recipe, createdAt: new Date().toISOString() };
+    getMockDb().recipes[token] = shared;
+    return ok({ token, isMine: true, ...shared });
   }),
 
   http.post("/api/recipes/files", async ({ request }) => {
     const parsed = recipeFilesSchema.safeParse(await request.json());
     if (!parsed.success) return fail("VALIDATION_ERROR", parsed.error.issues[0].message, 400);
-    return ok([{ name: parsed.data.format === "prisma" ? "prisma/schema.prisma" : "schema.ts", content: `// ${parsed.data.recipe.design.name}\n` }]);
+    const { recipe, format, dialect } = parsed.data;
+    try {
+      return ok(codeFiles(format, recipeDesign(recipe), dialect, runRecipe(recipe)));
+    } catch (err) {
+      if (err instanceof FactError) return fail("BAD_REQUEST", err.message, 400);
+      throw err;
+    }
   }),
 
   http.get("/api/recipes/:token", ({ params }) => {
-    const found = recipes.get(String(params.token));
+    const found = getMockDb().recipes[String(params.token)];
     return found ? ok({ token: params.token, isMine: true, ...found }) : fail("NOT_FOUND", "This link does not work. It may have been switched off.", 404);
   }),
 
   http.post("/api/recipes/:token/copy", ({ params }) => {
-    const found = recipes.get(String(params.token));
+    const found = getMockDb().recipes[String(params.token)];
     if (!found) return fail("NOT_FOUND", "This link does not work. It may have been switched off.", 404);
     // The IDs stay the same, which nothing here minds
     const { recipe } = found;
@@ -154,18 +158,7 @@ export const recipeHandlers = [
   }),
 
   http.delete("/api/recipes/:token", ({ params }) => {
-    recipes.delete(String(params.token));
+    delete getMockDb().recipes[String(params.token)];
     return ok({ id: String(params.token) });
   }),
 ];
-
-export function makeReport(job: GenerationJob): GenerationReport {
-  const tables = schemaOf(job.schemaId)?.tables ?? [];
-  const table = tables[0]?.name ?? "users";
-  return {
-    answers: (job.config.facts ?? []).map((f) => ({ type: f.type, question: `What does the ${f.type.replace("_", " ")} in ${table} come to?`, columns: ["month", "total"], rows: [["2026-05", "1080.00"], ["2026-06", "1166.40"]], sql: `SELECT * FROM "${table}";` })),
-    difficult: job.config.difficult ? [{ table, key: { id: "1" }, column: "name", test: "Right-to-left text" }] : [],
-    difficultTotal: job.config.difficult ? 1 : 0,
-    refusals: job.config.difficult ? [{ table, test: "A second row with the same id", sql: `INSERT INTO "${table}" VALUES (1);`, refused: true }] : [],
-  };
-}

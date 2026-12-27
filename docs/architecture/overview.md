@@ -21,7 +21,7 @@ browser ──HTTP──▶ apps/web (Next.js 16)
 
 | Part | Where | What it does |
 | --- | --- | --- |
-| Web app | `apps/web` | The UI. Talks to the API over HTTP and, for generation progress, Socket.IO. Can run against an in-browser mock API (MSW) with `NEXT_PUBLIC_ENABLE_MOCKS=true`. |
+| Web app | `apps/web` | The UI. Talks to the API over HTTP and, for generation progress, Socket.IO. With `NEXT_PUBLIC_ENABLE_MOCKS=true` it is the demo: an API in the browser (`src/mocks`, MSW) that makes rows with the real engine and keeps changes in `localStorage`. |
 | API | `apps/api` | One NestJS process (a modular monolith): REST under `/api`, a Socket.IO namespace, and the BullMQ worker. Swagger at `/api/docs` in development and staging. |
 | Contracts | `packages/contracts` | Request schemas (Zod), response types, the response envelope and the WebSocket events. Both apps import it, so they can't disagree about the API. |
 | Engine | `packages/engine` | Turns a design into rows, SQL, answer keys, timelines, and models or diagrams as text. Opens no connections. Used by the API and the command. |

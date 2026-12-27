@@ -242,5 +242,4 @@ Code: `common/error-tracking.ts` (API), `lib/error-tracking.ts` (web).
 
 ## Reporting a problem
 
-Don't open a public issue for a security bug. Contact the maintainers
-privately with the steps to reproduce.
+Don't open a public issue for a security bug. Follow [SECURITY.md](../../SECURITY.md).

@@ -1,107 +1,146 @@
-# Relatrix
+<p align="center">
+  <img src="design/brand/logo/exports/relatrix-mark-512.png" alt="" width="88">
+</p>
 
-Design relational database schemas visually, generate realistic test data, and migrate schemas to real PostgreSQL and MySQL databases.
+<h1 align="center">Relatrix</h1>
 
-## Repository layout
+<p align="center">
+  Draw your database. Fill it with data that fits.
+</p>
 
-This is a pnpm + Turborepo monorepo.
+<p align="center">
+  <a href="https://github.com/ahmedtahir2311/relatrix/actions/workflows/ci.yml"><img src="https://github.com/ahmedtahir2311/relatrix/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
+  <a href="https://github.com/sponsors/ahmedtahir2311"><img src="https://img.shields.io/badge/sponsor-%E2%9D%A4-db61a2.svg" alt="Sponsor"></a>
+</p>
 
+Relatrix is an open source tool for designing PostgreSQL and MySQL databases on
+a canvas, filling them with test data whose rows agree with each other, and
+updating real databases safely. You run it yourself.
+
+![The Relatrix editor: four related tables on a canvas, with the panel that generates data open](docs/images/generate.webp)
+
+## What it does
+
+**Design**
+- Draw tables and relationships, or start from a ready-made shop, SaaS, clinic or school.
+- Import a live database, or a Prisma, Drizzle or SQL file.
+- Export to SQL, Prisma, Drizzle, TypeORM, SQLAlchemy, Django, Laravel, DBML or Mermaid.
+
+**Generate data**
+- Orders come after their customer signed up, totals add up, and a few customers buy the most.
+- Say what must be true ("revenue grows 8% a month") and get an answer key to check your reports against.
+- Mix in values that break things: emoji, leap days, the longest names.
+- Up to 100,000 rows a table, as SQL, CSV or JSON, or straight into your database.
+- Save it all as a recipe: a small file that gives everyone the same rows.
+
+**Change and test**
+- Compare a design with a live database and review the `ALTER` statements before they run.
+- In the Lab, rehearse an update on a full-size copy, find queries that will slow down, and check that tenants can't read each other's rows.
+
+**Connect**
+- Let coding assistants propose changes over MCP, within limits you set. Nothing changes until you accept.
+- Draft a schema from a sentence, with your own AI key.
+
+Relatrix is at v0.1. Expect rough edges, and please [report them](https://github.com/ahmedtahir2311/relatrix/issues).
+
+## Look around without a backend
+
+The web app has a demo mode. It runs in the browser on sample data, with no
+API, database or Docker. You need Node 24+ and pnpm 11.
+
+```bash
+git clone https://github.com/ahmedtahir2311/relatrix.git
+cd relatrix
+pnpm install
+NEXT_PUBLIC_ENABLE_MOCKS=true NEXT_PUBLIC_API_URL=/api pnpm dev:web
 ```
-relatrix/
-├── apps/
-│   ├── web/     @relatrix/web  Next.js 16 frontend          (http://localhost:3000)
-│   └── api/     @relatrix/api  NestJS API + WebSocket server (http://localhost:3001/api); layout in AGENTS.md
-├── packages/
-│   ├── contracts/   what the API and the web app agree on (see AGENTS.md)
-│   ├── engine/      turns a design into rows, SQL and code
-│   ├── cli/         the relatrix command: fills a database from a recipe
-│   └── action/      the same as a GitHub Action (docs/guides/seeding-in-ci.md)
-├── design/      logo, icons, social images and the palette  (design/README.md)
-├── infra/       local Postgres + Redis, helper scripts        (infra/README.md)
-└── docs/        architecture, security model, guides, decisions (docs/README.md)
-```
 
-New here? Read [docs/architecture/overview.md](docs/architecture/overview.md).
+Open <http://localhost:3000> and sign in as `demo@relatrix.dev` with the password
+`demo1234`. Or click "Try the demo". The rows, files and exports it makes are
+real. Databases, AI and the Lab are simulated, and your changes stay in your
+browser. You can [put the demo online](docs/guides/deploying.md#only-the-demo)
+on Netlify with one setting.
 
-The API is a single NestJS process (a modular monolith) backed by one PostgreSQL database and one Redis instance, which also drives the BullMQ job queue.
+## Run all of it
 
-## Getting started
-
-Requirements: Node 24+, pnpm 11, Docker.
+You also need Docker, for PostgreSQL and Redis.
 
 ```bash
 pnpm install
 
-# 1. Start Postgres and Redis (bound to 127.0.0.1 only)
+# 1. Start PostgreSQL, Redis and the Lab's test server, on this computer only
 pnpm services:up
 
-# 2. Create local env files from the examples
+# 2. Create the settings files
 cp apps/api/.env.example apps/api/.env
 cp apps/web/.env.example apps/web/.env.local
-#    then paste fresh secrets into apps/api/.env:  pnpm secrets:gen
+pnpm secrets:gen          # paste what it prints into apps/api/.env
 
-# 3. Create the database tables (and optionally load demo data)
+# 3. Create the tables, and a demo account if you like
 pnpm db:migrate
-pnpm db:seed
+pnpm db:seed              # sign in as demo@reelatrix.dev / demo1234
 
-# 4. Run both apps
+# 4. Start the web app and the API
 pnpm dev
 ```
 
-## Commands
+The web app is at <http://localhost:3000> and the API at
+<http://localhost:3001/api>. If a port is taken, see
+[infra/README.md](infra/README.md).
 
-Run from the repository root. Turborepo runs each task in every app that defines it.
+To put it online, follow [the deployment guide](docs/guides/deploying.md): the
+web app is set up for Netlify, and the API is a Docker image.
 
-| Command | What it does |
+## Fill a database from a recipe
+
+Save a recipe in the Generate panel, then use it without the web app or the API:
+
+```bash
+pnpm build     # once
+pnpm relatrix seed shop.recipe.json --url postgresql://postgres:password@localhost:5432/shop_dev
+```
+
+There is also a `seed()` function for tests, and a GitHub Action. Neither is
+published yet, so for now they work inside this repository. See
+[packages/cli](packages/cli/README.md) and
+[seeding in CI](docs/guides/seeding-in-ci.md).
+
+## What is in this repository
+
+| Folder | What it is |
 | --- | --- |
-| `pnpm dev` | Run web and API in watch mode |
-| `pnpm dev:web` / `pnpm dev:api` | Run one app |
-| `pnpm build` | Production build of both apps |
-| `pnpm lint` | Lint both apps |
-| `pnpm typecheck` | Type-check both apps |
-| `pnpm test` | Unit tests for both apps (Vitest for web, Jest for API) |
-| `pnpm test:integration` | Tests of the running API. Needs `pnpm services:up` |
-| `pnpm services:up` / `services:down` / `services:logs` | Start, stop or follow local Postgres, Redis and the sandbox |
-| `pnpm services:mysql` | Start MySQL too, for the MySQL integration tests |
-| `pnpm secrets:gen` | Print a new `JWT_SECRET` and `ENCRYPTION_KEY` |
-| `pnpm design:export` | Render the design sources and update the web app's icons |
-| `pnpm db:migrate` / `db:seed` / `db:studio` | Drizzle commands for the API database |
+| [`apps/web`](apps/web/README.md) | The web app: Next.js 16 |
+| [`apps/api`](apps/api/README.md) | The API: NestJS, PostgreSQL, Redis |
+| [`packages/engine`](packages/engine/README.md) | Turns a design into rows, SQL and code |
+| [`packages/contracts`](packages/contracts/README.md) | What the API and the web app agree on |
+| [`packages/cli`](packages/cli/README.md) | The `relatrix` command and `seed()` |
+| [`packages/action`](packages/action/README.md) | The GitHub Action |
+| [`docs`](docs/README.md) | Architecture, security model, guides and decisions |
+| [`infra`](infra/README.md), [`design`](design/README.md) | Local services and images; the logo and icons |
 
-To run any app script directly: `pnpm --filter @relatrix/api <script>`.
+New to the code? Start with the [architecture overview](docs/architecture/overview.md).
 
-### Integration tests
+## Contributing
 
-They create two databases, `relatrix_test` and `relatrix_test_target`, and empty them on every run; your own data is not touched. If Postgres or Redis isn't on its default port, say where it is:
+Bug reports, ideas and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md)
+has the commands, the tests and what a pull request needs. The
+[roadmap](docs/plans/roadmap.md) lists what is open.
 
-```sh
-TEST_REDIS_URL=redis://localhost:6381/15 pnpm test:integration
-```
+Found a security problem? Please don't open an issue: follow [SECURITY.md](SECURITY.md).
 
-`TEST_DATABASE_URL` does the same for Postgres, and `TEST_SANDBOX_URL` for the sandbox. The database name must end in `_test`.
+## Sponsor
 
-The MySQL tests are skipped unless `TEST_MYSQL_URL` says where a server is. CI always runs them.
+Relatrix is free, and every feature is in this repository. If it saves you or
+your team time, please consider sponsoring it. Sponsorship pays for the time to
+fix bugs, review pull requests and build what is on the roadmap, and for hosting
+a public version.
 
-```sh
-pnpm services:mysql
-TEST_MYSQL_URL=mysql://root:password@127.0.0.1:3306/relatrix_test_target pnpm test:integration
-```
+**[Become a sponsor on GitHub](https://github.com/sponsors/ahmedtahir2311)**
 
-Every table in that database is dropped, so its name must end in `_test_target`.
+Can't sponsor? A star, a bug report or telling a colleague helps too.
 
-### Tests named "BUG: …"
+## License
 
-There are none right now. When you find a bug you can't fix yet, write one: it describes the right behaviour, and is marked `it.failing` (Jest) or `it.fails` (Vitest). Once you fix the bug the test run fails: change the marker to a plain `it`.
-
-## Deploying
-
-The web app is set up for Netlify and the API runs as a Docker image: follow [docs/guides/deploying.md](docs/guides/deploying.md). In production the API won't start without `SMTP_URL`, `EMAIL_FROM` and `WEB_APP_URL`.
-
-What's planned next is in [docs/plans/roadmap.md](docs/plans/roadmap.md).
-
-## Environment files
-
-Each app reads its own env file: `apps/api/.env` and `apps/web/.env.local`. Only the `.env.example` files are committed. Never commit real secrets.
-
-## History
-
-`apps/web` was the `relatrix` repo and `apps/api` was the `relatrix-backend` repo. Both histories are preserved. Use `git log --follow <file>` for web files. For API history from before the import, use the file's old path with `--full-history`, for example `git log --full-history -- src/auth/auth.service.ts`.
+[MIT](LICENSE). Use it, change it and sell what you build with it, as long as
+the license text stays with the code.

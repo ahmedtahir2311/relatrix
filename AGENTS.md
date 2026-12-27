@@ -1,6 +1,6 @@
 # Relatrix monorepo
 
-pnpm workspaces + Turborepo. Run commands from the repo root; see README.md for the full list.
+pnpm workspaces + Turborepo. Run commands from the repo root; see CONTRIBUTING.md for the full list.
 
 - `apps/web`: Next.js 16 frontend. Read `apps/web/AGENTS.md` before changing it: this Next.js version has breaking changes, and its docs are in `apps/web/node_modules/next/dist/docs/`.
 - `apps/api`: NestJS API (Drizzle, PostgreSQL, Redis, BullMQ, Socket.io).

@@ -6,6 +6,8 @@ import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { GenerationWatcher } from "@/features/generation";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { cn } from "@/lib/utils";
+import { IS_DEMO } from "@/lib/demo";
+import { DemoNotice } from "./demo-notice";
 import { Header } from "./header";
 import { HeaderToolsProvider } from "./header-tools";
 import { SidebarContent } from "./sidebar";
@@ -47,6 +49,7 @@ export function AppShell({ children }: { children: React.ReactNode }): React.Rea
       </Dialog.Root>
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        {IS_DEMO && <DemoNotice />}
         <HeaderToolsProvider>
           <Header />
           <main id="main" tabIndex={-1} className="flex min-h-0 flex-1 overflow-hidden outline-none">

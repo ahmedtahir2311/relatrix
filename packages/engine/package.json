@@ -2,6 +2,12 @@
   "name": "@relatrix/engine",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ahmedtahir2311/relatrix.git",
+    "directory": "packages/engine"
+  },
   "description": "Turns a design into SQL, rows, seed files and types. No database, no network. Used by the API and the relatrix command.",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

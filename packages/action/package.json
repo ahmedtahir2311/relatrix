@@ -2,6 +2,12 @@
   "name": "@relatrix/action",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ahmedtahir2311/relatrix.git",
+    "directory": "packages/action"
+  },
   "description": "GitHub Action that fills a database from a recipe file.",
   "scripts": {
     "build": "esbuild src/index.ts --bundle --minify --platform=node --target=node24 --external:pg-native --outfile=dist/index.js --log-level=warning",

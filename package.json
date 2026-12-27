@@ -1,6 +1,11 @@
 {
   "name": "relatrix",
   "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ahmedtahir2311/relatrix.git"
+  },
   "packageManager": "pnpm@11.8.0",
   "engines": {
     "node": ">=24"

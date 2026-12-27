@@ -1,7 +1,8 @@
 # Relatrix docs
 
 How Relatrix is built and why. Start with the architecture overview; the
-root [README](../README.md) covers setup and commands.
+root [README](../README.md) covers setup, and
+[CONTRIBUTING.md](../CONTRIBUTING.md) the commands and tests.
 
 ```
 docs/

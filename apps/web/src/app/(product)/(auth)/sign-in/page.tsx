@@ -9,7 +9,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { useSignIn } from "@/features/auth";
+import { DemoSignIn, useSignIn } from "@/features/auth";
+import { IS_DEMO } from "@/lib/demo";
 import { focusFirstError } from "@/lib/focus-first-error";
 
 const schema = z.object({
@@ -68,6 +69,8 @@ export default function SignInPage(): React.ReactElement {
         <p className="text-sm text-pretty text-muted-foreground">Sign in to continue to your workspace.</p>
       </div>
 
+      {IS_DEMO && <DemoSignIn />}
+
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         <Field label="Email" error={errors.email}>
           <Input
@@ -100,7 +103,7 @@ export default function SignInPage(): React.ReactElement {
           />
         </Field>
 
-        <Button type="submit" size="lg" className="w-full" disabled={signIn.isPending}>
+        <Button type="submit" size="lg" variant={IS_DEMO ? "outline" : "default"} className="w-full" disabled={signIn.isPending}>
           {signIn.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
           {signIn.isPending ? "Signing in…" : "Sign in"}
         </Button>

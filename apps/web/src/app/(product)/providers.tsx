@@ -6,15 +6,13 @@ import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
 import { queryClient } from "@/lib/api-client";
+import { IS_DEMO } from "@/lib/demo";
 import { realGenerationTransport, setGenerationTransport } from "@/features/generation";
 import { mockGenerationTransport } from "@/mocks/ws-transport";
 
-// Only when asked for: a build that forgot the variable must not show made-up data
-const ENABLE_MOCKS = process.env.NEXT_PUBLIC_ENABLE_MOCKS === "true";
-
 // Set the transport before any component mounts
 setGenerationTransport(
-  ENABLE_MOCKS ? mockGenerationTransport : realGenerationTransport,
+  IS_DEMO ? mockGenerationTransport : realGenerationTransport,
 );
 
 let mocksStarted: Promise<void> | null = null;
@@ -32,16 +30,18 @@ export function Providers({
 }: {
   children: React.ReactNode;
 }): React.ReactElement {
-  const [ready, setReady] = useState(!ENABLE_MOCKS); // skip splash when mocks are off
+  const [ready, setReady] = useState(!IS_DEMO); // skip splash outside the demo
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (!ENABLE_MOCKS) return;
+    if (!IS_DEMO) return;
     let cancelled = false;
     // Once per page: StrictMode runs effects twice and MSW refuses a second start
     mocksStarted ??= startMocks();
-    void mocksStarted.finally(() => {
-      if (!cancelled) setReady(true);
-    });
+    void mocksStarted.then(
+      () => !cancelled && setReady(true),
+      () => !cancelled && setFailed(true),
+    );
     return () => {
       cancelled = true;
     };
@@ -50,7 +50,7 @@ export function Providers({
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider delayDuration={150}>
-        {ready ? children : <BootSplash />}
+        {ready ? children : failed ? <DemoFailed /> : <BootSplash />}
         <Toaster theme='dark' position='bottom-right' />
         {process.env.NODE_ENV === "development" && (
           <ReactQueryDevtools
@@ -60,6 +60,18 @@ export function Providers({
         )}
       </TooltipProvider>
     </QueryClientProvider>
+  );
+}
+
+/** Some browsers refuse service workers in private windows, and the demo is nothing without one. */
+function DemoFailed(): React.ReactElement {
+  return (
+    <div className='flex h-dvh w-full flex-col items-center justify-center gap-2 bg-background px-6 text-center'>
+      <h1 className='text-lg font-semibold'>The demo can’t start here</h1>
+      <p className='max-w-sm text-sm text-pretty text-muted-foreground'>
+        It needs a browser feature that private windows often switch off. Open it in a normal window, or in another browser.
+      </p>
+    </div>
   );
 }
 

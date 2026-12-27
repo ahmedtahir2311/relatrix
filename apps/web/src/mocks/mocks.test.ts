@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as assistant from "@/features/assistant/api/assistant.api";
+import * as generations from "@/features/generation/api/generations.api";
 import * as integrations from "@/features/integrations/api/integrations.api";
 import * as auth from "@/features/auth/api/auth.api";
 import * as migrations from "@/features/migration/api/migrations.api";
@@ -7,7 +8,12 @@ import * as schemas from "@/features/schemas/api/schemas.api";
 import type { GenerationEvent } from "@/features/generation";
 import { useAuthStore } from "@/stores/auth.store";
 import { startServer } from "@/test/server";
-import { getMockDb } from "./db";
+import { Blob as NodeBlob } from "node:buffer";
+import { unzipSync } from "fflate";
+import type { StartGenerationRequest } from "@relatrix/contracts";
+import { DEMO_STORAGE_KEY } from "@/lib/demo";
+import { forgetMockDb, getMockDb, PASSWORDS, saveMockDb } from "./db";
+import { resultOf } from "./generation";
 import { handlers } from "./handlers";
 import { mockGenerationTransport } from "./ws-transport";
 
@@ -82,42 +88,138 @@ describe("mock API", () => {
   });
 });
 
-describe("mock generation transport", () => {
-  beforeEach(() => vi.useFakeTimers());
-  afterEach(() => vi.useRealTimers());
+describe("the demo's store", () => {
+  it("is still there on the next visit, without passwords", async () => {
+    await auth.signUp({ name: "Test Person", email: "kept@example.com", password: "my-real-password" });
+    const { data: schema } = await schemas.createSchema({ name: "kept", template: "shop" });
+    await integrations.saveAi({ provider: "openai", apiKey: "sk-0123456789-0123456789" });
+    saveMockDb();
+    const stored = localStorage.getItem(DEMO_STORAGE_KEY)!;
+    expect(stored).not.toContain("my-real-password");
+    expect(stored).not.toContain("0123456789-0123456789");
 
-  function run(jobId: string, ms = 600_000) {
+    // What a reload does
+    forgetMockDb();
+    PASSWORDS.clear();
+    await expect(schemas.getSchema(schema.id)).resolves.toMatchObject({ data: { name: "kept" } });
+    await expect(auth.signIn({ email: "kept@example.com", password: "anything" })).resolves.toMatchObject({ data: { user: { name: "Test Person" } } });
+
+    localStorage.removeItem(DEMO_STORAGE_KEY);
+    forgetMockDb();
+    await expect(schemas.getSchema(schema.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  it("starts with sample data when what is stored can't be read", () => {
+    localStorage.setItem(DEMO_STORAGE_KEY, "{broken");
+    forgetMockDb();
+    expect(getMockDb().schemas.length).toBeGreaterThan(0);
+  });
+});
+
+describe("generating in the demo", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    forgetMockDb();
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    // jsdom's own can't hold bytes that were made outside it
+    vi.stubGlobal("Blob", NodeBlob);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  function follow(jobId: string) {
     const events: GenerationEvent[] = [];
     const stop = mockGenerationTransport.subscribe(jobId, (e) => events.push(e));
-    return { events, stop, play: () => vi.advanceTimersByTime(ms) };
+    const play = async () => {
+      for (let i = 0; i < 5; i++) {
+        await vi.advanceTimersByTimeAsync(60_000);
+        await vi.dynamicImportSettled();
+      }
+    };
+    return { events, stop, play };
   }
-  function queueJob() {
-    const db = getMockDb();
-    const schema = db.schemas.find((s) => s.tables.length > 0)!;
-    const job = { ...db.jobs[0], id: "job_test", schemaId: schema.id, status: "pending" as const };
-    db.jobs.unshift(job);
-    return { job, schema };
-  }
+  const shop = async () => (await schemas.createSchema({ name: "my_shop", template: "shop" })).data;
+  const start = async (extra: Partial<StartGenerationRequest> = {}) => {
+    const schema = await shop();
+    const tableRowCounts = Object.fromEntries(schema.tables.map((t) => [t.id, 30]));
+    const { data: job } = await generations.startGeneration({ schemaId: schema.id, tableRowCounts, exportFormat: "SQL", seed: 5, ...extra });
+    return { schema, job };
+  };
 
-  it("plays a job from start to finish", () => {
-    const { job, schema } = queueJob();
-    const { events, play } = run(job.id);
-    play();
+  it("makes real rows, and the same file again after a reload", async () => {
+    const { schema, job } = await start();
+    const { events, play } = follow(job.id);
+    await play();
     expect(events[0].type).toBe("job.started");
-    expect(events.at(-1)?.type).toBe("job.completed");
     expect(events.filter((e) => e.type === "table.completed")).toHaveLength(schema.tables.length);
+    expect(events.at(-1)).toMatchObject({ type: "job.completed", exportInfo: { fileName: expect.stringMatching(/^my_shop_.*\.sql$/) } });
+
+    const { data: done } = await generations.getGeneration(job.id);
+    const sql = await (await generations.downloadExport(job.id)).text();
+    expect(done).toMatchObject({ status: "completed", exportInfo: { fileSizeBytes: new Blob([sql]).size } });
+    expect(sql).toMatch(/INSERT INTO "customers"[^;]*@/);
+    expect(sql.trimEnd()).toMatch(/COMMIT;$/);
+
+    // Changing the design doesn't change the file of an old job
+    await schemas.deleteTable(schema.id, schema.tables[0].id);
+    saveMockDb();
+    forgetMockDb();
+    const other = await start({ exportFormat: "CSV" });
+    // Not through the API: jsdom's requests turn bytes into text
+    const { file: zip } = await resultOf(await finished(other.job.id));
+    expect(Object.keys(unzipSync(new Uint8Array(await zip.arrayBuffer())))).toContain("customers.csv");
+    const again = await (await generations.downloadExport(job.id)).text();
+    // The first line says when it was written
+    expect(again.split("\n").slice(1)).toEqual(sql.split("\n").slice(1));
   });
 
-  it("stops when unsubscribed", () => {
-    const { events, stop, play } = run(queueJob().job.id);
-    stop();
-    play();
-    expect(events).toEqual([]);
+  async function finished(id: string) {
+    await follow(id).play();
+    return (await generations.getGeneration(id)).data;
+  }
+
+  it("shows a finished job at once", async () => {
+    const { job } = await start({ exportFormat: "JSON" });
+    await finished(job.id);
+    const { events, play } = follow(job.id);
+    await play();
+    expect(events.map((e) => e.type)).toEqual(["job.started", "job.completed"]);
   });
 
-  it("fails an unknown job", () => {
-    const { events, play } = run("nope");
-    play();
+  it("reports on difficult rows", async () => {
+    const { job } = await start({ difficult: 20 });
+    await finished(job.id);
+    const { data: report } = await generations.getReport(job.id);
+    expect(report.difficultTotal).toBeGreaterThan(5);
+    expect(report.refusals.length).toBeGreaterThan(0);
+  });
+
+  it("stops when cancelled, and says nothing after unsubscribing", async () => {
+    const { job } = await start();
+    const { events, play } = follow(job.id);
+    await vi.advanceTimersByTimeAsync(300);
+    await generations.cancelGeneration(job.id);
+    await play();
+    expect(events.at(-1)?.type).toBe("job.cancelled");
+    expect((await generations.getGeneration(job.id)).data.exportInfo).toBeNull();
+
+    const silent = follow((await start()).job.id);
+    silent.stop();
+    await silent.play();
+    expect(silent.events).toEqual([]);
+  });
+
+  it("fails an unknown job", async () => {
+    const { events, play } = follow("nope");
+    await play();
     expect(events).toMatchObject([{ type: "job.failed", error: { code: "NOT_FOUND" } }]);
+  });
+
+  it("exports the design as real code", async () => {
+    const schema = await shop();
+    const { data: files } = await schemas.getSchemaCode(schema.id, { format: "dbml", dialect: "postgresql" });
+    expect(files[0].content).toContain('Table "customers"');
   });
 });

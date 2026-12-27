@@ -1,7 +1,6 @@
 import { delay, http, HttpResponse } from "msw";
 import { applySuggestion, designFromDraft, draftSchemaSchema, type DraftColumn, type SchemaDraft, type SchemaSuggestions, type Suggestion } from "@relatrix/contracts";
 import { getMockDb } from "./db";
-import { connected } from "./integrations";
 
 const ok = (data: unknown) => HttpResponse.json({ success: true, message: "OK", data });
 const fail = (code: string, message: string, status: number) => HttpResponse.json({ success: false, error: { code, message } }, { status });
@@ -27,16 +26,18 @@ export const assistantHandlers = [
   http.post("/api/assistant/draft", async ({ request }) => {
     const parsed = draftSchemaSchema.safeParse(await request.json());
     if (!parsed.success) return fail("VALIDATION_ERROR", parsed.error.issues[0].message, 400);
-    if (!connected.ai) return notConnected();
+    const { ai } = getMockDb().integrations;
+    if (!ai) return notConnected();
     await delay();
-    const draft: SchemaDraft = { provider: connected.ai.provider, name: "gym", description: "Members, their classes and what they pay.", ...designFromDraft(GYM) };
+    const draft: SchemaDraft = { provider: ai.provider, name: "gym", description: "Members, their classes and what they pay.", ...designFromDraft(GYM) };
     return ok(draft);
   }),
   http.post("/api/assistant/suggest", async ({ request }) => {
     const { schemaId } = (await request.json()) as { schemaId: string };
     const schema = getMockDb().schemas.find((s) => s.id === schemaId);
     if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
-    if (!connected.ai) return notConnected();
+    const { ai } = getMockDb().integrations;
+    if (!ai) return notConnected();
     await delay();
     const table = schema.tables[0];
     const first: Suggestion[] = [
@@ -45,7 +46,7 @@ export const assistantHandlers = [
     ];
     const name = table?.columns.find((c) => !c.isPrimaryKey && !c.isUnique && !c.isForeignKey)?.name;
     const suggestions: SchemaSuggestions = {
-      provider: connected.ai.provider,
+      provider: ai.provider,
       suggestions: [
         ...first.filter((s) => applySuggestion(schema, s.change)),
         ...(table && name ? [{ id: "3", title: `Index ${table.name} by ${name}`, reason: "Searching by it reads every row until it has one.", change: { kind: "index" as const, table: table.name, columns: [name], sql: `CREATE INDEX "idx_${table.name}_${name}" ON "${table.name}" ("${name}");` } }] : []),

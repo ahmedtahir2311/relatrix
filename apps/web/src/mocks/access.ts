@@ -1,20 +1,17 @@
 import { http, HttpResponse } from "msw";
-import { applyProposal, createAccessKeySchema, decideProposalSchema, type AccessKey, type AccessLogEntry, type Proposal } from "@relatrix/contracts";
+import { applyProposal, createAccessKeySchema, decideProposalSchema, type AccessKey, type Proposal } from "@relatrix/contracts";
 import { getMockDb } from "./db";
 
 const ok = (data: unknown, meta?: object) => HttpResponse.json({ success: true, message: "OK", data, ...(meta && { meta }) });
 const fail = (code: string, message: string, status: number) => HttpResponse.json({ success: false, error: { code, message } }, { status });
 
-const keys: AccessKey[] = [];
-const log: AccessLogEntry[] = [];
-const answered = new Set<string>();
 const HOUR = 3_600_000;
 
 /** One proposal for each schema that has a table to point at. */
 function waitingFor(schemaId: string): Proposal[] {
   const schema = getMockDb().schemas.find((s) => s.id === schemaId);
   const parent = schema?.tables.find((t) => t.columns.filter((c) => c.isPrimaryKey).length === 1);
-  if (!schema || !parent || answered.has(schemaId)) return [];
+  if (!schema || !parent || getMockDb().answered.includes(schemaId)) return [];
   const key = parent.columns.find((c) => c.isPrimaryKey)!;
   const type = key.dataType === "SERIAL" ? "INTEGER" : key.dataType;
   const proposal: Proposal = {
@@ -27,7 +24,7 @@ function waitingFor(schemaId: string): Proposal[] {
 }
 
 export const accessHandlers = [
-  http.get("/api/access-keys", () => ok(keys)),
+  http.get("/api/access-keys", () => ok(getMockDb().accessKeys)),
   http.post("/api/access-keys", async ({ request }) => {
     const parsed = createAccessKeySchema.safeParse(await request.json());
     if (!parsed.success) return fail("VALIDATION_ERROR", parsed.error.issues[0].message, 400);
@@ -39,7 +36,8 @@ export const accessHandlers = [
       connections: db.connections.filter((c) => connectionIds.includes(c.id)).map((c) => ({ id: c.id, name: c.name })),
       expiresAt: expiresInDays && new Date(Date.now() + expiresInDays * 24 * HOUR).toISOString(),
     };
-    keys.unshift(key);
+    db.accessKeys.unshift(key);
+    const log = db.accessLog;
     if (log.length === 0) {
       log.push(
         { id: "2", keyName: "Claude Code", tool: "propose_change", detail: "Let people write reviews", ok: true, createdAt: new Date(Date.now() - HOUR).toISOString() },
@@ -48,8 +46,12 @@ export const accessHandlers = [
     }
     return ok({ ...key, key: "rlx_this-is-sample-data-so-the-key-opens-nothing-exa-mple" });
   }),
-  http.get("/api/access-keys/log", () => ok(log, { total: log.length, offset: 0, limit: 20 })),
+  http.get("/api/access-keys/log", () => {
+    const log = getMockDb().accessLog;
+    return ok(log, { total: log.length, offset: 0, limit: 20 });
+  }),
   http.delete("/api/access-keys/:id", ({ params }) => {
+    const keys = getMockDb().accessKeys;
     const at = keys.findIndex((k) => k.id === params.id);
     if (at === -1) return fail("NOT_FOUND", "Key not found", 404);
     keys.splice(at, 1);
@@ -59,8 +61,8 @@ export const accessHandlers = [
   http.post("/api/proposals/:id/decision", async ({ params, request }) => {
     const { accept } = decideProposalSchema.parse(await request.json());
     const schemaId = String(params.id).replace("proposal-", "");
-    if (answered.has(schemaId)) return fail("CONFLICT", "This proposal already has an answer", 409);
-    answered.add(schemaId);
+    if (getMockDb().answered.includes(schemaId)) return fail("CONFLICT", "This proposal already has an answer", 409);
+    getMockDb().answered.push(schemaId);
     return ok({ id: params.id, schemaId, status: accept ? "accepted" : "refused", decidedAt: new Date().toISOString() });
   }),
 ];

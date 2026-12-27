@@ -2,6 +2,12 @@
   "name": "@relatrix/contracts",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ahmedtahir2311/relatrix.git",
+    "directory": "packages/contracts"
+  },
   "description": "What the API and the web app agree on: request schemas, response types, the response envelope and WebSocket events.",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

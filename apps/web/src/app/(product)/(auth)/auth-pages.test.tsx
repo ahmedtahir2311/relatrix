@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAuthStore } from "@/stores/auth.store";
 import { session } from "@/test/fixtures";
 import { renderUi } from "@/test/render";
@@ -18,6 +18,12 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/",
 }));
 vi.mock("@/components/layout/app-shell", () => ({ AppShell: ({ children }: { children: React.ReactNode }) => <main>{children}</main> }));
+
+const demo = vi.hoisted(() => ({ on: false }));
+vi.mock("@/lib/demo", async (original) => ({
+  ...(await original<typeof import("@/lib/demo")>()),
+  get IS_DEMO() { return demo.on; },
+}));
 
 const server = startServer();
 
@@ -38,6 +44,25 @@ beforeEach(() => {
   useAuthStore.getState().clearSession();
   nav.replace.mockReset();
   nav.query = "";
+});
+
+describe("the demo", () => {
+  beforeEach(() => { demo.on = true; });
+  afterEach(() => { demo.on = false; });
+
+  it.each([["sign-in", SignInPage], ["sign-up", SignUpPage]])("opens with one click on the %s page", async (_, Page) => {
+    const calls = api(() => ok({ ...session() }));
+    renderUi(<Page />);
+    fireEvent.click(screen.getByRole("button", { name: "Try the demo" }));
+    await waitFor(() => expect(useAuthStore.getState().user?.name).toBe("Ada"));
+    expect(calls).toMatchObject([{ path: "/auth/sign-in", body: { email: "demo@relatrix.dev" } }]);
+  });
+
+  it("is not offered with a real API", () => {
+    demo.on = false;
+    renderUi(<SignInPage />);
+    expect(screen.queryByRole("button", { name: "Try the demo" })).not.toBeInTheDocument();
+  });
 });
 
 describe("sign in", () => {

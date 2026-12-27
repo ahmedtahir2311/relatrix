@@ -4,7 +4,8 @@ The web app runs on Netlify. The API runs anywhere that keeps a Docker
 container running, with PostgreSQL and Redis. It can't run on Netlify: it
 holds WebSocket connections open and works through a job queue.
 
-Set up the API first, because its address is compiled into the web app.
+Set up the API first, because its address is compiled into the web app. To show
+Relatrix without an API, see [Only the demo](#only-the-demo).
 
 ## 1. The API
 
@@ -63,6 +64,22 @@ These values are compiled into the pages: after changing one, deploy again.
 
 Deploy previews have their own addresses. The API refuses their requests
 unless `CORS_ORIGINS` lists them, so on a preview only the public pages work.
+
+### Only the demo
+
+The web app alone can run on sample data, in each visitor's browser. It needs no
+API, database or Redis.
+
+1. Import the repository as above, with `apps/web` as the package directory.
+2. Add one environment variable: `NEXT_PUBLIC_ENABLE_MOCKS` = `true`.
+3. Deploy. The sign-in page has a "Try the demo" button.
+
+Generated rows, files and exported code are real, from the same engine as the
+API's. Databases, AI, the Lab and coding assistants are simulated, and a bar at
+the top says so. What a visitor changes is kept in their browser only.
+
+To run both, make a second Netlify site from the same repository. Remove the
+variable and deploy again to turn a demo into the real app.
 
 ## 3. Error tracking
 
