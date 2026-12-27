@@ -13,6 +13,7 @@ import { resolvePublicAddress } from './ssrf-guard';
 jest.mock('pg', () => ({ Pool: jest.fn() }));
 jest.mock('mysql2/promise', () => ({ createConnection: jest.fn() }));
 jest.mock('net', () => ({ ...jest.requireActual('net'), connect: jest.fn() }));
+jest.mock('../../config/env', () => ({ ...jest.requireActual('../../config/env'), allowsLocalServers: false }));
 jest.mock('./ssrf-guard', () => ({ resolvePublicAddress: jest.fn() }));
 
 const config: DriverConfig = {

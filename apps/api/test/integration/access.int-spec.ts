@@ -16,9 +16,10 @@ const ROUTES: Array<[Method, string]> = [
   ['post', `/connections/${MISSING_ID}/execute`], ['get', `/connections/${MISSING_ID}/credentials`],
   ['post', `/connections/${MISSING_ID}/test`],
   ['post', '/generation/estimate'], ['post', '/generation/start'], ['get', '/generation/jobs'],
-  ['get', `/generation/jobs/${MISSING_ID}`], ['delete', `/generation/jobs/${MISSING_ID}`], ['get', `/generation/jobs/${MISSING_ID}/export`],
+  ['get', `/generation/jobs/${MISSING_ID}`], ['delete', `/generation/jobs/${MISSING_ID}`], ['delete', `/generation/jobs/${MISSING_ID}/record`], ['get', `/generation/jobs/${MISSING_ID}/export`],
   ['get', `/generation/jobs/${MISSING_ID}/report`],
   ['get', '/integrations'], ['put', '/integrations/ai'], ['put', '/integrations/sandbox'], ['delete', `/integrations/${MISSING_ID}`],
+  ['post', '/assistant/draft'], ['post', '/assistant/suggest'],
   ['get', '/lab'], ['post', '/lab/runs'], ['get', '/lab/runs'], ['get', `/lab/runs/${MISSING_ID}`],
   ['post', `/lab/runs/${MISSING_ID}/stop`], ['post', `/lab/runs/${MISSING_ID}/rewind`],
   ['post', '/recipes'], ['post', '/recipes/files'], ['get', `/recipes/${MISSING_ID}`], ['post', `/recipes/${MISSING_ID}/copy`], ['delete', `/recipes/${MISSING_ID}`],
@@ -83,7 +84,7 @@ describe('access control', () => {
       ['post', `${base}/relationships`, relationship], ['patch', `${base}/relationships/${id.relationship}`, { onDelete: 'RESTRICT' }],
       ['delete', `${base}/relationships/${id.relationship}`],
       ['post', '/generation/estimate', { schemaId: schema.id }], ['post', '/generation/start', { schemaId: schema.id }],
-      ['post', '/migration/preview', { schemaId: schema.id }],
+      ['post', '/migration/preview', { schemaId: schema.id }], ['post', '/assistant/suggest', { schemaId: schema.id }],
       ['get', `${base}/versions`], ['post', `${base}/versions`, { label: 'x' }], ['post', `${base}/versions/${version}/restore`],
       ['post', '/migration/compare', { schemaId: schema.id, versionId: version }],
       ['post', '/migration/compare', { schemaId: schema.id, connectionId }],
@@ -131,6 +132,7 @@ describe('access control', () => {
     await stranger.get(`/generation/jobs/${generation.body.data.id}/export`).expect(404);
     await stranger.get(`/generation/jobs/${generation.body.data.id}/report`).expect(404);
     await stranger.delete(`/generation/jobs/${generation.body.data.id}`).expect(404);
+    await stranger.delete(`/generation/jobs/${generation.body.data.id}/record`).expect(404);
     expect((await stranger.get('/generation/jobs')).body.meta.total).toBe(0);
     expect((await stranger.get('/migration/jobs')).body.meta.total).toBe(0);
   });

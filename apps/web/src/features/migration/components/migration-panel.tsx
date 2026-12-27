@@ -122,7 +122,7 @@ export function MigrationPanel({ schema }: Props): React.ReactElement {
       }
       const job = await startMut.mutateAsync(config);
       setConfirmOpen(false);
-      if (job.exportInfo) {
+      if (format === "SQL_FILE" && job.exportInfo) {
         toast.success("Migration SQL ready", {
           description: job.exportInfo.fileName,
           action: {
@@ -137,7 +137,7 @@ export function MigrationPanel({ schema }: Props): React.ReactElement {
           },
         });
       } else {
-        toast.success(`Migration complete · ${job.tablesApplied} tables applied`);
+        toast.success(`Applied ${plural(job.tablesApplied, "table")} to the database`);
       }
     } catch (err) {
       toast.error("Migration failed", { description: String((err as Error).message ?? err) });

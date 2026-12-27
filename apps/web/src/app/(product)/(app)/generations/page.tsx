@@ -2,8 +2,7 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Download, Loader2, SearchX, Sparkles } from "lucide-react";
-import { toast } from "sonner";
+import { ChevronLeft, ChevronRight, Loader2, SearchX, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -17,13 +16,12 @@ import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { ErrorState } from "@/components/ui/error-state";
 import { Pagination } from "@/components/ui/pagination";
 import { SearchInput } from "@/components/ui/search-input";
-import { TooltipIconButton } from "@/components/ui/tooltip-icon-button";
 import { PageHeader } from "@/components/layout/page-header";
 import {
   FormatLabel,
   GenerationPanel,
+  JobActions,
   JobStatusBadge,
-  saveJobExport,
   useGenerationsList,
 } from "@/features/generation";
 import { useSchema, useSchemasList } from "@/features/schemas";
@@ -134,7 +132,7 @@ function JobTable({ jobs }: { jobs: GenerationJob[] }): React.ReactElement {
             <th scope="col" className={cn(HEAD, "hidden text-right sm:table-cell")}>Rows</th>
             <th scope="col" className={HEAD}>Status</th>
             <th scope="col" className={cn(HEAD, "hidden lg:table-cell")}>Started</th>
-            <th scope="col" className={HEAD}><span className="sr-only">Download</span></th>
+            <th scope="col" className={HEAD}><span className="sr-only">Actions</span></th>
           </tr>
         </thead>
         <tbody className="divide-y divide-border">
@@ -150,25 +148,11 @@ function JobTable({ jobs }: { jobs: GenerationJob[] }): React.ReactElement {
 function JobRow({ job }: { job: GenerationJob }): React.ReactElement {
   const started = job.startedAt ?? job.createdAt;
   const partial = job.rowsEstimated > 0 && job.rowsGenerated < job.rowsEstimated;
-  const [downloading, setDownloading] = useState(false);
-
-  const onDownload = async (fileName: string): Promise<void> => {
-    setDownloading(true);
-    try {
-      // Fetched with the session token: a plain link to the API would send
-      // none and get 401
-      await saveJobExport(job.id, fileName);
-    } catch (err) {
-      toast.error("Download failed", { description: (err as Error).message });
-    } finally {
-      setDownloading(false);
-    }
-  };
 
   return (
     <tr className="relative bg-panel transition-colors hover:bg-panel-2">
       <td className="max-w-0 min-w-32 px-4 py-3 sm:w-[34%]">
-        {/* The link covers the row; the download button sits above it */}
+        {/* The link covers the row; the actions sit above it */}
         <Link
           href={`/generations/progress?jobId=${job.id}`}
           translate="no"
@@ -189,18 +173,7 @@ function JobRow({ job }: { job: GenerationJob }): React.ReactElement {
       <td className="hidden px-4 py-3 whitespace-nowrap text-muted-foreground lg:table-cell">
         <time dateTime={started} title={new Date(started).toLocaleString()}>{formatRelative(started)}</time>
       </td>
-      <td className="w-12 py-3 pr-3 text-right">
-        {job.exportInfo && (
-          <TooltipIconButton
-            icon={downloading ? <Loader2 className="animate-spin" /> : <Download />}
-            label={`Download ${job.exportInfo.fileName}`}
-            side="left"
-            className="relative z-10"
-            disabled={downloading}
-            onClick={() => void onDownload(job.exportInfo!.fileName)}
-          />
-        )}
-      </td>
+      <td className="w-28 py-3 pr-3"><JobActions job={job} /></td>
     </tr>
   );
 }

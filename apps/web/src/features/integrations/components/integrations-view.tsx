@@ -49,7 +49,7 @@ function Loaded({ data: { ai, sandbox, server } }: { data: Integrations }): Reac
             icon={Sparkles}
             name={NAMES.ai}
             term="ai"
-            about="Save your key for an AI service. Nothing in Relatrix uses AI yet, so this is only a head start."
+            about="Drafts a schema from a description, and suggests what a design is missing. Relatrix uses it only when you ask."
             state={ai && `${AI_PROVIDER_LABELS[ai.provider]}, key ending in ${ai.keyEnd}. Saved ${formatRelative(ai.savedAt)}`}
             onConnect={() => setConnecting("ai")}
             onRemove={() => setRemoving("ai")}

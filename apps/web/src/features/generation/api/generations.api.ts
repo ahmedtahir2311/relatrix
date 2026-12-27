@@ -1,5 +1,6 @@
 import type {
   ApiResponse,
+  DeletedResponse,
   GenerationEstimate,
   GenerationJob,
   GenerationReport,
@@ -43,6 +44,12 @@ export async function getReport(id: string): Promise<ApiResponse<GenerationRepor
 
 export async function cancelGeneration(id: string): Promise<ApiResponse<{ id: string; status: string }>> {
   const res = await apiClient.delete(`/generation/jobs/${id}`);
+  return res.data;
+}
+
+/** Takes a job out of the list, with its file. One that is running stops first. */
+export async function deleteGeneration(id: string): Promise<ApiResponse<DeletedResponse>> {
+  const res = await apiClient.delete(`/generation/jobs/${id}/record`);
   return res.data;
 }
 

@@ -16,6 +16,7 @@ write a new record that supersedes the old one, and mark the old one
 | [0007](0007-engine-package.md) | The generator and the SQL builders are a package | Accepted |
 | [0008](0008-sandbox-databases.md) | Throwaway databases on a PostgreSQL server of their own | Accepted |
 | [0009](0009-user-integrations.md) | Integrations that users connect themselves | Accepted |
+| [0010](0010-ai-assistant.md) | AI that drafts and suggests, on the user's own key | Accepted |
 
 ## Template
 

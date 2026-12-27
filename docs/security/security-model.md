@@ -57,13 +57,16 @@ Code: `apps/api/src/integrations/target-db`, `apps/api/src/common/security`.
   address is loopback, private, link-local, CGNAT, multicast, reserved, NAT64
   or 6to4, or a known metadata host name. The driver then dials **the address
   that was checked**, not the name, so a second DNS answer can't redirect it
-  (DNS rebinding). TLS keeps the original name for SNI and for checking the
+  (DNS rebinding). Local addresses are allowed only where `NODE_ENV` is set to
+  `development`. TLS keeps the original name for SNI and for checking the
   certificate.
 - With SSL on, the server's certificate and host name are checked, on both
   databases. `sslAllowSelfSigned` turns that off for one connection; it is off
   by default. PostgreSQL connections saved before the setting existed have it
   on, because they were never checked (migration `0003`).
 - Reading a database's tables runs only fixed `SELECT`s on its catalog.
+- Before rows are written into a database, fixed `SELECT`s read how many rows
+  its tables hold and their highest keys, so that new rows fit beside them.
 - An update of a database runs only what the user reviewed: it carries a
   fingerprint, and a different result is refused (409). Changes that delete
   data also need `allowDataLoss`. Tables and columns the design never had are
@@ -107,6 +110,20 @@ Code: `apps/api/src/modules/integrations`. Why:
 - It is refused when it holds other databases, or is Relatrix's own server.
 - Local addresses are allowed only when `NODE_ENV` is set to `development`.
   Set it to `production` on every server that others can reach.
+
+## What AI services get, and give back
+
+Code: `apps/api/src/integrations/ai`, `apps/api/src/modules/assistant`. Why:
+[decision 0010](../decisions/0010-ai-assistant.md).
+
+- They are called only when the user asks, with that user's key. The server's
+  own environment can't replace the key or the address.
+- They get a description the user typed, or names and types of tables and
+  columns. Never rows, default values, value lists or connections.
+- Their answers are untrusted. They must match a schema, names are made plain
+  identifiers, defaults must be plain values, and none of it is run as SQL.
+- Nothing they answer is saved until the user adds it.
+- Their error texts are neither shown nor logged: they can repeat the request.
 
 ## Shared recipes
 

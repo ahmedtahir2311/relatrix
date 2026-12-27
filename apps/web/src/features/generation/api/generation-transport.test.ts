@@ -52,18 +52,33 @@ describe("realGenerationTransport", () => {
     expect(socket.emit.mock.calls).toEqual([["subscribe", "j1"], ["subscribe", "j1"]]);
   });
 
-  it("announces the start once, then each step", async () => {
-    const { events, types, connected } = subscribe();
+  it("shows a job that is under way, table by table", async () => {
+    const { events, types, connected } = subscribe({ rowsGenerated: 0 });
     await connected();
     socket.handlers.progress(progress);
-    socket.handlers.progress({ ...progress, stage: "formatting", tableId: undefined, tableName: undefined });
-    expect(types()).toEqual(["job.started", "progress", "progress"]);
-    expect(events[1]).toMatchObject({ tableName: "Users", rowsOverall: 10, totalOverall: 20 });
-    expect(events[2]).toMatchObject({ tableId: "unknown" });
+    await waitFor(() => expect(types()).toEqual(["job.started", "progress", "table.completed"]));
+    expect(events[0]).toMatchObject({ totalRows: 20, insertOrder: ["users", "orders"], perTable: { users: { tableName: "users", total: 10 } } });
+    expect(events[1]).toMatchObject({ tableName: "Users", rowsInTable: 10, totalInTable: 10, rowsOverall: 10, totalOverall: 20 });
+    socket.handlers.progress({ ...progress, stage: "seeding", tableId: undefined, tableName: undefined, totalRowsGenerated: 20 });
+    await waitFor(() => expect(types().slice(3)).toEqual(["progress", "table.completed"]));
+    expect(events.at(-1)).toMatchObject({ tableId: "orders", rows: 10 });
+  });
+
+  it("fills in the tables it was too late for", async () => {
+    const { events } = subscribe({ rowsGenerated: 10 });
+    await waitFor(() => expect(events).toHaveLength(2));
+    expect(events[1]).toMatchObject({ type: "table.completed", tableId: "users", rows: 10 });
+  });
+
+  it("shows progress even when the job can't be read", async () => {
+    const { types, connected } = subscribe(fail(500, "X", "down"));
+    await connected();
+    socket.handlers.progress(progress);
+    await waitFor(() => expect(types()).toEqual(["job.started", "progress"]));
   });
 
   it("completes with the export details, once", async () => {
-    const { events, types, connected } = subscribe();
+    const { events, types, connected } = subscribe({ status: "pending" });
     await connected();
     const exportInfo = { format: "SQL", fileName: "f.sql", fileSizeBytes: 1, downloadUrl: "/d" } as const;
     server.use(http.get("/api/generation/jobs/j1", () => ok({ ...job({ exportInfo }) })));
@@ -85,13 +100,13 @@ describe("realGenerationTransport", () => {
     const failed = subscribe();
     await failed.connected();
     socket.handlers.failed({ jobId: "j1", error: "boom" });
-    expect(failed.events).toMatchObject([{ type: "job.failed", error: { message: "boom" } }]);
+    await waitFor(() => expect(failed.events.at(-1)).toMatchObject({ type: "job.failed", error: { message: "boom" } }));
 
     delete socket.handlers.connect;
     const refused = subscribe();
     await refused.connected();
     socket.handlers.connect_error(new Error("Invalid or expired token"));
-    expect(refused.events).toMatchObject([{ type: "job.failed", error: { code: "WS_CONNECT_ERROR", message: "Invalid or expired token" } }]);
+    await waitFor(() => expect(refused.events.at(-1)).toMatchObject({ type: "job.failed", error: { code: "WS_CONNECT_ERROR", message: "Invalid or expired token" } }));
   });
 
   it.each([
@@ -115,6 +130,7 @@ describe("realGenerationTransport", () => {
     const { events, unsubscribe, connected } = subscribe();
     await connected();
     unsubscribe();
+    const before = events.length;
     expect(socket.emit).toHaveBeenCalledWith("unsubscribe", "j1");
     expect(socket.disconnect).toHaveBeenCalled();
     socket.handlers.progress(progress);
@@ -122,7 +138,7 @@ describe("realGenerationTransport", () => {
     socket.handlers.failed({ jobId: "j1", error: "x" });
     socket.handlers.connect_error(new Error("x"));
     await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(events).toEqual([]);
+    expect(events).toHaveLength(before);
   });
 
   it("never connects when unsubscribed at once (StrictMode)", async () => {

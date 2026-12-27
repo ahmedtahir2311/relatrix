@@ -10,6 +10,8 @@ import { ConnectionList } from "./connection-list";
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
+const nav = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => nav }));
 
 const server = startServer();
 function api(reply: (call: RecordedCall) => Response) {
@@ -76,6 +78,17 @@ describe("ConnectionForm", () => {
     expect(calls.map((c) => c.path)).toEqual(["/connections/probe"]);
     type("Host", "other");
     expect(screen.queryByText(/12 ms/)).not.toBeInTheDocument();
+  });
+
+  it.each([[true, 1], [false, 0]])("repeats a test on what it saved only if it passed: %s", async (passed, tests) => {
+    const calls = api((c) => (c.path === "/connections" ? ok({ ...connection({ id: "new" }) }) : ok({ ...healthy, ok: passed })));
+    const onOpenChange = open();
+    fill();
+    click("Test connection");
+    await screen.findByText(passed ? /12 ms/ : "Couldn’t connect");
+    click("Save connection");
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    await waitFor(() => expect(calls.filter((c) => c.path === "/connections/new/test")).toHaveLength(tests));
   });
 
   it("shows why a test failed", async () => {
@@ -209,11 +222,11 @@ describe("ConnectionList", () => {
       return ok(list);
     });
     renderUi(<ConnectionList />);
-    await pick("Actions for Local", "Delete");
+    fireEvent.click(await screen.findByRole("button", { name: "Delete Local" }));
     await screen.findByRole("alertdialog");
     click("Cancel");
     expect(calls.some((c) => c.method === "DELETE")).toBe(false);
-    await pick("Actions for Local", "Delete");
+    fireEvent.click(await screen.findByRole("button", { name: "Delete Local" }));
     await screen.findByRole("alertdialog");
     click("Delete connection");
     expect(await screen.findByText("No connections yet")).toBeInTheDocument();
@@ -223,19 +236,22 @@ describe("ConnectionList", () => {
   it("says so when a delete fails, and keeps the row", async () => {
     api((c) => (c.method === "DELETE" ? fail(500, "X", "down") : ok([saved])));
     renderUi(<ConnectionList />);
-    await pick("Actions for Local", "Delete");
+    fireEvent.click(await screen.findByRole("button", { name: "Delete Local" }));
     await screen.findByRole("alertdialog");
     click("Delete connection");
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Couldn’t delete Local", { description: "down" }));
     expect(screen.getByRole("alertdialog")).toBeInTheDocument();
   });
 
-  it("edits a connection, or takes it to the SQL editor, from its menu", async () => {
-    api(() => ok([saved]));
+  it("shows three actions on each row, and the rest in a menu", async () => {
+    const calls = api((c) => (c.path.endsWith("/test") ? ok(healthy) : ok([saved])));
     renderUi(<ConnectionList />);
-    fireEvent.keyDown(await screen.findByRole("button", { name: "Actions for Local" }), { key: "Enter" });
-    expect(await screen.findByRole("menuitem", { name: "Open in SQL editor" })).toHaveAttribute("href", "/sql?connectionId=c1");
-    fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open Local in the SQL editor" }));
+    expect(nav.push).toHaveBeenCalledWith("/sql?connectionId=c1");
+    await pick("More for Local", "Test connection");
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Connected to Local in 12 ms"));
+    expect(calls.some((c) => c.path === "/connections/c1/test")).toBe(true);
+    click("Edit Local");
     expect(await screen.findByText("Edit connection")).toBeInTheDocument();
   });
 

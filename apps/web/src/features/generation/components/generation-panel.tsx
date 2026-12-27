@@ -50,8 +50,8 @@ interface Props {
 
 const FORMATS: Array<{ id: ExportFormat; label: string; desc: string; icon: React.ReactNode }> = [
   { id: "SQL", label: "SQL dump", desc: "INSERT statements", icon: <FileCode2 className="h-4 w-4" /> },
-  { id: "CSV", label: "CSV", desc: "One file per table", icon: <FileSpreadsheet className="h-4 w-4" /> },
-  { id: "JSON", label: "JSON", desc: "Full schema + data", icon: <FileJson className="h-4 w-4" /> },
+  { id: "CSV", label: "CSV", desc: "One file per table, zipped", icon: <FileSpreadsheet className="h-4 w-4" /> },
+  { id: "JSON", label: "JSON", desc: "All rows in one file", icon: <FileJson className="h-4 w-4" /> },
   { id: "DIRECT_SEED", label: "Direct seed", desc: "Insert into your database", icon: <Database className="h-4 w-4" /> },
 ];
 
@@ -168,7 +168,7 @@ export function GenerationPanel({ schema, onJobStarted }: Props): React.ReactEle
         ) : (
           <div className="space-y-1.5">
             {schema.tables.map((t) => (
-              <div key={t.id} className="flex items-center gap-2">
+              <div key={t.id} data-table={t.id} className="flex items-center gap-2">
                 <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">
                   {t.name}
                 </span>

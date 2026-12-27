@@ -4,6 +4,7 @@ import type { DeletedIntegration, IntegrationKind, SaveAiIntegrationDto, SaveSan
 import { CryptoService } from '../../common/security/crypto.service';
 import { DrizzleService } from '../../database/drizzle.service';
 import { integrations, type Integration } from '../../database/schema';
+import type { AiKey } from '../../integrations/ai/ai-client.service';
 import { AiKeyService } from '../../integrations/ai/ai-key.service';
 import { resolveUserServer, type SandboxServer } from '../../integrations/sandbox/sandbox-server';
 import { SandboxService } from '../../integrations/sandbox/sandbox.service';
@@ -50,6 +51,12 @@ export class IntegrationsService {
   async sandboxServer(userId: string): Promise<SandboxServer | undefined> {
     const [row] = await this.db.db.select().from(integrations).where(this.one(userId, 'sandbox'));
     return row && resolveUserServer(this.crypto.decrypt(row.secretEncrypted));
+  }
+
+  /** The user's key for an AI service. It goes to that service and nowhere else. */
+  async aiKey(userId: string): Promise<AiKey | undefined> {
+    const [row] = await this.db.db.select().from(integrations).where(this.one(userId, 'ai'));
+    return row && 'provider' in row.details ? { provider: row.details.provider, key: this.crypto.decrypt(row.secretEncrypted) } : undefined;
   }
 
   private one(userId: string, kind: IntegrationKind) {

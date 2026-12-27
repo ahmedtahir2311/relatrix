@@ -103,6 +103,40 @@ describe("generations page", () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Download failed", expect.anything()));
   });
 
+  it("makes a job again with its settings and other rows, but asks before it touches a database", async () => {
+    const list = [jobs[0], job({ id: "j-seed", schemaName: "live", status: "completed", config: { ...jobs[0].config, exportFormat: "DIRECT_SEED", connectionId: "c1" } }), job({ id: "j-gone", schemaName: "gone", schemaId: null })];
+    const calls = api((c) => (c.method === "POST" ? ok({ ...job({ id: "j-new" }) }) : ok(list)));
+    const posts = () => calls.filter((c) => c.method === "POST");
+    renderUi(<GenerationsPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Regenerate shop" }));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(posts()[0]).toMatchObject({ path: "/generation/start", body: { schemaId: "s", exportFormat: "SQL", batchSize: 10 } });
+    expect(posts()[0].body).not.toHaveProperty("seed");
+    click("Regenerate live");
+    await screen.findByRole("alertdialog");
+    expect(posts()).toHaveLength(1);
+    click("Add rows");
+    await waitFor(() => expect(posts()).toHaveLength(2));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    click(/^Can’t regenerate/);
+    expect(posts()).toHaveLength(2);
+  });
+
+  it("deletes a job only after confirmation", async () => {
+    let list = [jobs[0]];
+    const calls = api((c) => {
+      if (c.method === "DELETE") list = [];
+      return ok(list);
+    });
+    renderUi(<GenerationsPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Delete shop" }));
+    await screen.findByRole("alertdialog");
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+    click("Delete generation");
+    expect(await screen.findByText("No generation jobs yet")).toBeInTheDocument();
+    expect(calls.find((c) => c.method === "DELETE")?.path).toBe("/generation/jobs/j-done/record");
+  });
+
   it("starts from an empty list by picking a schema", async () => {
     api((c) => {
       if (c.path === "/schemas/s") return ok({ ...shop() });

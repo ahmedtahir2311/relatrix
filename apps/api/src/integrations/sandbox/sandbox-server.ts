@@ -1,9 +1,7 @@
-import { promises as dns } from 'dns';
 import { isIP } from 'net';
 import { BadRequestException } from '@nestjs/common';
 import type { ClientConfig } from 'pg';
-import { allowsLocalServers } from '../../config/env';
-import { resolvePublicAddress } from '../target-db/ssrf-guard';
+import { resolveUserHost } from '../target-db/server-address';
 
 /** A PostgreSQL server that throwaway databases are made on, and its superuser. */
 export interface SandboxServer {
@@ -44,11 +42,7 @@ export async function resolveUserServer(href: string): Promise<SandboxServer> {
   } catch {
     throw new BadRequestException('This address has a % that stands for nothing. Write a % in a password as %25.');
   }
-  const lookup = () =>
-    dns.lookup(server.host).then((r) => r.address, () => {
-      throw new BadRequestException(`Could not find the server "${server.host}"`);
-    });
-  return { ...server, address: allowsLocalServers ? await lookup() : await resolvePublicAddress(server.host) };
+  return { ...server, address: await resolveUserHost(server.host) };
 }
 
 export function clientConfig(server: SandboxServer, as: { user: string; password: string; database: string }): ClientConfig {

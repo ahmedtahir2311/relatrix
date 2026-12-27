@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { use, useState } from "react";
-import { FlaskConical, GitBranch, History, Play, Redo2, ShieldCheck, Terminal, Undo2 } from "lucide-react";
+import { FlaskConical, GitBranch, History, Play, Redo2, ShieldCheck, Sparkles, Terminal, Undo2 } from "lucide-react";
 import { ReactFlowProvider } from "reactflow";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,7 @@ import {
   SqlDrawer,
   TablePanel,
   useCreateTable,
+  useReplaceSchema,
   useSchema,
   useSchemaDeletion,
   useSchemaEditorStore,
@@ -32,6 +33,7 @@ import {
   ValidationBar,
   VersionsDrawer,
 } from "@/features/schemas";
+import { SuggestDrawer } from "@/features/assistant";
 import { GenerationDrawer } from "@/features/generation";
 import { useSlowTables } from "@/features/lab";
 import { MigrationDrawer } from "@/features/migration";
@@ -42,7 +44,7 @@ interface Props {
   params: Promise<{ id: string }>;
 }
 
-type Drawer = "generate" | "migrate" | "sql" | "versions";
+type Drawer = "generate" | "migrate" | "sql" | "suggest" | "versions";
 type SidePanel = "tables" | "properties";
 
 /** Tailwind's lg. Below it the side panels lie over the canvas, so they start closed, one at a time. */
@@ -56,19 +58,26 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
   const schema = useSchema(id);
   const validate = useValidateSchema(id);
   const [drawer, setDrawer] = useState<Drawer | null>(startPanel === "generate" ? "generate" : null);
+  /** The table whose rows the user asked for, when it was one. */
+  const [generateFor, setGenerateFor] = useState<string | null>(null);
   const [panels, setPanels] = useState<Record<SidePanel, boolean>>(() => ({ tables: isWide(), properties: isWide() }));
 
   const selTableId = useSchemaEditorStore((s) => s.selectedTableId);
   const selColumnId = useSchemaEditorStore((s) => s.selectedColumnId);
   const selRelId = useSchemaEditorStore((s) => s.selectedRelationshipId);
+  const selectTable = useSchemaEditorStore((s) => s.selectTable);
   const clearSelection = useSchemaEditorStore((s) => s.clearSelection);
 
   const slowTableIds = useSlowTables(id);
   const createTable = useCreateTable(id);
+  const replaceSchema = useReplaceSchema(id);
   const history = useSchemaHistory(schema.data);
   const { deleteTable, deleteColumn, deleteRelationship } = useSchemaDeletion(schema.data, history.undo);
 
-  const toggleDrawer = (name: Drawer): void => setDrawer((open) => (open === name ? null : name));
+  const toggleDrawer = (name: Drawer): void => {
+    setGenerateFor(null);
+    setDrawer((open) => (open === name ? null : name));
+  };
   const togglePanel = (name: SidePanel): void =>
     setPanels((open) =>
       isWide() ? { ...open, [name]: !open[name] } : { tables: false, properties: false, [name]: !open[name] },
@@ -174,6 +183,11 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
                   <Terminal aria-hidden="true" />SQL
                 </Button>
               </Explained>
+              <Explained term="suggest">
+                <Button variant={drawer === "suggest" ? "secondary" : "ghost"} aria-expanded={drawer === "suggest"} onClick={() => toggleDrawer("suggest")}>
+                  <Sparkles aria-hidden="true" />Suggest
+                </Button>
+              </Explained>
               <Explained term="versions">
                 <Button variant={drawer === "versions" ? "secondary" : "ghost"} aria-expanded={drawer === "versions"} onClick={() => toggleDrawer("versions")}>
                   <History aria-hidden="true" />Versions
@@ -192,6 +206,7 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
             </div>
             <MoreMenu label="More tools" className="xl:hidden">
               <DropdownMenuItem onSelect={() => toggleDrawer("sql")}><Terminal aria-hidden="true" /><MenuText name="Edit with SQL" term="sqlTool" /></DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => toggleDrawer("suggest")}><Sparkles aria-hidden="true" /><MenuText name="Suggest" term="suggest" /></DropdownMenuItem>
               <DropdownMenuItem onSelect={() => toggleDrawer("versions")}><History aria-hidden="true" /><MenuText name="Versions" term="versions" /></DropdownMenuItem>
               <DropdownMenuItem onSelect={() => void onValidate()} disabled={validate.isPending}><ShieldCheck aria-hidden="true" /><MenuText name="Validate" term="validate" /></DropdownMenuItem>
               <DropdownMenuItem asChild><Link href={labHref}><FlaskConical aria-hidden="true" /><MenuText name="Test in the Lab" term="labTool" /></Link></DropdownMenuItem>
@@ -219,6 +234,8 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
             schema={schema.data}
             onUndo={history.undo}
             onDuplicate={duplicateTable}
+            onGenerate={(tableId) => { setGenerateFor(tableId); setDrawer("generate"); }}
+            onEdit={(tableId) => { selectTable(tableId); if (!panels.properties) togglePanel("properties"); }}
             collapsed={!panels.tables}
             onToggle={() => togglePanel("tables")}
           />
@@ -235,7 +252,8 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
             onToggle={() => togglePanel("properties")}
           />
           {/* Over the side panels too, so the forms get their full width */}
-          <GenerationDrawer schema={schema.data} open={drawer === "generate"} onClose={() => setDrawer(null)} />
+          <GenerationDrawer schema={schema.data} tableId={generateFor} open={drawer === "generate"} onClose={() => setDrawer(null)} />
+          <SuggestDrawer schema={schema.data} open={drawer === "suggest"} onClose={() => setDrawer(null)} onApply={(next) => replaceSchema.mutateAsync(next)} />
           <VersionsDrawer schema={schema.data} open={drawer === "versions"} onClose={() => setDrawer(null)} />
           <MigrationDrawer schema={schema.data} open={drawer === "migrate"} onClose={() => setDrawer(null)} />
         </div>

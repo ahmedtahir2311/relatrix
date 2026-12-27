@@ -47,3 +47,28 @@ export function layoutTables<T extends Box>(tables: T[], links: Link[]): Array<T
   }
   return tables.map((t) => ({ ...t, ...placed.get(t.id)! }));
 }
+
+/** Tables beside each other when they are added one by one. */
+const PER_ROW = 4;
+
+interface Placed {
+  positionX: number;
+  positionY: number;
+  columns: unknown[];
+}
+
+/** A place on the canvas where a new table covers no other: beside the last ones, or below them. */
+export function freeSpot(tables: Placed[], columns = 0): { positionX: number; positionY: number } {
+  if (tables.length === 0) return { positionX: 0, positionY: 0 };
+  const height = (count: number): number => HEADER + count * ROW_HEIGHT;
+  const left = Math.min(...tables.map((t) => t.positionX));
+  const top = Math.min(...tables.map((t) => t.positionY));
+  const free = (x: number, y: number): boolean =>
+    tables.every((t) => Math.abs(t.positionX - x) >= COLUMN_WIDTH || t.positionY + height(t.columns.length) <= y || y + height(columns) <= t.positionY);
+  // Tries the top row, then just below each table in turn
+  const rows = [top, ...tables.map((t) => t.positionY + height(t.columns.length))].sort((a, b) => a - b);
+  for (const y of rows) {
+    for (let i = 0; i < PER_ROW; i++) if (free(left + i * COLUMN_WIDTH, y)) return { positionX: left + i * COLUMN_WIDTH, positionY: y };
+  }
+  return { positionX: left, positionY: rows[rows.length - 1] };
+}

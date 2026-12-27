@@ -21,6 +21,48 @@ const atLeastOneField = {
 
 const descriptionSchema = z.string().max(500, 'Max 500 characters').nullish();
 
+/** The tables of a schema and how they connect. */
+const designSchema = z.object({
+  tables: z.array(
+    z.object({
+      id: z.uuid(),
+      name: sqlIdentifier('Table name'),
+      displayName: z.string().min(1).max(100),
+      color: z.string().regex(HEX_COLOR, 'Use a hex colour like #6366f1').default('#6366f1'),
+      positionX: z.number().default(0),
+      positionY: z.number().default(0),
+      columns: z.array(
+        z.object({
+          id: z.uuid(),
+          name: sqlIdentifier('Column name'),
+          dataType: z.enum(DATA_TYPES).default('TEXT'),
+          isPrimaryKey: z.boolean().default(false),
+          isNullable: z.boolean().default(true),
+          isUnique: z.boolean().default(false),
+          isForeignKey: z.boolean().default(false),
+          defaultValue: z.string().nullish(),
+          fakerProvider: z.string().nullish(),
+          position: z.number().int().default(0),
+        }),
+      ),
+    }),
+  ),
+  relationships: z.array(
+    z.object({
+      id: z.uuid(),
+      sourceTableId: z.uuid(),
+      sourceColumnId: z.uuid(),
+      targetTableId: z.uuid(),
+      targetColumnId: z.uuid(),
+      relationshipType: z.enum(RELATIONSHIP_TYPES).default('ONE_TO_MANY'),
+      minCardinality: z.number().int().default(0),
+      maxCardinality: z.number().int().default(1),
+      onDelete: z.enum(ON_DELETE_ACTIONS).default('NO_ACTION'),
+    }),
+  ),
+});
+export type DesignRequest = z.input<typeof designSchema>;
+
 // ── Schemas (the user's database designs) ────────────────────────────────────
 
 export const createSchemaSchema = z.object({
@@ -28,7 +70,9 @@ export const createSchemaSchema = z.object({
   description: descriptionSchema,
   /** Start from a ready-made design instead of an empty one. */
   template: z.enum(Object.keys(SCHEMA_TEMPLATES) as SchemaTemplate[]).optional(),
-});
+  /** Or from these tables, such as a draft from POST /assistant/draft. */
+  design: designSchema.optional(),
+}).refine((d) => !(d.template && d.design), { error: 'Start from a template or a design, not both' });
 export type CreateSchemaRequest = z.input<typeof createSchemaSchema>;
 export type CreateSchemaDto = z.output<typeof createSchemaSchema>;
 
@@ -136,46 +180,9 @@ export type UpdateRelationshipDto = z.output<typeof updateRelationshipSchema>;
 
 // ── Whole-schema save (PUT /schemas/:id, used by auto-save) ──────────────────
 
-export const replaceSchemaSchema = z.object({
+export const replaceSchemaSchema = designSchema.extend({
   name: sqlIdentifier('Schema name'),
   description: descriptionSchema,
-  tables: z.array(
-    z.object({
-      id: z.uuid(),
-      name: sqlIdentifier('Table name'),
-      displayName: z.string().min(1).max(100),
-      color: z.string().regex(HEX_COLOR, 'Use a hex colour like #6366f1').default('#6366f1'),
-      positionX: z.number().default(0),
-      positionY: z.number().default(0),
-      columns: z.array(
-        z.object({
-          id: z.uuid(),
-          name: sqlIdentifier('Column name'),
-          dataType: z.enum(DATA_TYPES).default('TEXT'),
-          isPrimaryKey: z.boolean().default(false),
-          isNullable: z.boolean().default(true),
-          isUnique: z.boolean().default(false),
-          isForeignKey: z.boolean().default(false),
-          defaultValue: z.string().nullish(),
-          fakerProvider: z.string().nullish(),
-          position: z.number().int().default(0),
-        }),
-      ),
-    }),
-  ),
-  relationships: z.array(
-    z.object({
-      id: z.uuid(),
-      sourceTableId: z.uuid(),
-      sourceColumnId: z.uuid(),
-      targetTableId: z.uuid(),
-      targetColumnId: z.uuid(),
-      relationshipType: z.enum(RELATIONSHIP_TYPES).default('ONE_TO_MANY'),
-      minCardinality: z.number().int().default(0),
-      maxCardinality: z.number().int().default(1),
-      onDelete: z.enum(ON_DELETE_ACTIONS).default('NO_ACTION'),
-    }),
-  ),
 });
 export type ReplaceSchemaRequest = z.input<typeof replaceSchemaSchema>;
 export type ReplaceSchemaDto = z.output<typeof replaceSchemaSchema>;

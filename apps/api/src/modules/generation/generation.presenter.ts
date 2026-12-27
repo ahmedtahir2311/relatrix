@@ -1,5 +1,6 @@
 import type { GenerationExportInfo, GenerationJob, GenerationReport } from '@relatrix/contracts';
 import type { GenerationJob as GenerationJobRow } from '../../database/schema';
+import { exportFileName } from './csv-zip';
 import { toIso, toIsoOrNull } from '../../common/utils/dates';
 
 /** A job row without the owner, and with the export's file content left out. */
@@ -31,7 +32,7 @@ export function toGenerationJob(row: GenerationJobSummaryRow): GenerationJob {
 function toGenerationExportInfo(info: GenerationExportInfo): GenerationExportInfo {
   return {
     format: info.format,
-    fileName: info.fileName,
+    fileName: exportFileName(info.fileName),
     fileSizeBytes: info.fileSizeBytes,
     downloadUrl: info.downloadUrl,
     ...(info.directSeed && { directSeed: info.directSeed }),

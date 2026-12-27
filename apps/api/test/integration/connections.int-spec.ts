@@ -103,6 +103,8 @@ describe('connections', () => {
         command: 'SELECT', fields: [{ name: 'id' }, { name: 'body' }], rows: [{ id: 1, body: 'a;b' }, { id: 2, body: null }],
       });
       expect(await queryTarget('SELECT * FROM notes')).toHaveLength(2);
+      // It answered, so it works
+      expect((await list()).data[0]).toMatchObject({ status: 'ok', lastTestedAt: expect.any(String) });
     });
 
     it('refuses empty and oversized SQL', async () => {

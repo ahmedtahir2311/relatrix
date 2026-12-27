@@ -19,6 +19,7 @@ import {
   type GenerationClientEvents,
   type GenerationCompletedPayload,
   type GenerationErrorPayload,
+  type GenerationFailedPayload,
   type GenerationProgressPayload,
   type GenerationServerEvents,
   type GenerationSubscribedPayload,
@@ -27,6 +28,11 @@ import {
 type WsReply =
   | { event: typeof GENERATION_EVENTS.subscribed; data: GenerationSubscribedPayload }
   | { event: typeof GENERATION_EVENTS.error; data: GenerationErrorPayload };
+
+/** Making the rows is the first 90% of a job; writing them somewhere is the rest. */
+export function generatingPercent(rows: number, total: number): number {
+  return Math.min(90, Math.round((rows / Math.max(total, 1)) * 90));
+}
 
 @WebSocketGateway({
   namespace: GENERATION_NAMESPACE,
@@ -75,17 +81,38 @@ export class GenerationGateway implements OnGatewayInit {
     const jobId = parsed.data;
     const userId = socket.data.userId as string;
 
-    const [job] = await this.db.db
-      .select({ id: generationJobs.id })
-      .from(generationJobs)
-      .where(and(eq(generationJobs.id, jobId), eq(generationJobs.userId, userId)))
-      .limit(1);
+    const read = () =>
+      this.db.db
+        .select({
+          status: generationJobs.status,
+          rowsGenerated: generationJobs.rowsGenerated,
+          rowsEstimated: generationJobs.rowsEstimated,
+          errorInfo: generationJobs.errorInfo,
+        })
+        .from(generationJobs)
+        .where(and(eq(generationJobs.id, jobId), eq(generationJobs.userId, userId)))
+        .limit(1);
 
-    if (!job) {
+    if ((await read()).length === 0) {
       return { event: GENERATION_EVENTS.error, data: { message: 'Job not found' } };
     }
 
-    void socket.join(`job:${jobId}`);
+    await socket.join(`job:${jobId}`);
+    // Read again now that nothing more can be missed, for what came before
+    const [job] = await read();
+    if (job?.status === 'completed') {
+      socket.emit(GENERATION_EVENTS.completed, { jobId, rowsGenerated: job.rowsGenerated } satisfies GenerationCompletedPayload);
+    } else if (job?.status === 'failed') {
+      socket.emit(GENERATION_EVENTS.failed, { jobId, error: job.errorInfo?.message ?? 'Generation failed' } satisfies GenerationFailedPayload);
+    } else if (job?.status === 'running') {
+      socket.emit(GENERATION_EVENTS.progress, {
+        jobId,
+        stage: 'generating',
+        totalRowsGenerated: job.rowsGenerated,
+        totalRowsEstimated: job.rowsEstimated,
+        percentComplete: generatingPercent(job.rowsGenerated, job.rowsEstimated),
+      } satisfies GenerationProgressPayload);
+    }
     return { event: GENERATION_EVENTS.subscribed, data: { jobId } };
   }
 

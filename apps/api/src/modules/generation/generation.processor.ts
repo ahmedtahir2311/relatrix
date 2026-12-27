@@ -2,14 +2,16 @@ import { Logger } from '@nestjs/common';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Job } from 'bullmq';
 import { and, eq, ne } from 'drizzle-orm';
-import { reportError } from '../../common/error-tracking';
+import { ExpectedError, reportError } from '../../common/error-tracking';
 import { DrizzleService } from '../../database/drizzle.service';
-import { generationJobs, dbConnections } from '../../database/schema';
+import { generationJobs } from '../../database/schema';
 import type { DbDialect, GenerationJobConfig, RefusalCheck } from '@relatrix/contracts';
 import type { IDbDriver } from '../../integrations/target-db/db-driver.interface';
 import type { StoredExportInfo } from '../../database/schema/generation-jobs';
-import { DbDriverFactory } from '../../integrations/target-db/db-driver.factory';
-import { GenerationGateway } from './generation.gateway';
+import { ConnectionsService, type SavedConnection } from '../connections';
+import { zipCsv } from './csv-zip';
+import { findExistingRows } from './existing-rows';
+import { GenerationGateway, generatingPercent } from './generation.gateway';
 import { GENERATION_QUEUE, type GenerationJobData } from './generation.queue';
 import { FactError, formatCSV, formatSQL, generateTables, topologicalSort, type GeneratedData, type TableDef } from '@relatrix/engine';
 
@@ -20,7 +22,7 @@ export class GenerationProcessor extends WorkerHost {
   constructor(
     private readonly db: DrizzleService,
     private readonly gateway: GenerationGateway,
-    private readonly driverFactory: DbDriverFactory,
+    private readonly connections: ConnectionsService,
   ) {
     super();
   }
@@ -44,6 +46,14 @@ export class GenerationProcessor extends WorkerHost {
 
       if (!schema) throw new Error(`Schema ${config.schemaId} not found`);
 
+      let connection: SavedConnection | undefined;
+      if (config.exportFormat === 'DIRECT_SEED') {
+        if (!config.connectionId) throw new Error('connectionId required for DIRECT_SEED');
+        connection = await this.connections.find(config.connectionId, userId);
+      }
+      // New rows go in beside the ones that are there
+      const beside = connection && (await this.connections.use(connection, (driver) => findExistingRows(driver, connection.row.dialect, schema.tables, jobId)));
+
       const rowsOf = (tableId: string): number => config.tableRowCounts[tableId] ?? config.batchSize;
       const sortedTables = topologicalSort(schema.tables, schema.relationships);
       const totalRows = sortedTables.reduce((sum, t) => sum + rowsOf(t.id), 0);
@@ -58,6 +68,7 @@ export class GenerationProcessor extends WorkerHost {
         realistic: config.realistic ?? false,
         difficult: config.difficult,
         facts: config.facts,
+        beside,
       });
       let step = steps.next();
       while (!step.done) {
@@ -70,7 +81,7 @@ export class GenerationProcessor extends WorkerHost {
           tableName: table.displayName,
           totalRowsGenerated: totalGenerated,
           totalRowsEstimated: totalRows,
-          percentComplete: Math.round((totalGenerated / Math.max(totalRows, 1)) * 90),
+          percentComplete: generatingPercent(totalGenerated, totalRows),
         });
 
         if (!(await this.patchJob(jobId, { rowsGenerated: totalGenerated }))) return;
@@ -94,7 +105,7 @@ export class GenerationProcessor extends WorkerHost {
         generatedData,
         schemaName,
         jobId,
-        userId,
+        connection,
         (forDialect) => report(forDialect).refusals,
       );
       const made = config.facts?.length || config.difficult ? { ...report(dialect), ...(checks && { refusals: checks }) } : null;
@@ -131,7 +142,7 @@ export class GenerationProcessor extends WorkerHost {
     data: GeneratedData,
     schemaName: string,
     jobId: string,
-    userId: string,
+    connection: SavedConnection | undefined,
     refusals: (dialect: DbDialect) => RefusalCheck[],
   ): Promise<StoredExportInfo & { dialect: DbDialect; checks?: RefusalCheck[] }> {
     const dialect = config.dialect ?? 'postgresql';
@@ -167,33 +178,20 @@ export class GenerationProcessor extends WorkerHost {
 
     if (config.exportFormat === 'CSV') {
       const csv: Record<string, string> = {};
-      let totalSize = 0;
       for (const t of tables) {
-        const content = formatCSV(t, data.get(t.id) ?? []);
-        csv[t.name] = content;
-        totalSize += Buffer.byteLength(content, 'utf8');
+        csv[t.name] = formatCSV(t, data.get(t.id) ?? []);
       }
       return {
         dialect,
         format: 'CSV',
-        fileName: `${baseName}.csv`,
-        fileSizeBytes: totalSize,
+        fileName: `${baseName}.zip`,
+        fileSizeBytes: zipCsv(csv).length,
         downloadUrl,
         csv,
       };
     }
 
-    if (config.exportFormat === 'DIRECT_SEED') {
-      if (!config.connectionId) throw new Error('connectionId required for DIRECT_SEED');
-
-      const [conn] = await this.db.db
-        .select()
-        .from(dbConnections)
-        .where(and(eq(dbConnections.id, config.connectionId), eq(dbConnections.userId, userId)))
-        .limit(1);
-
-      if (!conn) throw new Error('Connection not found');
-
+    if (config.exportFormat === 'DIRECT_SEED' && connection) {
       this.gateway.emitProgress(jobId, {
         stage: 'seeding',
         totalRowsGenerated: [...data.values()].reduce((s, r) => s + r.length, 0),
@@ -201,26 +199,25 @@ export class GenerationProcessor extends WorkerHost {
         percentComplete: 96,
       });
 
-      const driver = await this.driverFactory.createFromConnection(conn);
-      const sql = formatSQL(tables, data, conn.dialect);
-      let checks: RefusalCheck[];
-      try {
-        await driver.executeSql(sql);
-        checks = await tryRefusals(driver, refusals(conn.dialect));
-      } finally {
-        await driver.disconnect().catch(() => undefined);
-      }
+      const to = connection.row.dialect;
+      const checks = await this.connections.use(connection, async (driver) => {
+        await driver.executeSql(formatSQL(tables, data, to)).catch((err: Error) => {
+          if (!/duplicate/i.test(err.message)) throw err;
+          throw new ExpectedError(`A new row clashes with one the database already has, so nothing was added: ${err.message}`);
+        });
+        return tryRefusals(driver, refusals(to));
+      });
 
       const rowsInserted = tables.reduce((s, t) => s + (data.get(t.id)?.length ?? 0), 0);
       return {
-        dialect: conn.dialect,
+        dialect: to,
         checks,
         format: 'DIRECT_SEED',
         fileName: '',
         fileSizeBytes: 0,
         downloadUrl: '',
         directSeed: {
-          connectionId: config.connectionId,
+          connectionId: connection.row.id,
           tablesSeeded: tables.map((t) => t.name),
           rowsInserted,
         },

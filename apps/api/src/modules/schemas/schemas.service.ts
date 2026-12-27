@@ -90,10 +90,8 @@ export class SchemasService {
   }
 
   async create(userId: string, dto: CreateSchemaDto) {
-    if (dto.template) {
-      const { name, description } = dto;
-      return this.createWith(userId, replaceSchemaSchema.parse({ name, description, ...buildTemplate(dto.template) }));
-    }
+    const design = dto.template ? buildTemplate(dto.template) : dto.design;
+    if (design) return this.createWith(userId, replaceSchemaSchema.parse({ name: dto.name, description: dto.description, ...design }));
     const [schema] = await this.db.db
       .insert(schemas)
       .values({ userId, name: dto.name, description: dto.description ?? null })

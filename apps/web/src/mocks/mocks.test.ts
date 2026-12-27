@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as assistant from "@/features/assistant/api/assistant.api";
+import * as integrations from "@/features/integrations/api/integrations.api";
 import * as auth from "@/features/auth/api/auth.api";
 import * as migrations from "@/features/migration/api/migrations.api";
 import * as schemas from "@/features/schemas/api/schemas.api";
@@ -30,6 +32,18 @@ describe("mock API", () => {
     await expect(schemas.validateSchema(created.id)).resolves.toMatchObject({ data: { valid: true } });
     await schemas.deleteSchema(created.id);
     await expect(schemas.getSchema(created.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  it("drafts and suggests once an AI service is connected", async () => {
+    await expect(assistant.draftSchema({ description: "A gym with members" })).rejects.toMatchObject({ code: "AI_NOT_CONNECTED" });
+    await integrations.saveAi({ provider: "openai", apiKey: "sk-0123456789-0123456789" });
+    const { data: draft } = await assistant.draftSchema({ description: "A gym with members" });
+    const { data: schema } = await schemas.createSchema({ name: draft.name, design: draft.design });
+    expect(schema.tables).toHaveLength(5);
+    expect(schema.relationships).toHaveLength(4);
+    const { data } = await assistant.suggestChanges({ schemaId: schema.id });
+    expect(data.suggestions.map((s) => s.change.kind)).toEqual(["table", "column", "index"]);
+    await integrations.removeIntegration("ai");
   });
 
   it("keeps versions, compares with them and with a database, and goes back", async () => {

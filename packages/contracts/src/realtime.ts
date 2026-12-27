@@ -4,9 +4,9 @@ import { z } from 'zod';
 //
 // Connect to `${origin}/${GENERATION_NAMESPACE}` with `auth: { token }`, where
 // token is the access token. After connecting, emit `subscribe` with a job ID;
-// the server answers `subscribed`, or `error` if the job is not yours. Events
-// are sent only while they happen: a job that finished before you subscribed
-// sends nothing, so read the job over HTTP as well.
+// the server sends where the job is by now (`progress`, `completed` or
+// `failed`) and answers `subscribed`, or `error` if the job is not yours. A
+// cancelled job sends nothing.
 
 export const GENERATION_NAMESPACE = 'generation';
 

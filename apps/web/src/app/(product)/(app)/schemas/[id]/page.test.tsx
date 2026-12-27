@@ -65,11 +65,23 @@ describe("schema editor", () => {
     await waitFor(() => expect(writes()).toMatchObject([{ method: "POST", path: "/schemas/s/tables", body: { name: "users_copy", positionX: 60 } }]));
   });
 
-  it("copies a table from its menu, selected or not", async () => {
+  it("goes to a table's own number of rows, and to its name", async () => {
+    await open();
+    await ready();
+    click("Show tables");
+    click("Regenerate data for orders");
+    await waitFor(() => expect(screen.getByLabelText("Rows for orders")).toHaveFocus());
+    key({ key: "Escape" });
+    await pick("More for table users", "Edit name and colour");
+    expect(await screen.findByRole("button", { name: "Hide properties" })).toBeInTheDocument();
+    expect(useSchemaEditorStore.getState().selectedTableId).toBe("users");
+  });
+
+  it("copies a table from its row, selected or not", async () => {
     const writes = await open();
     await ready();
     click("Show tables");
-    await pick("Actions for table orders", "Duplicate");
+    click("Duplicate orders");
     await waitFor(() => expect(writes()).toMatchObject([{ method: "POST", path: "/schemas/s/tables", body: { name: "orders_copy" } }]));
   });
 

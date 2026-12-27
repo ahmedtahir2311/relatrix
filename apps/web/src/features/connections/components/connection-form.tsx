@@ -254,9 +254,16 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
     }
   };
 
+  // A test in this form is not about the saved connection yet: repeat it on
+  // that one, so the list doesn't say "Not tested"
+  const testedValues = JSON.stringify([dialect, host, port, database, username, password, ssl, sslAllowSelfSigned]);
+  const [passedFor, setPassedFor] = useState<string | null>(null);
+
   const onSave = async (): Promise<void> => {
     const id = await save();
-    if (id) setOpen(false);
+    if (!id) return;
+    if (passedFor === testedValues) test.mutate(id);
+    setOpen(false);
   };
 
   const targetChanged =
@@ -277,11 +284,13 @@ export function ConnectionForm({ edit, trigger, open: controlledOpen, onOpenChan
       return;
     }
     try {
-      setTestResult(
-        edit && !password
-          ? await test.mutateAsync(edit.id)
-          : await probe.mutateAsync({ dialect, host, port, database, username, password, ssl, sslAllowSelfSigned }),
-      );
+      if (edit && !password) {
+        setTestResult(await test.mutateAsync(edit.id));
+      } else {
+        const result = await probe.mutateAsync({ dialect, host, port, database, username, password, ssl, sslAllowSelfSigned });
+        setTestResult(result);
+        setPassedFor(result.ok ? testedValues : null);
+      }
     } catch (err) {
       const { field, message } = mapApiErrorToField(err);
       if (field) {

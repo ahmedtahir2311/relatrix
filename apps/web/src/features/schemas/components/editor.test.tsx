@@ -49,7 +49,7 @@ beforeEach(() => {
 
 describe("TablePanel", () => {
   const open = (schema: Schema = shop(), onUndo = vi.fn()) => {
-    renderUi(<TablePanel schema={schema} onUndo={onUndo} onDuplicate={vi.fn()} collapsed={false} onToggle={vi.fn()} />);
+    renderUi(<TablePanel schema={schema} onUndo={onUndo} onDuplicate={vi.fn()} onGenerate={vi.fn()} onEdit={vi.fn()} collapsed={false} onToggle={vi.fn()} />);
     return onUndo;
   };
 
@@ -72,10 +72,19 @@ describe("TablePanel", () => {
     expect([editor().selectedTableId, editor().selectedColumnId]).toEqual(["users", null]);
   });
 
+  it("shows three actions on each table, and the rest in a menu", async () => {
+    const calls = api();
+    open();
+    for (const name of ["Regenerate data for users", "Duplicate users", "Delete users"]) expect(screen.getByRole("button", { name })).toBeInTheDocument();
+    await pick("More for table users", "Add a column");
+    await waitFor(() => expect(calls[0]).toMatchObject({ path: "/schemas/s/columns", body: { tableId: "users", name: "column_2" } }));
+    expect(editor().selectedTableId).toBe("users");
+  });
+
   it("deletes at once and offers to undo", async () => {
     const calls = api();
     const onUndo = open();
-    await pick("Actions for table orders", "Delete");
+    click("Delete orders");
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Deleted orders", expect.anything()));
     expect(calls[0]).toMatchObject({ method: "DELETE", path: "/schemas/s/tables/orders" });
     toast.success.mock.calls[0][1].action.onClick();

@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
+import { exportFileName, zipCsv } from './csv-zip';
 import { GenerationService } from './generation.service';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { AuthenticatedUser } from '../../common/auth/auth.types';
@@ -21,6 +22,7 @@ import {
   listGenerationJobsQuerySchema,
   startGenerationSchema,
   type CancelGenerationResponse,
+  type DeletedResponse,
   type GenerationEstimate,
   type GenerationJob,
   type GenerationReport,
@@ -77,6 +79,13 @@ export class GenerationController {
     return this.generation.cancel(id, user.id);
   }
 
+  @Delete('jobs/:id/record')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Delete a job with its export and report; a running one stops first' })
+  remove(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string): Promise<DeletedResponse> {
+    return this.generation.remove(id, user.id);
+  }
+
   @Get('jobs/:id/report')
   @ApiOperation({ summary: 'What the rows of a job contain: an answer key, difficult rows, and rows to refuse' })
   async report(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string): Promise<GenerationReport> {
@@ -106,12 +115,9 @@ export class GenerationController {
       res.setHeader('Content-Disposition', `attachment; filename="${info.fileName}"`);
       res.json(info.json);
     } else if (info.format === 'CSV' && info.csv) {
-      const body = Object.entries(info.csv)
-        .map(([tableName, csv]) => `# Table: ${tableName}\n${csv}`)
-        .join('\n\n');
-      res.setHeader('Content-Type', 'text/csv');
-      res.setHeader('Content-Disposition', `attachment; filename="${info.fileName}"`);
-      res.send(body);
+      res.setHeader('Content-Type', 'application/zip');
+      res.setHeader('Content-Disposition', `attachment; filename="${exportFileName(info.fileName)}"`);
+      res.send(zipCsv(info.csv));
     } else {
       res.json({ format: info.format, summary: info.directSeed ?? {} });
     }

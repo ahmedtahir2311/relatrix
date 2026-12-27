@@ -1,7 +1,7 @@
 import { http, HttpResponse } from "msw";
 import { saveAiIntegrationSchema, saveSandboxIntegrationSchema, type Integrations } from "@relatrix/contracts";
 
-const connected: Integrations = { ai: null, sandbox: null, server: { sandbox: true, email: false, errorTracking: false } };
+export const connected: Integrations = { ai: null, sandbox: null, server: { sandbox: true, email: false, errorTracking: false } };
 const ok = (data: unknown) => HttpResponse.json({ success: true, message: "OK", data });
 const fail = (code: string, message: string, status: number) => HttpResponse.json({ success: false, error: { code, message } }, { status });
 

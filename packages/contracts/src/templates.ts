@@ -177,7 +177,7 @@ const DEFINITIONS: Record<SchemaTemplate, Definition> = {
   },
 };
 
-const COLORS = ['#6366f1', '#22c55e', '#f59e0b', '#8b5cf6', '#06b6d4', '#ec4899'];
+export const TABLE_COLORS = ['#6366f1', '#22c55e', '#f59e0b', '#8b5cf6', '#06b6d4', '#ec4899'];
 
 /** The tables and relationships of a template, with new IDs. */
 export function buildTemplate(
@@ -195,8 +195,8 @@ export function buildTemplate(
   const tables = Object.entries(definition).map(([name, columns], index) => ({
     id: tableIds.get(name)!,
     name,
-    displayName: label(name),
-    color: COLORS[index % COLORS.length],
+    displayName: tableLabel(name),
+    color: TABLE_COLORS[index % TABLE_COLORS.length],
     columns: Object.entries(columns).map(([column, line], position) => {
       const id = columnIds.get(`${name}.${column}`)!;
       // `list:` comes last and is the only part that may hold spaces
@@ -236,7 +236,7 @@ export function buildTemplate(
 }
 
 /** order_items → Order items */
-function label(name: string): string {
+export function tableLabel(name: string): string {
   const words = name.replace(/_/g, ' ');
   return words[0].toUpperCase() + words.slice(1);
 }

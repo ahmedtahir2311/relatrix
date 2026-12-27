@@ -44,10 +44,11 @@ service and presenter, and an `index.ts` that is its only public entry.
 | `recipes` | Recipes shared by link, and Prisma and Drizzle files. |
 | `lab` | Background runs with a report: migration rehearsals, query tests and tenant checks in a throwaway database, and live data in a user's own. Two BullMQ queues. |
 | `integrations` | What a user connects: an AI key and a server for throwaway databases, encrypted. |
+| `assistant` | Asks the user's AI service for a draft of a schema, or for what one is missing. Saves nothing. |
 | `health` | `GET /api/health`: database and Redis status. Public. |
 
 Shared code sits beside the modules: `common/` (auth guard, crypto, filters,
-pipes), `integrations/` (users' databases, the sandbox, email), `database/` (Drizzle
+pipes), `integrations/` (users' databases, the sandbox, AI services, email), `database/` (Drizzle
 schema and migrations), `redis/`, `config/` (environment, validated at
 startup). The import rules between them are in [AGENTS.md](../../AGENTS.md)
 and enforced by `pnpm lint`.
@@ -55,7 +56,7 @@ and enforced by `pnpm lint`.
 ## Web features
 
 `apps/web/src/features/<name>` mirrors the API modules: `auth`, `schemas`,
-`connections`, `generation`, `migration`, `recipes`, `lab`. Each has `api/` (calls typed with
+`connections`, `generation`, `migration`, `recipes`, `lab`, `integrations`, `assistant`. Each has `api/` (calls typed with
 `@relatrix/contracts`), `hooks/` (TanStack Query), `components/`, `stores/`
 (zustand) and `lib/`, and exports its public pieces from `index.ts`. Routes
 in `src/app` only compose features. `marketing` is the exception: it holds

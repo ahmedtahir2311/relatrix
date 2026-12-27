@@ -230,6 +230,8 @@ describe("Sidebar", () => {
     renderUi(<SidebarContent />);
     const links = within(screen.getByRole("navigation", { name: "Main" })).getAllByRole("link");
     expect(links.map((l) => l.getAttribute("href"))).toEqual(["/dashboard", "/schemas", "/generations", "/lab", "/connections", "/sql", "/integrations"]);
+    expect(screen.getAllByRole("heading").map((h) => h.textContent)).toEqual(["Design and test", "Databases"]);
+    expect(within(screen.getByRole("list", { name: "Design and test" })).getAllByRole("link").map((l) => l.getAttribute("href"))).toEqual(["/schemas", "/generations", "/lab"]);
     expect(screen.getByRole("link", { current: "page" })).toHaveTextContent("SchemasPlan your tables");
     expect(screen.queryByText("shop")).not.toBeInTheDocument();
   });

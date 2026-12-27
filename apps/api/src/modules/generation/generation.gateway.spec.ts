@@ -5,7 +5,7 @@ import { GenerationGateway } from './generation.gateway';
 
 const JOB = '3f1c2a4e-8b7d-4c3a-9e1f-2a6b5c4d3e2f';
 
-function setup(rows: unknown[] = [{ id: JOB }]) {
+function setup(rows: unknown[] = [{ status: 'pending', rowsGenerated: 0, rowsEstimated: 4, errorInfo: null }]) {
   const verify = jest.fn().mockResolvedValue({ id: 'u1' });
   const select = jest.fn(() => ({ from: () => ({ where: () => ({ limit: async () => rows }) }) }));
   const gateway = new GenerationGateway(
@@ -15,7 +15,7 @@ function setup(rows: unknown[] = [{ id: JOB }]) {
   const emit = jest.fn();
   const server = { use: jest.fn(), to: jest.fn(() => ({ emit })) };
   gateway.server = server as never;
-  const socket = { data: { userId: 'u1' }, join: jest.fn(), leave: jest.fn() };
+  const socket = { data: { userId: 'u1' }, join: jest.fn(), leave: jest.fn(), emit: jest.fn() };
   return { gateway, verify, select, server, emit, socket: socket as unknown as Socket & typeof socket };
 }
 
@@ -59,6 +59,18 @@ describe('GenerationGateway', () => {
     const { gateway, socket } = setup();
     await expect(gateway.handleSubscribe(socket, JOB)).resolves.toEqual({ event: 'subscribed', data: { jobId: JOB } });
     expect(socket.join).toHaveBeenCalledWith(`job:${JOB}`);
+    expect(socket.emit).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{ status: 'running', rowsGenerated: 2 }, ['progress', { jobId: JOB, stage: 'generating', totalRowsGenerated: 2, totalRowsEstimated: 4, percentComplete: 45 }]],
+    [{ status: 'completed', rowsGenerated: 4 }, ['completed', { jobId: JOB, rowsGenerated: 4 }]],
+    [{ status: 'failed', errorInfo: { code: 'E', message: 'boom' } }, ['failed', { jobId: JOB, error: 'boom' }]],
+  ])('says where the job is by now, read after joining: %j', async (now, event) => {
+    const { gateway, socket, select } = setup([{ rowsGenerated: 0, rowsEstimated: 4, errorInfo: null, ...now }]);
+    await gateway.handleSubscribe(socket, JOB);
+    expect(socket.emit.mock.calls).toEqual([event]);
+    expect(socket.join.mock.invocationCallOrder[0]).toBeLessThan(select.mock.invocationCallOrder[1]);
   });
 
   it("refuses someone else's job", async () => {

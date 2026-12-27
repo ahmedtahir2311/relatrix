@@ -20,6 +20,13 @@ export interface TimelineOptions {
   tag: string;
 }
 
+/** What rows have to stay clear of in a database that has some. */
+export interface Beside {
+  /** Column ID, or table ID for its key → the highest number already used. */
+  offsets: Record<string, number>;
+  tag: string;
+}
+
 /** One change to the database, at a made-up time. */
 export interface LiveEvent {
   at: number;
@@ -101,12 +108,15 @@ function eventsOf(table: TableDef, row: Row, start: number, change: (c: ColumnDe
 }
 
 /** Keeps keys and unique text clear of the rows that are there already. */
-function keyChanges(design: Design, { offsets, tag }: TimelineOptions): (c: ColumnDef, value: unknown) => unknown {
+export function keyChanges(design: Design, { offsets, tag }: Beside): (c: ColumnDef, value: unknown) => unknown {
   const rule = new Map<string, (value: unknown) => unknown>();
   for (const t of design.tables) {
     for (const c of t.columns) {
       if (!c.isPrimaryKey && !c.isUnique && c.dataType !== 'SERIAL') continue;
-      if (['SERIAL', 'INTEGER', 'BIGINT'].includes(c.dataType) && (c.isPrimaryKey || c.dataType === 'SERIAL')) rule.set(c.id, (v) => Number(v) + (offsets[t.id] ?? 0));
+      if (['SERIAL', 'INTEGER', 'BIGINT'].includes(c.dataType) && (c.isPrimaryKey || c.dataType === 'SERIAL')) rule.set(c.id, (v) => Number(v) + (offsets[c.id] ?? offsets[t.id] ?? 0));
+      else if (offsets[c.id]) rule.set(c.id, (v) => Number(v) + offsets[c.id]);
+      // The same seed makes the same IDs again
+      if (c.dataType === 'UUID') rule.set(c.id, (v) => `${String(v).slice(0, 24)}${uuidEnd(tag)}`);
       if (['VARCHAR', 'TEXT'].includes(c.dataType)) {
         rule.set(c.id, (v) => {
           const [name, ...domain] = String(v).split('@');
@@ -119,6 +129,11 @@ function keyChanges(design: Design, { offsets, tag }: TimelineOptions): (c: Colu
   const parents = new Map(design.relationships.map((r) => [r.sourceColumnId, r.targetColumnId]));
   const rootOf = (id: string, seen = new Set<string>()): string => (parents.has(id) && !seen.has(id) ? rootOf(parents.get(id)!, seen.add(id)) : id);
   return (c, value) => (value === null || value === undefined ? value : (rule.get(rootOf(c.id))?.(value) ?? value));
+}
+
+/** 12 hex digits that stand for the tag. */
+function uuidEnd(tag: string): string {
+  return [...tag].map((ch) => ch.charCodeAt(0).toString(16).padStart(2, '0')).join('').slice(0, 12).padStart(12, '0');
 }
 
 // ── Rhythm ───────────────────────────────────────────────────────────────────

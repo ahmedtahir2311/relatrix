@@ -12,5 +12,6 @@ export * from './recipes';
 export * from './migration';
 export * from './lab';
 export * from './integrations';
+export * from './assistant';
 export * from './realtime';
 export * from './providers';

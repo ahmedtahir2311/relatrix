@@ -4,6 +4,7 @@ import { http, HttpResponse } from "msw";
 import { z, type ZodType } from "zod";
 import { validateSchema } from "@/features/schemas";
 import { getMockDb, type MockVersion } from "./db";
+import { assistantHandlers } from "./assistant";
 import { compareDesigns } from "./compare";
 import { integrationHandlers } from "./integrations";
 import { labHandlers, makeReport, recipeHandlers } from "./lab";
@@ -34,7 +35,7 @@ import {
   type ResetPasswordRequest,
   type Schema,
   type SchemaComparison,
-  type SchemaTemplate,
+  type DesignRequest,
   type SchemaVersion,
   type SignInRequest,
   type SignUpRequest,
@@ -94,9 +95,9 @@ function persistSchemaPatch(schemaId: string, patch: Partial<Schema>): Schema {
   return db.schemas[idx];
 }
 
-function fillFromTemplate(schema: Schema, template: SchemaTemplate): void {
+function fill(schema: Schema, design: DesignRequest): void {
   // The same defaults the API adds when it saves one
-  const { tables, relationships } = replaceSchemaSchema.parse({ name: schema.name, ...buildTemplate(template) });
+  const { tables, relationships } = replaceSchemaSchema.parse({ name: schema.name, ...design });
   schema.tables = tables.map((t) => ({
     ...t,
     schemaId: schema.id,
@@ -338,7 +339,8 @@ export const handlers = [
       tables: [],
       relationships: [],
     };
-    if (body.template) fillFromTemplate(schema, body.template);
+    const design = body.template ? buildTemplate(body.template) : body.design;
+    if (design) fill(schema, design);
     getMockDb().schemas.push(schema);
     return ok(schema, "Schema created");
   }),
@@ -351,7 +353,7 @@ export const handlers = [
     const now = new Date().toISOString();
     // The mock has no database to read, so every one holds a shop
     const schema: Schema = { id: crypto.randomUUID(), name: body.name, description: null, version: 2, createdAt: now, updatedAt: now, tables: [], relationships: [] };
-    fillFromTemplate(schema, "shop");
+    fill(schema, buildTemplate("shop"));
     getMockDb().schemas.push(schema);
     keepVersion(schema, { reason: "imported", label: `Imported from ${connection.name}`, connectionId: connection.id });
     return ok({ schema, notes: ["products: sku (character varying(20)) is shorter than VARCHAR in a design, so generated text may not fit."] });
@@ -722,6 +724,16 @@ export const handlers = [
     return ok(job, "Job queued");
   }),
 
+  http.delete("/api/generation/jobs/:id/record", ({ params }) => {
+    const { jobs } = getMockDb();
+    const at = jobs.findIndex((j) => j.id === params.id);
+    if (at === -1) return fail("NOT_FOUND", "Job not found", 404);
+    const [job] = jobs.splice(at, 1);
+    // The simulated run looks at the job itself
+    job.status = "cancelled";
+    return ok({ id: job.id });
+  }),
+
   http.delete("/api/generation/jobs/:id", ({ params }) => {
     const job = getMockDb().jobs.find((j) => j.id === params.id);
     if (!job) return fail("NOT_FOUND", "Job not found", 404);
@@ -737,6 +749,7 @@ export const handlers = [
 
   ...labHandlers,
   ...integrationHandlers,
+  ...assistantHandlers,
   ...recipeHandlers,
 
   http.get("/api/generation/jobs/:id/export", ({ params }) => {

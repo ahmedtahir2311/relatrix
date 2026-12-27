@@ -1,9 +1,11 @@
 import { Logger } from '@nestjs/common';
 import type { Job } from 'bullmq';
 import type { ExportFormat } from '@relatrix/contracts';
+import { NotFoundException } from '@nestjs/common';
 import type { DrizzleService } from '../../database/drizzle.service';
-import type { DbDriverFactory } from '../../integrations/target-db/db-driver.factory';
+import type { ConnectionsService } from '../connections';
 import type { GenerationGateway } from './generation.gateway';
+import { zipCsv } from './csv-zip';
 import { GenerationProcessor } from './generation.processor';
 import type { GenerationJobData } from './generation.queue';
 
@@ -21,7 +23,7 @@ const schema = {
   relationships: [{ sourceTableId: 'orders', sourceColumnId: 'o2', targetTableId: 'users', targetColumnId: 'u1' }],
 };
 
-function setup(options: { schema?: unknown; connection?: unknown; cancelAfter?: number } = {}) {
+function setup(options: { schema?: unknown; connection?: unknown; cancelAfter?: number; filled?: number } = {}) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each patch sets different columns
   const patches: Array<Record<string, any>> = [];
   const db = {
@@ -32,17 +34,20 @@ function setup(options: { schema?: unknown; connection?: unknown; cancelAfter?: 
       patches.push(patch);
       return [{ id: 'j1' }];
     } }) }) }),
-    select: () => ({
-      from: () => ({ where: () => ({ limit: async () => (options.connection ? [options.connection] : []) }) }),
-    }),
   };
   const gateway = { emitProgress: jest.fn(), emitCompleted: jest.fn(), emitFailed: jest.fn() };
-  const driver = { executeSql: jest.fn(), disconnect: jest.fn().mockResolvedValue(undefined) };
-  const factory = { createFromConnection: jest.fn().mockResolvedValue(driver) };
+  const driver = { executeSql: jest.fn().mockResolvedValue(undefined), executeQuery: jest.fn().mockResolvedValue({ rows: [{ filled: options.filled ?? 0 }] }) };
+  const connections = {
+    find: jest.fn(async () => {
+      if (!options.connection) throw new NotFoundException('Connection not found');
+      return { row: options.connection };
+    }),
+    use: jest.fn((_connection: unknown, work: (d: typeof driver) => Promise<unknown>) => work(driver)),
+  };
   const processor = new GenerationProcessor(
     { db } as unknown as DrizzleService,
     gateway as unknown as GenerationGateway,
-    factory as unknown as DbDriverFactory,
+    connections as unknown as ConnectionsService,
   );
   const run = (exportFormat: ExportFormat, config: object = {}) =>
     processor.process({
@@ -51,7 +56,7 @@ function setup(options: { schema?: unknown; connection?: unknown; cancelAfter?: 
         config: { schemaId: 's1', tableRowCounts: { users: 2 }, seed: 7, batchSize: 3, locale: 'en', exportFormat, ...config },
       },
     } as unknown as Job<GenerationJobData>);
-  return { run, patches, gateway, driver, factory };
+  return { run, patches, gateway, driver, connections };
 }
 
 describe('GenerationProcessor', () => {
@@ -101,9 +106,10 @@ describe('GenerationProcessor', () => {
   it('CSV: one file per table', async () => {
     const { run, patches } = setup();
     await run('CSV');
-    const { csv, fileSizeBytes } = patches.at(-1)!.exportInfo;
+    const { csv, fileName, fileSizeBytes } = patches.at(-1)!.exportInfo;
     expect(Object.keys(csv).sort()).toEqual(['orders', 'users']);
-    expect(fileSizeBytes).toBe(csv.users.length + csv.orders.length);
+    expect(fileName).toMatch(/\.zip$/);
+    expect(fileSizeBytes).toBe(zipCsv(csv).length);
   });
 
   it('gives the same rows for the same seed', async () => {
@@ -123,33 +129,49 @@ describe('GenerationProcessor', () => {
   });
 
   describe('DIRECT_SEED', () => {
-    it('writes the rows and closes the connection', async () => {
+    it('writes the rows', async () => {
       const { run, patches, driver, gateway } = setup({ connection: { id: 'c1', dialect: 'postgresql' } });
       await run('DIRECT_SEED', { connectionId: 'c1' });
       expect(driver.executeSql).toHaveBeenCalledWith(expect.stringContaining('INSERT INTO "users"'));
-      expect(driver.disconnect).toHaveBeenCalled();
       expect(gateway.emitProgress).toHaveBeenCalledWith('j1', expect.objectContaining({ stage: 'seeding' }));
       expect(patches.at(-1)!.exportInfo.directSeed).toEqual({
         connectionId: 'c1', tablesSeeded: ['users', 'orders'], rowsInserted: 5,
       });
     });
 
-    it('closes the connection when the insert fails, and keeps the first error', async () => {
-      const { run, driver, patches } = setup({ connection: { id: 'c1' } });
-      driver.executeSql.mockRejectedValue(new Error('relation "users" does not exist'));
-      driver.disconnect.mockRejectedValue(new Error('already closed'));
-      await expect(run('DIRECT_SEED', { connectionId: 'c1' })).rejects.toThrow(/does not exist/);
-      expect(driver.disconnect).toHaveBeenCalled();
+    it('fails before making any rows when a table is missing', async () => {
+      const { run, driver, patches } = setup({ connection: { id: 'c1', dialect: 'postgresql' } });
+      driver.executeQuery.mockRejectedValue(new Error('relation "users" does not exist'));
+      await expect(run('DIRECT_SEED', { connectionId: 'c1' })).rejects.toThrow(/does not exist.*Create the tables first/);
+      expect(driver.executeSql).not.toHaveBeenCalled();
       expect(patches.at(-1)).toMatchObject({ status: 'failed' });
+    });
+
+    it('explains a clash with a row that is there', async () => {
+      const { run, driver } = setup({ connection: { id: 'c1', dialect: 'postgresql' } });
+      driver.executeSql.mockRejectedValue(new Error('duplicate key value violates unique constraint "x"'));
+      await expect(run('DIRECT_SEED', { connectionId: 'c1' })).rejects.toThrow(/clashes with one the database already has, so nothing was added/);
+    });
+
+    it('makes other rows than the last job with this seed when there are some already', async () => {
+      const seeded = async (filled: number) => {
+        const { run, driver } = setup({ connection: { id: 'c1', dialect: 'postgresql' }, filled });
+        await run('DIRECT_SEED', { connectionId: 'c1' });
+        return /VALUES\n {2}\('([^']+)'/.exec(driver.executeSql.mock.calls[0][0])![1];
+      };
+      const [empty, again, beside] = [await seeded(0), await seeded(0), await seeded(1)];
+      expect(again).toBe(empty);
+      expect(beside).not.toBe(empty);
+      expect(beside).toHaveLength(36);
     });
 
     it.each([
       ['no connection is named', {}, 'connectionId required'],
       ['the connection is not the user\'s', { connectionId: 'c9' }, 'Connection not found'],
     ])('fails when %s', async (_case, config, message) => {
-      const { run, factory } = setup();
+      const { run, driver } = setup();
       await expect(run('DIRECT_SEED', config)).rejects.toThrow(message);
-      expect(factory.createFromConnection).not.toHaveBeenCalled();
+      expect(driver.executeSql).not.toHaveBeenCalled();
     });
 
     it('SQL: writes the file for the database that was asked for', async () => {

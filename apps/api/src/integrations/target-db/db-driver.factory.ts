@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { CryptoService } from '../../common/security/crypto.service';
-import { resolvePublicAddress } from './ssrf-guard';
+import { resolveUserHost } from './server-address';
 import { PostgresDriver } from './postgres.driver';
 import { MysqlDriver } from './mysql.driver';
 import type { IDbDriver, DriverConfig } from './db-driver.interface';
@@ -28,7 +28,7 @@ export class DbDriverFactory {
     config: Omit<DriverConfig, 'address'>,
   ): Promise<IDbDriver> {
     // Resolve once, check, and pin: the driver dials this address
-    const address = await resolvePublicAddress(config.host);
+    const address = await resolveUserHost(config.host);
     const pinned: DriverConfig = { ...config, address };
 
     switch (dialect) {

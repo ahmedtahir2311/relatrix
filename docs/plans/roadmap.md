@@ -13,22 +13,21 @@ Status: `idea` (not designed yet) · `designing` · `building` · `done`
 
 ## Unique features
 
-| # | Feature | What it gives users | Status |
-| --- | --- | --- | --- |
-| U1 | **Schemas that keep evolving** | Import a live database, edit it on the canvas, see what changed, and get a safe `ALTER` migration | `done` |
-| U2 | **Data that behaves like a real business** | Test data whose rows agree with each other, not random values per column | `done` |
-| U3 | **Describe an app, get a database** | AI drafts the schema and matching test data from a sentence | `idea` |
-| U4 | **Test data with an answer key** | Say what should be true ("revenue grows 8% a month, 5% of customers leave") and get data where it is, plus the right answers to check a report against | `done` |
-| U5 | **Migration rehearsal** | Run a migration on a full-size throwaway copy first: how long it takes, what it locks, what it breaks | `done` |
-| U6 | **See next year's slow queries** | Fill the design to its future size, run your queries, and learn which ones slow down and which index fixes them | `done` |
-| U7 | **Data that tries to break your app** | Rows chosen to find bugs: longest names, right-to-left text, leap days, parents with no children | `done` |
-| U8 | **A database that is alive** | New orders, edits and cancellations keep arriving, at any speed, so dashboards and jobs can be tested in motion | `done` |
-| U9 | **Tenant leak check** | Fill two tenants, sign in as one, and prove it can't reach the other's rows | `done` |
-| U10 | **Test data as a recipe** | A small file in the repo that gives every developer and every CI run the same database | `done` |
-| U11 | **Relatrix for AI assistants** | Coding assistants design schemas and fill test databases through Relatrix, within limits you set | `idea` |
+| #   | Feature                                    | What it gives users                                                                                                                                    | Status |
+| --- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
+| U1  | **Schemas that keep evolving**             | Import a live database, edit it on the canvas, see what changed, and get a safe `ALTER` migration                                                      | `done` |
+| U2  | **Data that behaves like a real business** | Test data whose rows agree with each other, not random values per column                                                                               | `done` |
+| U3  | **Describe an app, get a database**        | AI drafts the schema and matching test data from a sentence                                                                                            | `done` |
+| U4  | **Test data with an answer key**           | Say what should be true ("revenue grows 8% a month, 5% of customers leave") and get data where it is, plus the right answers to check a report against | `done` |
+| U5  | **Migration rehearsal**                    | Run a migration on a full-size throwaway copy first: how long it takes, what it locks, what it breaks                                                  | `done` |
+| U6  | **See next year's slow queries**           | Fill the design to its future size, run your queries, and learn which ones slow down and which index fixes them                                        | `done` |
+| U7  | **Data that tries to break your app**      | Rows chosen to find bugs: longest names, right-to-left text, leap days, parents with no children                                                       | `done` |
+| U8  | **A database that is alive**               | New orders, edits and cancellations keep arriving, at any speed, so dashboards and jobs can be tested in motion                                        | `done` |
+| U9  | **Tenant leak check**                      | Fill two tenants, sign in as one, and prove it can't reach the other's rows                                                                            | `done` |
+| U10 | **Test data as a recipe**                  | A small file in the repo that gives every developer and every CI run the same database                                                                 | `done` |
+| U11 | **Relatrix for AI assistants**             | Coding assistants design schemas and fill test databases through Relatrix, within limits you set                                                       | `idea` |
 
-Left: U3 gets new users started, and U11 lets coding assistants use Relatrix.
-Which comes first depends on who Relatrix is mainly for.
+Left: U11, which lets coding assistants use Relatrix.
 
 ### U1. Schemas that keep evolving
 
@@ -54,13 +53,19 @@ Done December 2026.
 - [x] Ready-made scenarios: online shop, SaaS, clinic, school
 
 It recognises columns by English names (`placed_at`, `unit_price`), so other
-names get plain values. U3 could help there.
+names get plain values. "Suggest" (U3) can choose fitting data for those.
 
 ### U3. Describe an app, get a database
 
-- [ ] A sentence in, a schema on the canvas out, to edit before saving
-- [ ] Suggest missing indexes, keys and tables for an existing schema
-- [ ] Fitting fake data for columns whose name says little
+Done December 2026. "Describe it" when making a schema, and "Suggest" in the
+editor. How it works: [decision 0010](../decisions/0010-ai-assistant.md).
+
+- [x] A sentence in, tables out, to look over before they are created
+- [x] Suggest missing indexes, keys and tables for an existing schema
+- [x] Fitting fake data for columns whose name says little
+
+It needs the user's own key from Anthropic or OpenAI. It was tested against
+stand-ins for both; try it once with a real key of each before announcing it.
 
 ### U4. Test data with an answer key
 
@@ -166,25 +171,48 @@ data.
 
 ## Unfinished
 
-| Item | Status |
-| --- | --- |
-| MySQL connections, migrations and data | `done` |
-| Sending email (SMTP) | `done`; needs `SMTP_URL` in each environment |
-| Language of generated data | `done` |
-| CI on every pull request | `done`; starts with the first push |
-| Container images for both apps | `done`, in `infra/docker/` |
-| Public pages | `done`: home, schema designer, test data, security. Pricing, privacy and terms need content |
-| Hosting the web app | Netlify, set up in `apps/web/netlify.toml`; not deployed yet. See [deploying](../guides/deploying.md) |
-| Hosting the API | Open: needs a host that runs Docker, PostgreSQL and Redis |
-| Error tracking | `done` with Sentry; needs a DSN for each app |
-| Self-signed certificates | `done`: a setting on each connection |
+| Item                                   | Status                                                                                                |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| MySQL connections, migrations and data | `done`                                                                                                |
+| Sending email (SMTP)                   | `done`; needs `SMTP_URL` in each environment                                                          |
+| Language of generated data             | `done`                                                                                                |
+| CI on every pull request               | `done`; starts with the first push                                                                    |
+| Container images for both apps         | `done`, in `infra/docker/`                                                                            |
+| Public pages                           | `done`: home, schema designer, test data, security. Pricing, privacy and terms need content           |
+| Hosting the web app                    | Netlify, set up in `apps/web/netlify.toml`; not deployed yet. See [deploying](../guides/deploying.md) |
+| Hosting the API                        | Open: needs a host that runs Docker, PostgreSQL and Redis                                             |
+| Error tracking                         | `done` with Sentry; needs a DSN for each app                                                          |
+| Self-signed certificates               | `done`: a setting on each connection                                                                  |
 
 ## Known gaps
 
 Found while fixing the above, not started.
 
-- SQL typed into the schema editor: table-level `PRIMARY KEY`, `UNIQUE` and
-  `FOREIGN KEY` lines are skipped without a message.
 - If renewing the session fails because the network is down, the user is
   signed out.
 - Exports are stored in the database row; large ones belong in file storage.
+
+1. GitHub Action
+   Tests on GitHub start with an empty database, so teams write and maintain their own seed scripts. With this, they save a recipe from Relatrix in their repo and add a few lines:
+
+- uses: relatrix/seed-action@v1
+  with:
+  recipe: shop.recipe.json
+  url: ${{ env.DATABASE_URL }}
+  Every run gets the same customers and orders, so a failing test can be reproduced. It mostly wraps your existing relatrix seed command.
+
+2. Test helpers (Vitest, Jest)
+   The same idea, inside a test file:
+
+await seed("shop.recipe.json", { url: testDb });
+Developers get realistic, connected data without writing fake customers by hand.
+
+3. Import from Prisma and Drizzle
+   Someone with 30 tables in a Prisma file won't redraw them. They'd drop the file in, see the diagram, and generate data straight away. Today they need a running database to import from. This helps new users most, because they see their own project in the first minute.
+
+4. More export formats
+   You design once and get code for your stack:
+
+TypeORM, SQLAlchemy, Django, Laravel: model files, which open Relatrix to Python and PHP developers.
+DBML, Mermaid: diagrams as text. GitHub displays Mermaid in a README. 5. AI assistants (MCP server)
+A developer tells Claude Code or Cursor, "Add reviews to my shop design and fill it with 500 rows." The assistant does it through Relatrix, and the developer accepts or refuses the change.

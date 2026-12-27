@@ -6,6 +6,7 @@ export { useSchemaDeletion } from "./hooks/use-schema-deletion";
 export {
   useCreateTable,
   useDeleteSchema,
+  useReplaceSchema,
   useSchema,
   useSchemasList,
   useSchemaVersions,

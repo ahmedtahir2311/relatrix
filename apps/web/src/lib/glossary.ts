@@ -13,6 +13,7 @@ export const GLOSSARY = {
   exportFormats: { term: "Export formats", text: "How the rows reach you: a file to load into a database (SQL), into a spreadsheet (CSV) or into code (JSON), or written straight into your database." },
 
   sqlTool: { term: "SQL", text: "Change the design by typing SQL commands instead of clicking." },
+  suggest: { term: "Suggest", text: "An AI service looks at the design and says what is missing. You choose what to add." },
   versions: { term: "Versions", text: "Saved copies of the design. Compare with one, or go back to it." },
   validate: { term: "Validate", text: "Checks the design for mistakes, like a table without a key." },
   labTool: { term: "Test in the Lab", text: "Try this design on a copy with lots of data." },

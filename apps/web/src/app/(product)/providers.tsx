@@ -9,7 +9,8 @@ import { queryClient } from "@/lib/api-client";
 import { realGenerationTransport, setGenerationTransport } from "@/features/generation";
 import { mockGenerationTransport } from "@/mocks/ws-transport";
 
-const ENABLE_MOCKS = process.env.NEXT_PUBLIC_ENABLE_MOCKS !== "false";
+// Only when asked for: a build that forgot the variable must not show made-up data
+const ENABLE_MOCKS = process.env.NEXT_PUBLIC_ENABLE_MOCKS === "true";
 
 // Set the transport before any component mounts
 setGenerationTransport(

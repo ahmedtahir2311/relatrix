@@ -177,7 +177,9 @@ export class ConnectionsService {
     const full = await this.assertOwnership(id, userId);
     const driver = await this.factory.createFromConnection(full);
     try {
-      return await driver.executeQuery(sql);
+      const result = await driver.executeQuery(sql);
+      await this.markReached(full);
+      return result;
     } catch (err) {
       // The user's own SQL or database refused it: say why
       const { message, code } = err as { message?: string; code?: string };
@@ -205,10 +207,25 @@ export class ConnectionsService {
   async use<T>({ row }: SavedConnection, work: (driver: IDbDriver) => Promise<T>): Promise<T> {
     const driver = await this.factory.createFromConnection(row);
     try {
-      return await work(driver);
+      const result = await work(driver);
+      await this.markReached(row);
+      return result;
     } finally {
       await driver.disconnect().catch(() => undefined);
     }
+  }
+
+  /** Work that went through is as good as a test. Leaves a connection alone that changed meanwhile. */
+  private async markReached(row: DbConnection): Promise<void> {
+    if (row.status === 'ok') return;
+    await this.db.db
+      .update(dbConnections)
+      .set({ status: 'ok', lastTestedAt: new Date(), lastError: null })
+      .where(and(
+        eq(dbConnections.id, row.id),
+        // A Date holds milliseconds, the column microseconds
+        sql`date_trunc('milliseconds', ${dbConnections.updatedAt}) = ${row.updatedAt.toISOString()}::timestamptz`,
+      ));
   }
 
   /** The tables in the connection's database. */

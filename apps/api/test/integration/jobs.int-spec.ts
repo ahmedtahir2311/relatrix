@@ -1,5 +1,6 @@
 import type { AddressInfo } from 'net';
 import type { Job } from 'bullmq';
+import { strFromU8, unzipSync } from 'fflate';
 import type { GenerationJob } from '@relatrix/contracts';
 import { DrizzleService } from '../../src/database/drizzle.service';
 import { GenerationProcessor } from '../../src/modules/generation/generation.processor';
@@ -81,8 +82,12 @@ describe('jobs', () => {
       expect(asJson.body.users).toHaveLength(2);
 
       const csv = await finish((await start({ schemaId: schema.id, batchSize: 2, exportFormat: 'CSV' })).id);
-      const asCsv = await user.get(`/generation/jobs/${csv.id}/export`).expect(200).expect('Content-Type', /csv/);
-      expect(asCsv.text).toContain('# Table: users\nid,email\n');
+      const asCsv = await user.get(`/generation/jobs/${csv.id}/export`).buffer(true).parse(readBytes).expect(200).expect('Content-Type', /zip/);
+      expect(asCsv.headers['content-disposition']).toBe(`attachment; filename="${csv.exportInfo!.fileName}"`);
+      expect(asCsv.body).toHaveLength(csv.exportInfo!.fileSizeBytes);
+      const files = unzipSync(asCsv.body as Buffer);
+      expect(Object.keys(files).sort()).toEqual(['everything.csv', 'orders.csv', 'users.csv']);
+      expect(strFromU8(files['users.csv'])).toMatch(/^id,email\n/);
     });
 
     it('seeds a connected database', async () => {
@@ -93,6 +98,19 @@ describe('jobs', () => {
       expect(job.exportInfo?.directSeed).toMatchObject({ connectionId, rowsInserted: 12 });
       expect(await queryTarget('SELECT * FROM everything')).toHaveLength(4);
       await user.get(`/generation/jobs/${job.id}/export`).expect(200);
+    });
+
+    it('seeds a database again and again, even with the same seed', async () => {
+      const { schema } = await createShop(user);
+      const connectionId = await saveConnection();
+      await user.post('/migration/jobs', { schemaId: schema.id, format: 'DIRECT_APPLY', connectionId }).expect(201);
+      for (let i = 0; i < 3; i++) {
+        const job = await finish((await start({ schemaId: schema.id, batchSize: 4, seed: 5, exportFormat: 'DIRECT_SEED', connectionId })).id);
+        expect(job).toMatchObject({ status: 'completed', errorInfo: null });
+      }
+      expect(await queryTarget('SELECT 1 FROM orders JOIN users ON users.id = orders.user_id')).toHaveLength(12);
+      expect(await queryTarget('SELECT DISTINCT email FROM users')).toHaveLength(12);
+      expect(await queryTarget('SELECT * FROM everything')).toHaveLength(12);
     });
 
     it('fails, and writes nothing, when the tables are not there', async () => {
@@ -145,6 +163,15 @@ describe('jobs', () => {
         expect(await finish(jobId)).toMatchObject({ status: 'cancelled', completedAt: expect.any(String) });
       });
 
+      it.each(['pending', 'running', 'completed'])('deletes a %s job, and the worker leaves it alone', async (status) => {
+        const data = await unqueued(status);
+        await user.delete(`/generation/jobs/${data.jobId}/record`).expect(200);
+        await user.get(`/generation/jobs/${data.jobId}`).expect(404);
+        await t.app.get(GenerationProcessor).process({ data } as unknown as Job<GenerationJobData>);
+        expect((await user.get('/generation/jobs')).body.meta.total).toBe(0);
+        await user.delete(`/generation/jobs/${data.jobId}/record`).expect(404);
+      });
+
       // Only a waiting job is taken off the queue; the worker never checks
       it('a job the worker already holds stays cancelled', async () => {
         const data = await unqueued('running');
@@ -178,6 +205,16 @@ describe('jobs', () => {
       const emit = (event: string, body: unknown) => socket.send(`42/generation,${JSON.stringify([event, body])}`);
       return { until, emit, received, close: () => socket.close() };
     }
+
+    it('tells someone who comes late how the job ended', async () => {
+      const { schema } = await createShop(user);
+      const job = await finish((await start({ schemaId: schema.id, batchSize: 2 })).id);
+      const socket = open({ token: user.session.token });
+      await socket.until('40/generation');
+      socket.emit('subscribe', job.id);
+      expect(await socket.until('completed')).toContain(`"rowsGenerated":${job.rowsGenerated}`);
+      socket.close();
+    });
 
     it.each([[{}, 'No authentication token'], [{ token: 'bad' }, 'Invalid or expired token']])('refuses %j', async (auth, message) => {
       const socket = open(auth);
@@ -279,4 +316,9 @@ function readText(res: unknown, done: (err: Error | null, body: string) => void)
   stream.setEncoding('utf8');
   stream.on('data', (chunk) => (text += chunk));
   stream.on('end', () => done(null, text));
+}
+
+function readBytes(res: unknown, done: (err: Error | null, body: Buffer) => void): void {
+  const chunks: Buffer[] = [];
+  (res as NodeJS.ReadableStream).on('data', (chunk: Buffer) => chunks.push(chunk)).on('end', () => done(null, Buffer.concat(chunks)));
 }

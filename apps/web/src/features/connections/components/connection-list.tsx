@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Pencil, Plug, SearchX, Trash2, Terminal } from "lucide-react";
+import { Info, Pencil, Plug, PlugZap, SearchX, Trash2, Terminal } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -10,10 +10,11 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Pagination } from "@/components/ui/pagination";
 import { SearchInput } from "@/components/ui/search-input";
-import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { MoreMenu } from "@/components/ui/more-menu";
+import { TooltipIconButton } from "@/components/ui/tooltip-icon-button";
 import { cn } from "@/lib/utils";
-import { useConnectionsList, useDeleteConnection } from "../hooks/use-connections";
+import { useConnectionsList, useDeleteConnection, useTestConnection } from "../hooks/use-connections";
 import { dialectLabel } from "../lib/dialects";
 import { ConnectionDetailsDialog } from "./connection-details-dialog";
 import { ConnectionForm } from "./connection-form";
@@ -21,6 +22,7 @@ import { ConnectionStatus } from "./connection-status";
 import type { DbConnection } from "@relatrix/contracts";
 
 const PAGE_SIZE = 10;
+const ROW_ICON = "text-muted-foreground hover:text-foreground pointer-coarse:size-9";
 const HEAD = "px-4 py-2.5 text-left text-xs font-medium text-muted-foreground";
 
 function matches(c: DbConnection, query: string): boolean {
@@ -30,6 +32,8 @@ function matches(c: DbConnection, query: string): boolean {
 export function ConnectionList(): React.ReactElement {
   const list = useConnectionsList();
   const remove = useDeleteConnection();
+  const test = useTestConnection();
+  const router = useRouter();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [viewingId, setViewingId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<DbConnection | null>(null);
@@ -78,6 +82,16 @@ export function ConnectionList(): React.ReactElement {
   // Looked up in the list, so an open dialog follows its updates
   const editing = rows.find((c) => c.id === editingId);
   const viewing = rows.find((c) => c.id === viewingId);
+
+  const onTest = async (c: DbConnection): Promise<void> => {
+    try {
+      const result = await test.mutateAsync(c.id);
+      if (result.ok) toast.success(`Connected to ${c.name} in ${result.latencyMs} ms`);
+      else toast.error(`Couldn’t connect to ${c.name}`, { description: result.error });
+    } catch (err) {
+      toast.error(`Couldn’t connect to ${c.name}`, { description: (err as Error).message });
+    }
+  };
 
   const onDelete = async (): Promise<void> => {
     if (!deleting) return;
@@ -143,15 +157,14 @@ export function ConnectionList(): React.ReactElement {
                     <div translate="no" title={c.database} className="truncate font-mono text-xs text-muted-foreground">{c.database}</div>
                   </td>
                   <td className="hidden px-4 py-3 sm:table-cell"><ConnectionStatus status={c.status} /></td>
-                  <td className="w-14 py-3 pr-3">
+                  <td className="w-36 py-3 pr-3">
                     <div className="relative z-10 flex justify-end">
-                      <MoreMenu label={`Actions for ${c.name}`}>
-                        <DropdownMenuItem onSelect={() => setEditingId(c.id)}><Pencil aria-hidden="true" />Edit</DropdownMenuItem>
-                        <DropdownMenuItem asChild>
-                          <Link href={`/sql?connectionId=${c.id}`}><Terminal aria-hidden="true" />Open in SQL editor</Link>
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(c)}><Trash2 aria-hidden="true" />Delete</DropdownMenuItem>
+                      <TooltipIconButton icon={<Terminal />} label={`Open ${c.name} in the SQL editor`} className={ROW_ICON} onClick={() => router.push(`/sql?connectionId=${c.id}`)} />
+                      <TooltipIconButton icon={<Pencil />} label={`Edit ${c.name}`} className={ROW_ICON} onClick={() => setEditingId(c.id)} />
+                      <TooltipIconButton icon={<Trash2 />} label={`Delete ${c.name}`} className={cn(ROW_ICON, "hover:text-danger")} onClick={() => setDeleting(c)} />
+                      <MoreMenu label={`More for ${c.name}`} className="size-8 pointer-coarse:size-9">
+                        <DropdownMenuItem onSelect={() => void onTest(c)}><PlugZap aria-hidden="true" />Test connection</DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => setViewingId(c.id)}><Info aria-hidden="true" />View details</DropdownMenuItem>
                       </MoreMenu>
                     </div>
                   </td>

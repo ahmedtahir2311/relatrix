@@ -15,9 +15,13 @@ import { AccountMenu } from "./account-menu";
 // it is for, so nobody has to know the word first
 const GROUPS = [
   {
-    name: "Workspace",
+    name: "Overview",
+    links: [{ href: "/dashboard", label: "Dashboard", about: "Everything at a glance", icon: LayoutDashboard }],
+  },
+  {
+    name: "Design and test",
+    showName: true,
     links: [
-      { href: "/dashboard", label: "Dashboard", about: "Everything at a glance", icon: LayoutDashboard },
       { href: "/schemas", label: "Schemas", about: "Plan your tables", icon: Layers },
       { href: "/generations", label: "Generations", about: "Fill them with sample data", icon: Sparkles },
       { href: "/lab", label: "Lab", about: "Try changes safely first", icon: FlaskConical },

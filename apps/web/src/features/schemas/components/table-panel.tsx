@@ -1,8 +1,8 @@
 "use client";
 
-import { Copy, KeyRound, Link2, PanelLeftClose, Plus, Trash2 } from "lucide-react";
+import { Copy, KeyRound, Link2, PanelLeftClose, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut } from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { MoreMenu } from "@/components/ui/more-menu";
 import { TooltipIconButton } from "@/components/ui/tooltip-icon-button";
 import { cn, plural } from "@/lib/utils";
@@ -12,12 +12,15 @@ import { TABLE_COLORS } from "../lib/constants";
 import { freeNumberedName } from "../lib/free-name";
 import { useSchemaEditorStore } from "../stores/schema.store";
 import { PanelRail } from "./panel-rail";
-import type { Schema } from "@relatrix/contracts";
+import { freeSpot, type Schema, type Table } from "@relatrix/contracts";
 
 interface Props {
   schema: Schema;
   onUndo: () => void;
   onDuplicate: (tableId: string) => void;
+  /** Opens the settings for new rows, at this table. */
+  onGenerate: (tableId: string) => void;
+  onEdit: (tableId: string) => void;
   collapsed: boolean;
   onToggle: () => void;
 }
@@ -26,16 +29,25 @@ interface Props {
 const ROW_ACTION =
   "text-muted-foreground hover:text-danger pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:opacity-100";
 
-const MENU_BUTTON =
-  "pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:opacity-100 data-[state=open]:opacity-100!";
+const ROW_ICON = "size-7 hover:text-foreground pointer-coarse:size-9";
 
-export function TablePanel({ schema, onUndo, onDuplicate, collapsed, onToggle }: Props): React.ReactElement {
+export function TablePanel({ schema, onUndo, onDuplicate, onGenerate, onEdit, collapsed, onToggle }: Props): React.ReactElement {
   const selectedId = useSchemaEditorStore((s) => s.selectedTableId);
   const selectTable = useSchemaEditorStore((s) => s.selectTable);
   const selectColumn = useSchemaEditorStore((s) => s.selectColumn);
   const createTable = useCreateTable(schema.id);
   const createColumn = useCreateColumn(schema.id);
   const { deleteTable, deleteColumn } = useSchemaDeletion(schema, onUndo);
+
+  const addColumn = (table: Table): void =>
+    createColumn.mutate({
+      tableId: table.id,
+      name: freeNumberedName("column_", table.columns.length + 1, table.columns),
+      dataType: "VARCHAR",
+      isPrimaryKey: false,
+      isNullable: true,
+      isUnique: false,
+    });
 
   const selected = schema.tables.find((t) => t.id === selectedId);
 
@@ -46,7 +58,7 @@ export function TablePanel({ schema, onUndo, onDuplicate, collapsed, onToggle }:
   return (
     <aside
       aria-label="Tables"
-      className="flex w-64 shrink-0 flex-col border-r border-border bg-panel max-lg:absolute max-lg:inset-y-0 max-lg:left-0 max-lg:z-20 max-lg:shadow-2xl"
+      className="flex w-72 shrink-0 flex-col border-r border-border bg-panel max-lg:absolute max-lg:inset-y-0 max-lg:left-0 max-lg:z-20 max-lg:shadow-2xl"
     >
       <div className="flex h-12 shrink-0 items-center justify-between border-b border-border pr-2 pl-4">
         <h2 className="text-[13px] font-medium">
@@ -61,6 +73,7 @@ export function TablePanel({ schema, onUndo, onDuplicate, collapsed, onToggle }:
               createTable.mutate({
                 name: freeNumberedName("new_table_", schema.tables.length + 1, schema.tables),
                 color: TABLE_COLORS[schema.tables.length % TABLE_COLORS.length],
+                ...freeSpot(schema.tables),
               })
             }
           />
@@ -92,15 +105,15 @@ export function TablePanel({ schema, onUndo, onDuplicate, collapsed, onToggle }:
                 <span className="block text-[11px] text-muted-foreground">{plural(t.columns.length, "column")}</span>
               </span>
             </button>
-            <MoreMenu label={`Actions for table ${t.name}`} className={cn("size-8", MENU_BUTTON)}>
-              <DropdownMenuItem onSelect={() => onDuplicate(t.id)}>
-                <Copy aria-hidden="true" />Duplicate<DropdownMenuShortcut className="pointer-coarse:hidden">Ctrl/⌘ D</DropdownMenuShortcut>
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem variant="destructive" onSelect={() => deleteTable(t.id)}>
-                <Trash2 aria-hidden="true" />Delete<DropdownMenuShortcut className="pointer-coarse:hidden">Del</DropdownMenuShortcut>
-              </DropdownMenuItem>
-            </MoreMenu>
+            <div className="flex shrink-0 text-muted-foreground">
+              <TooltipIconButton icon={<RefreshCw className="size-3.5" />} label={`Regenerate data for ${t.name}`} className={ROW_ICON} onClick={() => onGenerate(t.id)} />
+              <TooltipIconButton icon={<Copy className="size-3.5" />} label={`Duplicate ${t.name}`} className={ROW_ICON} onClick={() => onDuplicate(t.id)} />
+              <TooltipIconButton icon={<Trash2 className="size-3.5" />} label={`Delete ${t.name}`} className={cn(ROW_ICON, "hover:text-danger")} onClick={() => deleteTable(t.id)} />
+              <MoreMenu label={`More for table ${t.name}`} className={ROW_ICON}>
+                <DropdownMenuItem onSelect={() => onEdit(t.id)}><Pencil aria-hidden="true" />Edit name and colour</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => { selectTable(t.id); addColumn(t); }}><Plus aria-hidden="true" />Add a column</DropdownMenuItem>
+              </MoreMenu>
+            </div>
           </li>
         ))}
       </ul>
@@ -115,16 +128,7 @@ export function TablePanel({ schema, onUndo, onDuplicate, collapsed, onToggle }:
               size="sm"
               variant="ghost"
               disabled={createColumn.isPending}
-              onClick={() =>
-                createColumn.mutate({
-                  tableId: selected.id,
-                  name: freeNumberedName("column_", selected.columns.length + 1, selected.columns),
-                  dataType: "VARCHAR",
-                  isPrimaryKey: false,
-                  isNullable: true,
-                  isUnique: false,
-                })
-              }
+              onClick={() => addColumn(selected)}
             >
               <Plus aria-hidden="true" />
               Add

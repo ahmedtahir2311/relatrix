@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/api-client";
 import {
   cancelGeneration,
+  deleteGeneration,
   estimateGeneration,
   getGeneration,
   getReport,
@@ -55,6 +56,14 @@ export function useCancelGeneration() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => cancelGeneration(id).then((r) => r.data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.generations() }),
+  });
+}
+
+export function useDeleteGeneration() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => deleteGeneration(id).then((r) => r.data),
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.generations() }),
   });
 }

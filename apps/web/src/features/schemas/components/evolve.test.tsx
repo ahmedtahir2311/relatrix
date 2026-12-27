@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { SchemaVersion } from "@relatrix/contracts";
+import { designFromDraft, type SchemaVersion } from "@relatrix/contracts";
 import { queryKeys } from "@/lib/api-client";
 import { connection, shop } from "@/test/fixtures";
 import { choose, click, type } from "@/test/interact";
@@ -36,6 +36,26 @@ describe("CreateSchemaDialog", () => {
     click("Create schema");
     await waitFor(() => expect(push).toHaveBeenCalledWith("/schemas/new"));
     expect(posts()[0].body).toMatchObject({ name: "clinic", template: "clinic" });
+  });
+
+  it("creates the schema from a description, with the draft's name unless there is one", async () => {
+    const draft = { provider: "openai", name: "gym", description: "A gym.", ...designFromDraft([{ name: "members", columns: [] }, { name: "classes", columns: [{ name: "title", dataType: "VARCHAR", isPrimaryKey: false, isRequired: true, isUnique: false, defaultValue: null, values: null, provider: null, references: null }] }]) };
+    const ai = { provider: "openai", keyEnd: "WXYZ", savedAt: "2026-12-01T00:00:00Z" };
+    const posts = answer((c) => (c.path === "/integrations" ? ok({ ai, sandbox: null, server: {} }) : c.path === "/assistant/draft" ? ok(draft as never) : ok({ ...shop({ id: "new" }) })));
+    renderUi(<CreateSchemaDialog />);
+    click("New schema");
+    screen.getByRole("radio", { name: /Describe it/ }).click();
+    await screen.findByLabelText("What should it keep track of?");
+    // Nothing to create yet
+    expect(screen.getByRole("button", { name: "Create schema" })).toBeDisabled();
+    type("What should it keep track of?", "A gym with classes");
+    click("Draft the tables");
+    await waitFor(() => expect(screen.getByLabelText("Name")).toHaveValue("gym"));
+    type("Name", "my_gym");
+    click("Create schema");
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/schemas/new"));
+    expect(posts()[1]).toMatchObject({ path: "/schemas", body: { name: "my_gym", description: "A gym.", design: { tables: [{ name: "classes" }] } } });
+    expect(posts()[1].body).not.toHaveProperty("template");
   });
 });
 

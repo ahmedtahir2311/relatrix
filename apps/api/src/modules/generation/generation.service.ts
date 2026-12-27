@@ -14,6 +14,7 @@ import { FactError, planGeneration } from '@relatrix/engine';
 import { GENERATION_QUEUE, type GenerationJobData } from './generation.queue';
 import {
   type CancelGenerationResponse,
+  type DeletedResponse,
   type GenerationEstimate,
   type GenerationExportInfo,
   type GenerationReport,
@@ -196,6 +197,13 @@ export class GenerationService {
       .returning({ id: generationJobs.id });
 
     return { id, status: cancelled ? 'cancelled' : (await this.getOne(id, userId)).status };
+  }
+
+  /** The worker stops at its next write, as for a cancelled job. */
+  async remove(id: string, userId: string): Promise<DeletedResponse> {
+    await this.cancel(id, userId);
+    await this.db.db.delete(generationJobs).where(and(eq(generationJobs.id, id), eq(generationJobs.userId, userId)));
+    return { id };
   }
 
   private async loadSchema(schemaId: string, userId: string) {

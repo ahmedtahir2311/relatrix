@@ -23,7 +23,7 @@ function open(schema = shop(), reply?: (c: RecordedCall) => Response | undefined
     if (custom) return custom;
     if (c.path.startsWith("/connections")) return ok([connection()]);
     if (c.path === "/migration/preview") return ok(preview);
-    return ok({ id: "m1", tablesApplied: 2, exportInfo: (c.body as { format?: string } | undefined)?.format === "SQL_FILE" ? exportInfo : null });
+    return ok({ id: "m1", tablesApplied: 2, exportInfo });
   });
   server.use(handler);
   renderUi(<MigrationPanel schema={schema} />);
@@ -55,7 +55,7 @@ describe("MigrationPanel", () => {
     await screen.findByRole("dialog");
     expect(posts()[0].body).toMatchObject({ mode: "replace" });
     click("Run migration");
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(expect.stringContaining("2 tables applied")));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Applied 2 tables to the database"));
     expect(posts()[1].body).toEqual({ format: "DIRECT_APPLY", schemaId: "s", mode: "replace", connectionId: "c1" });
   });
 

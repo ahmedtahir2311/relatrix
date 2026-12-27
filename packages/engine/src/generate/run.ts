@@ -4,6 +4,7 @@ import { addDifficult, refusals } from './difficult';
 import { FakerEngine, topologicalSort, type GeneratedData } from './engine';
 import { FactPlan } from './facts';
 import { planRowCounts } from './parents';
+import { keyChanges, type Beside } from './timeline';
 
 export interface GenerateOptions {
   /** Table ID → rows. */
@@ -15,6 +16,8 @@ export interface GenerateOptions {
   realistic?: boolean;
   difficult?: number;
   facts?: Fact[];
+  /** For a database that has rows already. */
+  beside?: Beside;
 }
 
 export interface Generated {
@@ -57,6 +60,10 @@ export function* generateTables(design: Design, options: GenerateOptions): Gener
     yield { table, rows: rows.length };
   }
   engine.finish(tables, design.relationships, data);
+  if (options.beside) {
+    const change = keyChanges(design, options.beside);
+    for (const t of tables) for (const row of data.get(t.id)!) for (const c of t.columns) row[c.name] = change(c, row[c.name]);
+  }
   // After the totals, which these values would spoil
   const difficult = options.difficult ? addDifficult(engine.faker, tables, data, options.difficult) : { rows: [], total: 0 };
 

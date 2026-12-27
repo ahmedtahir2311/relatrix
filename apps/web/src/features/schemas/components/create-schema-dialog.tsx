@@ -18,15 +18,19 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { focusFirstError } from "@/lib/focus-first-error";
+import { DescribeDatabase } from "@/features/assistant";
 import { useCreateSchema } from "../hooks/use-schemas";
 import { cn } from "@/lib/utils";
-import { SCHEMA_TEMPLATES, createSchemaSchema, type SchemaTemplate } from "@relatrix/contracts";
+import { SCHEMA_TEMPLATES, createSchemaSchema, type SchemaDraft, type SchemaTemplate } from "@relatrix/contracts";
 
 type FieldErrors = Partial<Record<"name" | "description", string>>;
 
-const STARTS: Array<{ id: SchemaTemplate | null; name: string; description: string }> = [
-  { id: null, name: "Empty", description: "Draw it yourself" },
-  ...Object.entries(SCHEMA_TEMPLATES).map(([id, t]) => ({ id: id as SchemaTemplate, ...t })),
+type Start = SchemaTemplate | "empty" | "describe";
+
+const STARTS: Array<{ id: Start; name: string; description: string }> = [
+  { id: "empty", name: "Empty", description: "Draw it yourself" },
+  { id: "describe", name: "Describe it", description: "An AI drafts the tables from your words" },
+  ...Object.entries(SCHEMA_TEMPLATES).map(([id, t]) => ({ id: id as Start, ...t })),
 ];
 
 interface Props {
@@ -46,7 +50,8 @@ export function CreateSchemaDialog({ shortcut = false, trigger, open: openProp, 
   const setOpen = onOpenChange ?? setOwnOpen;
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [template, setTemplate] = useState<SchemaTemplate | null>(null);
+  const [start, setStart] = useState<Start>("empty");
+  const [draft, setDraft] = useState<SchemaDraft | null>(null);
   const [errors, setErrors] = useState<FieldErrors>({});
   const create = useCreateSchema();
 
@@ -55,12 +60,24 @@ export function CreateSchemaDialog({ shortcut = false, trigger, open: openProp, 
   const clearError = (field: keyof FieldErrors) =>
     setErrors((prev) => { const n = { ...prev }; delete n[field]; return n; });
 
-  const reset = () => { setName(""); setDescription(""); setTemplate(null); setErrors({}); };
+  const reset = () => { setName(""); setDescription(""); setStart("empty"); setDraft(null); setErrors({}); };
+
+  /** Fills in what the user left empty. */
+  const onDraft = (next: SchemaDraft): void => {
+    setDraft(next);
+    if (!name || name === draft?.name) { setName(next.name); clearError("name"); }
+    if (!description || description === draft?.description) setDescription(next.description);
+  };
 
   const onSubmit = async (e: React.FormEvent<HTMLFormElement>): Promise<void> => {
     e.preventDefault();
     const form = e.currentTarget;
-    const result = createSchemaSchema.safeParse({ name, description, template: template ?? undefined });
+    const result = createSchemaSchema.safeParse({
+      name,
+      description,
+      template: start === "empty" || start === "describe" ? undefined : start,
+      design: start === "describe" ? draft?.design : undefined,
+    });
     if (!result.success) {
       const errs: FieldErrors = {};
       for (const issue of result.error.issues) {
@@ -102,7 +119,7 @@ export function CreateSchemaDialog({ shortcut = false, trigger, open: openProp, 
         <DialogHeader>
           <DialogTitle>New schema</DialogTitle>
           <DialogDescription className="sr-only">
-            Create a new database schema, empty or from a ready-made design.
+            Create a new database schema, empty, from a description or from a ready-made design.
           </DialogDescription>
         </DialogHeader>
 
@@ -136,10 +153,10 @@ export function CreateSchemaDialog({ shortcut = false, trigger, open: openProp, 
                   key={s.name}
                   className={cn(
                     "cursor-pointer rounded-md border p-3 transition-colors has-focus-visible:ring-2 has-focus-visible:ring-ring/50",
-                    template === s.id ? "border-primary bg-primary/10" : "border-border bg-panel-2 hover:bg-panel-3",
+                    start === s.id ? "border-primary bg-primary/10" : "border-border bg-panel-2 hover:bg-panel-3",
                   )}
                 >
-                  <input type="radio" name="template" className="sr-only" checked={template === s.id} onChange={() => setTemplate(s.id)} />
+                  <input type="radio" name="template" className="sr-only" checked={start === s.id} onChange={() => setStart(s.id)} />
                   <span className="block text-[13px] font-medium">{s.name}</span>
                   <span className="block text-xs text-pretty text-muted-foreground">{s.description}</span>
                 </label>
@@ -147,9 +164,11 @@ export function CreateSchemaDialog({ shortcut = false, trigger, open: openProp, 
             </div>
           </fieldset>
 
+          {start === "describe" && <div><DescribeDatabase draft={draft} onDraft={onDraft} /></div>}
+
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button type="submit" disabled={create.isPending}>
+            <Button type="submit" disabled={create.isPending || (start === "describe" && !draft)}>
               {create.isPending ? "Creating…" : "Create schema"}
             </Button>
           </DialogFooter>
