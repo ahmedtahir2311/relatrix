@@ -1,6 +1,6 @@
 import type { DataType } from '@relatrix/contracts';
 import type { ColumnDef, RelationshipDef, TableDef } from '../types';
-import { commentText, type BuildOptions } from './options';
+import { commentText, isNow, type BuildOptions } from './options';
 import { topologicalSortTables } from '../topological-sort';
 
 const MYSQL_TYPE_MAP: Record<DataType, string> = {
@@ -44,7 +44,7 @@ export function mysqlDefault(col: ColumnDef): string | null {
   if (col.defaultValue) {
     if (/^gen_random_uuid\(\)$/i.test(col.defaultValue)) return '(UUID())';
     const literal = formatLiteral(col.defaultValue);
-    if (/^(now|current_timestamp)(\(\))?$/i.test(col.defaultValue)) return col.defaultValue;
+    if (isNow(col.defaultValue)) return col.defaultValue;
     // TEXT and JSON take a default only as an expression, and any other
     // expression needs the parentheses too (MySQL 8.0.13+)
     const isExpression = literal === col.defaultValue && /[()\s]/.test(literal) && !/^['(]/.test(literal);

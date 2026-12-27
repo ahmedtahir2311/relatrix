@@ -6,7 +6,7 @@ import { targetConnection } from './support/target-db';
 const S = `/schemas/${MISSING_ID}`;
 const ROUTES: Array<[Method, string]> = [
   ['post', '/auth/sign-out'], ['get', '/auth/me'], ['patch', '/auth/me'], ['post', '/auth/change-password'],
-  ['get', '/schemas'], ['post', '/schemas'], ['get', S], ['patch', S], ['put', S], ['delete', S], ['post', `${S}/validate`],
+  ['get', '/schemas'], ['post', '/schemas'], ['get', S], ['patch', S], ['put', S], ['delete', S], ['post', `${S}/validate`], ['get', `${S}/code`],
   ['post', '/schemas/import'], ['get', `${S}/versions`], ['post', `${S}/versions`], ['post', `${S}/versions/${MISSING_ID}/restore`],
   ['post', `${S}/tables`], ['patch', `${S}/tables/${MISSING_ID}`], ['delete', `${S}/tables/${MISSING_ID}`],
   ['post', `${S}/columns`], ['patch', `${S}/columns/${MISSING_ID}`], ['delete', `${S}/columns/${MISSING_ID}`],
@@ -20,6 +20,8 @@ const ROUTES: Array<[Method, string]> = [
   ['get', `/generation/jobs/${MISSING_ID}/report`],
   ['get', '/integrations'], ['put', '/integrations/ai'], ['put', '/integrations/sandbox'], ['delete', `/integrations/${MISSING_ID}`],
   ['post', '/assistant/draft'], ['post', '/assistant/suggest'],
+  ['get', '/access-keys'], ['post', '/access-keys'], ['get', '/access-keys/log'], ['delete', `/access-keys/${MISSING_ID}`],
+  ['get', `${S}/proposals`], ['post', `/proposals/${MISSING_ID}/decision`],
   ['get', '/lab'], ['post', '/lab/runs'], ['get', '/lab/runs'], ['get', `/lab/runs/${MISSING_ID}`],
   ['post', `/lab/runs/${MISSING_ID}/stop`], ['post', `/lab/runs/${MISSING_ID}/rewind`],
   ['post', '/recipes'], ['post', '/recipes/files'], ['get', `/recipes/${MISSING_ID}`], ['post', `/recipes/${MISSING_ID}/copy`], ['delete', `/recipes/${MISSING_ID}`],
@@ -45,8 +47,8 @@ describe('access control', () => {
     };
     const open = ['sign-up', 'sign-in', 'forgot-password', 'reset-password', 'refresh'].map((r) => `post /api/auth/${r}`);
     const served = stack.flatMap(({ route }) =>
-      // Nest mounts its middleware on /api and /api/{*path}
-      route && !/^\/api(\/\{\*path\})?$/.test(route.path) ? Object.keys(route.methods).map((m) => `${m} ${route.path.replace(/:\w+/g, ':id')}`)
+      // Nest mounts its middleware on /api and /api/{*path}. /api/mcp takes access keys: mcp.int-spec.ts
+      route && !/^\/api(\/\{\*path\})?$/.test(route.path) && route.path !== '/api/mcp' ? Object.keys(route.methods).map((m) => `${m} ${route.path.replace(/:\w+/g, ':id')}`)
         : [],
     );
     const listed = ROUTES.map(([m, path]) => `${m} /api${path.split(MISSING_ID).join(':id')}`);
@@ -85,7 +87,7 @@ describe('access control', () => {
       ['delete', `${base}/relationships/${id.relationship}`],
       ['post', '/generation/estimate', { schemaId: schema.id }], ['post', '/generation/start', { schemaId: schema.id }],
       ['post', '/migration/preview', { schemaId: schema.id }], ['post', '/assistant/suggest', { schemaId: schema.id }],
-      ['get', `${base}/versions`], ['post', `${base}/versions`, { label: 'x' }], ['post', `${base}/versions/${version}/restore`],
+      ['get', `${base}/proposals`], ['get', `${base}/versions`], ['post', `${base}/versions`, { label: 'x' }], ['post', `${base}/versions/${version}/restore`],
       ['post', '/migration/compare', { schemaId: schema.id, versionId: version }],
       ['post', '/migration/compare', { schemaId: schema.id, connectionId }],
       ['post', '/migration/update', { schemaId: schema.id, connectionId, fingerprint: 'x' }],

@@ -15,7 +15,9 @@ export const GLOSSARY = {
   sqlTool: { term: "SQL", text: "Change the design by typing SQL commands instead of clicking." },
   suggest: { term: "Suggest", text: "An AI service looks at the design and says what is missing. You choose what to add." },
   versions: { term: "Versions", text: "Saved copies of the design. Compare with one, or go back to it." },
+  proposals: { term: "Proposals", text: "Changes that a coding assistant would like to make to this design. Nothing changes until you accept one." },
   validate: { term: "Validate", text: "Checks the design for mistakes, like a table without a key." },
+  exportTool: { term: "Export", text: "Get the design as model files for your framework, or as a diagram in text that GitHub can draw." },
   labTool: { term: "Test in the Lab", text: "Try this design on a copy with lots of data." },
   migrate: { term: "Migrate", text: "Create these tables in a real database, or bring one up to date." },
   generate: { term: "Generate", text: "Fill the tables with realistic sample data." },
@@ -44,6 +46,7 @@ export const GLOSSARY = {
   connectionString: { term: "Connection string", text: "One line that holds the address, name and password together. Most providers have a button to copy it." },
 
   ai: { term: "AI key", text: "A long code that lets Relatrix use an AI service on your account. That service bills you for what is used. You make one on the provider’s website, under API keys." },
+  accessKey: { term: "Access key", text: "A long code that lets a program, like Claude Code or Cursor, use Relatrix for you. You choose what it may see and do, and can delete it at any time." },
   testDatabase: { term: "Test database", text: "An empty PostgreSQL server where the Lab makes a copy, tries things on it and throws it away. It must hold nothing else, so that no test can touch real data." },
   serverEmail: { term: "Email", text: "Sends password reset links. Whoever runs this Relatrix server sets it with SMTP_URL and EMAIL_FROM." },
   serverErrors: { term: "Error reports", text: "Tells whoever runs this server when something breaks, without your data. They set it with SENTRY_DSN." },

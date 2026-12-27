@@ -16,5 +16,6 @@ import { GenerationController } from './generation.controller';
   ],
   providers: [GenerationGateway, GenerationProcessor, GenerationService],
   controllers: [GenerationController],
+  exports: [GenerationService],
 })
 export class GenerationModule {}

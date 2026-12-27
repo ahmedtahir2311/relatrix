@@ -27,7 +27,7 @@ export type SuggestDto = z.output<typeof suggestSchema>;
 // provider supports: every field present, null for "none", no limits. Limits
 // and names are dealt with when a draft is put into a design.
 
-const FAKE_DATA = [...new Set(Object.values(FAKER_PROVIDERS_BY_TYPE).flat())] as [string, ...string[]];
+export const FAKE_DATA = [...new Set(Object.values(FAKER_PROVIDERS_BY_TYPE).flat())] as [string, ...string[]];
 
 const draftReferenceSchema = z.object({
   table: z.string(),
@@ -156,7 +156,7 @@ export function fakeDataFor(column: Pick<Column, 'dataType' | 'isUnique' | 'isPr
 }
 
 /** Only plain values: a default can also hold SQL, and an AI doesn't get to write that. */
-function safeDefault(value: string | null, dataType: DataType): string | null {
+export function safeDefault(value: string | null, dataType: DataType): string | null {
   const text = value?.trim().replace(/^'([^']*)'$/, '$1') ?? '';
   switch (dataType) {
     case 'INTEGER':

@@ -69,6 +69,14 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:integration
+      # As others use it in their workflows
+      - run: pnpm --filter @relatrix/action... build
+      - run: docker exec ${{ job.services.postgres.id }} createdb -U postgres seed_action
+      - uses: ./packages/action
+        with:
+          recipe: packages/action/test/shop.recipe.json
+          url: postgresql://postgres:password@localhost:5432/seed_action
+          check: true
 
   images:
     name: image (${{ matrix.app }})

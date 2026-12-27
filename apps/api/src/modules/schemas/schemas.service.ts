@@ -13,11 +13,13 @@ import {
   relationships,
 } from '../../database/schema';
 import { Paginated } from '../../common/paginated';
-import { findCircularDependencies } from '@relatrix/engine';
+import { codeFiles, findCircularDependencies } from '@relatrix/engine';
 import {
   canReference,
   buildTemplate,
   replaceSchemaSchema,
+  type RecipeFile,
+  type SchemaCodeDto,
   type CreateColumnDto,
   type CreateRelationshipDto,
   type CreateSchemaDto,
@@ -44,11 +46,13 @@ export class SchemasService {
 
   // ── Schema CRUD ────────────────────────────────────────────────────────────
 
-  async list(userId: string, query: QuerySchemasDto): Promise<Paginated<SchemaSummaryRow>> {
+  /** With `only`, no others are listed or counted. */
+  async list(userId: string, query: QuerySchemasDto, only?: string[]): Promise<Paginated<SchemaSummaryRow>> {
     const { offset, limit, search } = query;
 
     const conditions = [eq(schemas.userId, userId)];
     if (search) conditions.push(ilike(schemas.name, `%${escapeLike(search)}%`));
+    if (only) conditions.push(inArray(schemas.id, only));
     const where = and(...conditions);
 
     const [rows, [{ total }]] = await Promise.all([
@@ -264,6 +268,10 @@ export class SchemasService {
     await this.assertOwnership(id, userId);
     await this.db.db.delete(schemas).where(eq(schemas.id, id));
     return { id };
+  }
+
+  async code(id: string, userId: string, { format, dialect }: SchemaCodeDto): Promise<RecipeFile[]> {
+    return codeFiles(format, await this.getFullSchema(id, userId), dialect);
   }
 
   async validate(id: string, userId: string): Promise<ValidationResult> {

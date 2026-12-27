@@ -6,7 +6,8 @@ pnpm workspaces + Turborepo. Run commands from the repo root; see README.md for 
 - `apps/api`: NestJS API (Drizzle, PostgreSQL, Redis, BullMQ, Socket.io).
 - `packages/contracts` (`@relatrix/contracts`): what the API and the web app agree on. Request schemas (Zod), response types, the response envelope and the WebSocket events.
 - `packages/engine` (`@relatrix/engine`): turns a design into rows, SQL and code. It opens no connections and reads no environment. The generator's rules and their tests live here, not in the API.
-- `packages/cli` (`@relatrix/cli`): the `relatrix` command, which fills a database from a recipe (`pnpm relatrix --help`).
+- `packages/cli` (`@relatrix/cli`): the `relatrix` command, which fills a database from a recipe (`pnpm relatrix --help`), and `seed()` for tests.
+- `packages/action`: the same as a GitHub Action. Its bundle is built, not committed. See `docs/guides/seeding-in-ci.md`.
 - `design/`: brand sources (SVG). `pnpm design:export` renders them and copies the icons into `apps/web`; edit the sources, never the copies.
 - `infra/`: `compose/dev.yml` (local Postgres, Redis and the sandbox) and `scripts/`.
 - `docs/`: `architecture/`, `security/` (read `security-model.md` and its checklist before adding an endpoint), `guides/`, `decisions/` (ADRs: add one for a decision that shapes the codebase), `plans/`.
@@ -27,7 +28,7 @@ src/
 │   ├── (marketing)/  public pages: static, indexed, never call the API
 │   └── (product)/    the app and sign-in pages, inside Providers
 ├── features/       one folder per feature, named like the API modules
-│   ├── auth/  schemas/  connections/  generation/  migration/  recipes/  lab/  integrations/  assistant/
+│   ├── auth/  schemas/  connections/  generation/  migration/  recipes/  lab/  integrations/  assistant/  access-keys/  proposals/
 │   ├── marketing/       the public pages (no API module)
 │   │   ├── api/         calls to the API (typed with @relatrix/contracts)
 │   │   ├── hooks/       TanStack Query hooks and other hooks
@@ -70,6 +71,9 @@ Import rules, enforced by `pnpm lint` (`import/no-restricted-paths` in `apps/api
 - `common/`, `config/`, `database/` and `redis/` never import from `integrations/`.
 - Open connections to a user's database only through `DbDriverFactory` (`TargetDbModule`). It decrypts the credentials and runs the SSRF check.
 - Run SQL that a user wrote only in a `Sandbox`, or in their own database. Read `docs/decisions/0008-sandbox-databases.md` before changing the sandbox.
+
+- What a coding assistant may do goes in `modules/mcp`, behind the key's limits. It never changes a design itself: read `docs/decisions/0011-coding-assistants.md`.
+- An export format goes in `packages/engine/src/code`. Run its output through the real tool on PostgreSQL and MySQL before accepting its snapshot.
 
 Rules:
 - Add a dependency to the app that uses it (`pnpm --filter @relatrix/<app> add <pkg>`), not to the root.

@@ -12,6 +12,7 @@ import {
   deleteSchema,
   deleteTable,
   getSchema,
+  getSchemaCode,
   importSchema,
   listSchemas,
   listVersions,
@@ -33,6 +34,7 @@ import type {
   ImportSchemaRequest,
   SaveVersionRequest,
   Schema,
+  SchemaCodeRequest,
   UpdateColumnRequest,
   UpdateSchemaRequest,
   UpdateTableRequest,
@@ -52,6 +54,17 @@ export function useSchema(id: string | undefined) {
     queryKey: id ? queryKeys.schema(id) : ["schemas", "none"],
     queryFn: () => getSchema(id as string).then((r) => r.data),
     enabled: Boolean(id),
+  });
+}
+
+export function useSchemaCode(id: string | undefined, params: Required<SchemaCodeRequest>) {
+  return useQuery({
+    queryKey: queryKeys.schemaCode(id ?? "none", params.format, params.dialect),
+    queryFn: () => getSchemaCode(id as string, params).then((r) => r.data),
+    enabled: Boolean(id),
+    // The design may have changed by the next time
+    gcTime: 0,
+    staleTime: 0,
   });
 }
 

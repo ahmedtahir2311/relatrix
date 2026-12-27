@@ -12,9 +12,8 @@ import { Button } from "@/components/ui/button";
 import { CodeEditor } from "@/components/ui/code-editor";
 import { TooltipIconButton } from "@/components/ui/tooltip-icon-button";
 import { useReplaceSchema } from "../hooks/use-schemas";
-import { applyDdl, type DdlLine } from "../lib/apply-ddl";
 import { cn } from "@/lib/utils";
-import type { Schema } from "@relatrix/contracts";
+import { applyDdl, type DdlLine, type Schema } from "@relatrix/contracts";
 
 // ── Component ─────────────────────────────────────────────────────────────────
 

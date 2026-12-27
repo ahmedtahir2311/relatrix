@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { buildTemplate } from '@relatrix/contracts';
 import { connect, type Database } from '../src/database';
 import { main } from '../src/main';
+import { seed } from '../src/seed';
 
 // Needs a PostgreSQL, and TEST_MYSQL_URL for MySQL. Works in a database, or a
 // schema, of its own.
@@ -48,10 +49,19 @@ describe.each(urls)('relatrix on %s', (dialect, url) => {
     expect(first).toHaveLength(150);
     expect(await main(['check', file], io)).toBe(0);
     expect(await main(['seed', file], io)).toBe(1);
-    expect(lines.at(-1)).toContain('--replace starts over');
+    expect(lines.at(-1)).toContain('the replace option starts over');
     expect(await main(['seed', file, '--replace'], io)).toBe(0);
     expect(await rows()).toEqual(first);
     await db.run('UPDATE orders SET total = total + 1 WHERE id = 1');
     expect(await main(['check', file], io)).toBe(1);
+  });
+
+  it('seed() fills it from a test, and gives back what is in there', async () => {
+    const rows = await seed(file, { url, replace: true });
+    expect(rows.orders).toHaveLength(150);
+    const [[count, email]] = await db.query('SELECT COUNT(*), MIN(email) FROM customers');
+    expect(count).toBe('40');
+    expect(rows.customers.map((c) => c.email)).toContain(email);
+    await expect(seed(file, { url })).rejects.toThrow(/No rows were added/);
   });
 });

@@ -1,10 +1,10 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { CODE_FORMATS, DB_DIALECTS, recipeSchema, type CodeFormat, type Recipe } from '@relatrix/contracts';
-import { drizzleFiles, prismaFiles, recipeDesign, recipeRows, recipeTables, runRecipe } from '@relatrix/engine';
-import { z } from 'zod';
+import { CODE_FORMATS, DB_DIALECTS, type CodeFormat, type Recipe } from '@relatrix/contracts';
+import { codeFiles, recipeDesign, recipeRows, recipeTables, runRecipe } from '@relatrix/engine';
 import { connect as connectTo, dialectOf, type Database } from './database';
+import { fill, isLocal, parseAddress, readRecipe } from './seed';
 
 const HELP = `relatrix <command> <recipe.json> [options]
 
@@ -17,8 +17,9 @@ const HELP = `relatrix <command> <recipe.json> [options]
   sql     Write the tables and rows as one SQL file
           --dialect <name>    postgresql (default) or mysql
           --out <file>        default: print it
-  code    Write types and a seed file
-          --format <name>     prisma or drizzle
+  code    Write the tables as models, or as a diagram in text
+          --format <name>     prisma or drizzle, with every row in a seed file;
+                              typeorm, sqlalchemy, django, laravel, dbml or mermaid
           --dialect <name>
           --out <folder>      default: this one
 
@@ -81,7 +82,7 @@ async function run(args: string[], io: Io): Promise<number> {
     default: {
       const format: CodeFormat = oneOf(values.format, CODE_FORMATS, '--format');
       const dialect = oneOf(values.dialect, DB_DIALECTS, '--dialect');
-      const files = (format === 'prisma' ? prismaFiles : drizzleFiles)(recipeDesign(recipe), dialect, runRecipe(recipe));
+      const files = codeFiles(format, recipeDesign(recipe), dialect, format === 'prisma' || format === 'drizzle' ? runRecipe(recipe) : undefined);
       for (const f of files) write(join(values.out ?? '.', f.name), f.content, io);
       return 0;
     }
@@ -92,17 +93,8 @@ async function seed(recipe: Recipe, url: URL, options: { replace: boolean; yes: 
   if (options.replace && !options.yes && !isLocal(url)) {
     throw new Error(`--replace deletes tables on ${url.hostname}. Add --yes if that is what you want.`);
   }
-  const rows = runRecipe(recipe);
-  const db = await io.connect(url);
-  try {
-    await db.run(recipeTables(recipe, db.dialect, options.replace ? 'replace' : 'safe'));
-    await db.run(recipeRows(rows, db.dialect)).catch((err: Error) => {
-      throw new Error(`${err.message}\nNo rows were added. If the tables were filled before, --replace starts over.`);
-    });
-  } finally {
-    await db.close();
-  }
-  for (const t of rows.tables) io.out(`${String(rows.data.get(t.id)!.length).padStart(7)}  ${t.name}`);
+  const rows = await fill(recipe, url, options.replace, io.connect);
+  for (const [table, made] of Object.entries(rows)) io.out(`${String(made.length).padStart(7)}  ${table}`);
   return 0;
 }
 
@@ -128,30 +120,10 @@ async function check(recipe: Recipe, url: URL, io: Io): Promise<number> {
   return wrong > 0 ? 1 : 0;
 }
 
-function readRecipe(file: string): Recipe {
-  let json: unknown;
-  try {
-    json = JSON.parse(readFileSync(file, 'utf8'));
-  } catch (err) {
-    throw new Error(`Can't read ${file}: ${(err as Error).message}`);
-  }
-  const result = recipeSchema.safeParse(json);
-  if (!result.success) throw new Error(`${file} is not a recipe:\n${z.prettifyError(result.error)}`);
-  return result.data;
-}
-
 function addressOf(option: string | undefined, io: Io): URL {
   const address = option ?? io.env.DATABASE_URL;
   if (!address) throw new Error('Which database? Give --url, or set DATABASE_URL.');
-  // Without the address in the message: it can hold a password
-  if (!URL.canParse(address)) throw new Error('The database address is not valid. It looks like postgresql://user:password@host:5432/name');
-  const url = new URL(address);
-  dialectOf(url);
-  return url;
-}
-
-function isLocal(url: URL): boolean {
-  return ['localhost', '127.0.0.1', '[::1]', ''].includes(url.hostname);
+  return parseAddress(address);
 }
 
 function oneOf<T extends string>(value: string | undefined, allowed: readonly T[], option: string): T {

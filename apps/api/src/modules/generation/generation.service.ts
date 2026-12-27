@@ -140,6 +140,15 @@ export class GenerationService {
     return new Paginated(rows, { total, offset, limit });
   }
 
+  /** Jobs that wait or run. */
+  async countActive(userId: string): Promise<number> {
+    const [{ active }] = await this.db.db
+      .select({ active: sql<number>`COUNT(*)::int` })
+      .from(generationJobs)
+      .where(and(eq(generationJobs.userId, userId), inArray(generationJobs.status, ['pending', 'running'])));
+    return active;
+  }
+
   async getOne(id: string, userId: string): Promise<GenerationJobSummaryRow> {
     const [job] = await this.db.db
       .select(SAFE_JOB_COLS)

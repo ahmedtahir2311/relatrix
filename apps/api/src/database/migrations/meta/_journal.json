@@ -57,6 +57,13 @@
       "when": 1798383924385,
       "tag": "0007_integrations",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798395658113,
+      "tag": "0008_access_keys",
+      "breakpoints": true
     }
   ]
 }

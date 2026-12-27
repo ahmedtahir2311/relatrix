@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { use, useState } from "react";
-import { FlaskConical, GitBranch, History, Play, Redo2, ShieldCheck, Sparkles, Terminal, Undo2 } from "lucide-react";
+import { Bot, FileCode2, FlaskConical, GitBranch, History, Play, Redo2, ShieldCheck, Sparkles, Terminal, Undo2 } from "lucide-react";
 import { ReactFlowProvider } from "reactflow";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ import { MoreMenu } from "@/components/ui/more-menu";
 import { TooltipIconButton } from "@/components/ui/tooltip-icon-button";
 import {
   ColumnForm,
+  ExportDialog,
   freeCopyName,
   PropertyPanel,
   SchemaCanvas,
@@ -37,6 +38,7 @@ import { SuggestDrawer } from "@/features/assistant";
 import { GenerationDrawer } from "@/features/generation";
 import { useSlowTables } from "@/features/lab";
 import { MigrationDrawer } from "@/features/migration";
+import { ProposalsDrawer, useProposals } from "@/features/proposals";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { plural } from "@/lib/utils";
 
@@ -44,7 +46,7 @@ interface Props {
   params: Promise<{ id: string }>;
 }
 
-type Drawer = "generate" | "migrate" | "sql" | "suggest" | "versions";
+type Drawer = "generate" | "migrate" | "proposals" | "sql" | "suggest" | "versions";
 type SidePanel = "tables" | "properties";
 
 /** Tailwind's lg. Below it the side panels lie over the canvas, so they start closed, one at a time. */
@@ -57,9 +59,10 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
   const startPanel = useSearchParams().get("panel");
   const schema = useSchema(id);
   const validate = useValidateSchema(id);
-  const [drawer, setDrawer] = useState<Drawer | null>(startPanel === "generate" ? "generate" : null);
+  const [drawer, setDrawer] = useState<Drawer | null>(startPanel === "generate" || startPanel === "proposals" ? startPanel : null);
   /** The table whose rows the user asked for, when it was one. */
   const [generateFor, setGenerateFor] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
   const [panels, setPanels] = useState<Record<SidePanel, boolean>>(() => ({ tables: isWide(), properties: isWide() }));
 
   const selTableId = useSchemaEditorStore((s) => s.selectedTableId);
@@ -68,6 +71,7 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
   const selectTable = useSchemaEditorStore((s) => s.selectTable);
   const clearSelection = useSchemaEditorStore((s) => s.clearSelection);
 
+  const waiting = useProposals(id).data?.length ?? 0;
   const slowTableIds = useSlowTables(id);
   const createTable = useCreateTable(id);
   const replaceSchema = useReplaceSchema(id);
@@ -176,7 +180,7 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
               disabled={!history.canRedo || history.pending}
             />
 
-            {/* Tools for the design itself. Short of room, they fold into a menu that keeps their names */}
+            {/* Tools for the design itself. The rest are in the menu, and these too when there is no room */}
             <div className="flex items-center gap-1 border-l border-border pl-2 max-xl:hidden">
               <Explained term="sqlTool">
                 <Button variant={drawer === "sql" ? "secondary" : "ghost"} aria-expanded={drawer === "sql"} onClick={() => toggleDrawer("sql")}>
@@ -193,22 +197,21 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
                   <History aria-hidden="true" />Versions
                 </Button>
               </Explained>
-              <Explained term="validate">
-                <Button variant="ghost" onClick={() => void onValidate()} disabled={validate.isPending}>
-                  <ShieldCheck aria-hidden="true" />Validate
-                </Button>
-              </Explained>
-              <Explained term="labTool">
-                <Button asChild variant="ghost">
-                  <Link href={labHref}><FlaskConical aria-hidden="true" />Lab</Link>
-                </Button>
-              </Explained>
             </div>
-            <MoreMenu label="More tools" className="xl:hidden">
-              <DropdownMenuItem onSelect={() => toggleDrawer("sql")}><Terminal aria-hidden="true" /><MenuText name="Edit with SQL" term="sqlTool" /></DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => toggleDrawer("suggest")}><Sparkles aria-hidden="true" /><MenuText name="Suggest" term="suggest" /></DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => toggleDrawer("versions")}><History aria-hidden="true" /><MenuText name="Versions" term="versions" /></DropdownMenuItem>
+            {/* Outside the menu, where a proposal that just came in would stay hidden */}
+            {(waiting > 0 || drawer === "proposals") && (
+              <Explained term="proposals">
+                <Button variant={drawer === "proposals" ? "secondary" : "ghost"} className="text-brand" aria-label={`Proposals, ${waiting} waiting`} aria-expanded={drawer === "proposals"} onClick={() => toggleDrawer("proposals")}>
+                  <Bot aria-hidden="true" /><span className="max-sm:hidden">Proposals</span><span className="tabular-nums">{waiting}</span>
+                </Button>
+              </Explained>
+            )}
+            <MoreMenu label="More tools">
+              <DropdownMenuItem className="xl:hidden" onSelect={() => toggleDrawer("sql")}><Terminal aria-hidden="true" /><MenuText name="Edit with SQL" term="sqlTool" /></DropdownMenuItem>
+              <DropdownMenuItem className="xl:hidden" onSelect={() => toggleDrawer("suggest")}><Sparkles aria-hidden="true" /><MenuText name="Suggest" term="suggest" /></DropdownMenuItem>
+              <DropdownMenuItem className="xl:hidden" onSelect={() => toggleDrawer("versions")}><History aria-hidden="true" /><MenuText name="Versions" term="versions" /></DropdownMenuItem>
               <DropdownMenuItem onSelect={() => void onValidate()} disabled={validate.isPending}><ShieldCheck aria-hidden="true" /><MenuText name="Validate" term="validate" /></DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setExporting(true)}><FileCode2 aria-hidden="true" /><MenuText name="Export" term="exportTool" /></DropdownMenuItem>
               <DropdownMenuItem asChild><Link href={labHref}><FlaskConical aria-hidden="true" /><MenuText name="Test in the Lab" term="labTool" /></Link></DropdownMenuItem>
             </MoreMenu>
 
@@ -216,7 +219,7 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
             <div className="ml-auto flex items-center gap-2 pl-2 xl:border-l xl:border-border">
               <Explained term="migrate">
                 <Button variant={drawer === "migrate" ? "secondary" : "outline"} aria-expanded={drawer === "migrate"} onClick={() => toggleDrawer("migrate")}>
-                  <GitBranch aria-hidden="true" />Migrate
+                  <GitBranch aria-hidden="true" /><span className="max-sm:sr-only">Migrate</span>
                 </Button>
               </Explained>
               <Explained term="generate">
@@ -254,7 +257,9 @@ export default function SchemaEditorPage({ params }: Props): React.ReactElement 
           {/* Over the side panels too, so the forms get their full width */}
           <GenerationDrawer schema={schema.data} tableId={generateFor} open={drawer === "generate"} onClose={() => setDrawer(null)} />
           <SuggestDrawer schema={schema.data} open={drawer === "suggest"} onClose={() => setDrawer(null)} onApply={(next) => replaceSchema.mutateAsync(next)} />
+          <ProposalsDrawer schema={schema.data} open={drawer === "proposals"} onClose={() => setDrawer(null)} onApply={(next) => replaceSchema.mutateAsync(next)} onUndo={history.undo} />
           <VersionsDrawer schema={schema.data} open={drawer === "versions"} onClose={() => setDrawer(null)} />
+          <ExportDialog schema={schema.data} open={exporting} onOpenChange={setExporting} />
           <MigrationDrawer schema={schema.data} open={drawer === "migrate"} onClose={() => setDrawer(null)} />
         </div>
 

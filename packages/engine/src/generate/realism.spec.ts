@@ -267,5 +267,6 @@ describe('speed', () => {
     const start = Date.now();
     template('shop', { customers: 10_000, products: 10_000, orders: 10_000, order_items: 10_000, payments: 10_000 });
     expect(Date.now() - start).toBeLessThan(15_000);
-  });
+    // The runner's own limit is 5 seconds, too short for a busy machine
+  }, 20_000);
 });

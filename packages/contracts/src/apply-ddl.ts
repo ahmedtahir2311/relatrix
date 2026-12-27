@@ -1,10 +1,30 @@
-import { freeSpot, MAX_ROWS_PER_TABLE, sqlIdentifier, type Column, type Schema, type Table } from "@relatrix/contracts";
-import { TABLE_COLORS } from "./constants";
-import { parseDdl, type Constraint, type Operation, type ParsedColumn, type TableReference } from "./ddl-parser";
+import { safeDefault } from "./assistant";
+import { sqlIdentifier } from "./common";
+import { parseDdl, type Constraint, type Operation, type ParsedColumn, type ParsedStatement, type TableReference } from "./ddl-parser";
+import { MAX_ROWS_PER_TABLE } from "./generation";
+import { randomUuid, type NewId } from "./ids";
+import { freeSpot } from "./layout";
+import type { Column, Schema, Table } from "./schemas";
+import { TABLE_COLORS } from "./templates";
+
+// The package has no DOM or Node types; both runtimes have this global
+declare function structuredClone<T>(value: T): T;
 
 export interface DdlLine {
   type: "ok" | "info" | "left_out" | "error";
   message: string;
+}
+
+export interface DdlResult {
+  schema: Schema;
+  lines: DdlLine[];
+  changed: boolean;
+}
+
+export interface ApplyOptions {
+  newId?: NewId;
+  /** For SQL the user did not write: a default may be a value, but not an expression of its own. */
+  plainDefaults?: boolean;
 }
 
 /** Something this schema can't do, for the user to read. */
@@ -17,7 +37,12 @@ const nameSchema = sqlIdentifier("A name");
  * including what it could not do. Foreign keys may come before the tables they
  * point at.
  */
-export function applyDdl(before: Schema, sql: string, newId: () => string = () => crypto.randomUUID()): { schema: Schema; lines: DdlLine[]; changed: boolean } {
+export function applyDdl(before: Schema, sql: string, newId?: NewId): DdlResult {
+  return applyStatements(before, parseDdl(sql), { newId });
+}
+
+/** The same for statements that are parsed already, whatever they were read from. */
+export function applyStatements(before: Schema, statements: ParsedStatement[], { newId = randomUuid, plainDefaults = false }: ApplyOptions = {}): DdlResult {
   const schema = structuredClone(before);
   const lines: DdlLine[] = [];
   const waiting: Array<{ tableId: string; columnId: string; references: TableReference }> = [];
@@ -41,9 +66,16 @@ export function applyDdl(before: Schema, sql: string, newId: () => string = () =
     if (named(taken, name)) throw new Refused(`"${name}" is already ${where}`);
   };
 
+  const plainDefault = (value: string | null, column: Pick<Column, "name" | "dataType">): string | null => {
+    if (value === null || !plainDefaults) return value;
+    const plain = safeDefault(value, column.dataType);
+    if (plain === null) say("left_out", `Left out: the default of ${column.name}, which is not a plain value`);
+    return plain;
+  };
+
   const addColumn = (table: Table, { references, ...parsed }: ParsedColumn): void => {
     checkName(parsed.name, table.columns, `a column of ${table.name}`);
-    const column: Column = { ...parsed, id: newId(), tableId: table.id, isForeignKey: false, fakerProvider: null, position: Math.max(-1, ...table.columns.map((c) => c.position)) + 1 };
+    const column: Column = { ...parsed, id: newId(), tableId: table.id, isForeignKey: false, defaultValue: plainDefault(parsed.defaultValue, parsed), fakerProvider: parsed.fakerProvider ?? null, position: Math.max(-1, ...table.columns.map((c) => c.position)) + 1 };
     table.columns.push(column);
     if (references) waiting.push({ tableId: table.id, columnId: column.id, references });
   };
@@ -107,6 +139,7 @@ export function applyDdl(before: Schema, sql: string, newId: () => string = () =
         const column = findColumn(table, op.column);
         if (op.change.isNullable && column.isPrimaryKey) throw new Refused(`${column.name} is the primary key, which always needs a value`);
         Object.assign(column, op.change);
+        if (op.change.defaultValue !== undefined) column.defaultValue = plainDefault(op.change.defaultValue, column);
         return say("ok", `${alter} ALTER COLUMN ${column.name}`);
       }
       case "rename_column": {
@@ -153,7 +186,7 @@ export function applyDdl(before: Schema, sql: string, newId: () => string = () =
     return true;
   };
 
-  for (const statement of parseDdl(sql)) {
+  for (const statement of statements) {
     if (statement.error) {
       say("error", `${statement.error}: ${statement.text}`);
       continue;

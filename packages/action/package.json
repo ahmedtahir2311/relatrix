@@ -1,0 +1,20 @@
+{
+  "name": "@relatrix/action",
+  "version": "0.1.0",
+  "private": true,
+  "description": "GitHub Action that fills a database from a recipe file.",
+  "scripts": {
+    "build": "esbuild src/index.ts --bundle --minify --platform=node --target=node24 --external:pg-native --outfile=dist/index.js --log-level=warning",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run --globals src",
+    "test:integration": "pnpm build && vitest run --globals test"
+  },
+  "devDependencies": {
+    "@relatrix/cli": "workspace:*",
+    "@relatrix/contracts": "workspace:*",
+    "@types/node": "^22.20.8",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  }
+}

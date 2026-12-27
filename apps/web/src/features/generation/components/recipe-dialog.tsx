@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { useRecipeFiles, useShareRecipe } from "@/features/recipes";
 import { copyText } from "@/lib/copy-text";
 import { saveBlob } from "@/lib/save-blob";
-import { recipeSchema, type CodeFormat, type RecipeInput, type Schema, type StartGenerationRequest } from "@relatrix/contracts";
+import { recipeSchema, type RecipeFilesRequest, type RecipeInput, type Schema, type StartGenerationRequest } from "@relatrix/contracts";
 
 interface Props {
   open: boolean;
@@ -57,7 +57,7 @@ export function RecipeDialog({ open, onOpenChange, schema, settings }: Props): R
       toast.error("Couldn’t make a link", { description: (err as Error).message });
     }
   };
-  const onCode = async (format: CodeFormat): Promise<void> => {
+  const onCode = async (format: RecipeFilesRequest["format"]): Promise<void> => {
     try {
       const made = await files.mutateAsync({ recipe, format, dialect: settings.dialect });
       for (const f of made) saveBlob(new Blob([f.content], { type: "text/plain" }), f.name.split("/").at(-1)!);

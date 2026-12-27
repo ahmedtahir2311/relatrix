@@ -1,6 +1,6 @@
-import { buildPostgresSQL, buildTableStatement as pgBuildTable } from './postgres.builder';
-import { buildMysqlSQL, buildTableStatement as myBuildTable } from './mysql.builder';
-import type { RelationshipDef, TableDef } from '../types';
+import { buildPostgresSQL, buildTableStatement as pgBuildTable, pgDefault } from './postgres.builder';
+import { buildMysqlSQL, buildTableStatement as myBuildTable, mysqlDefault } from './mysql.builder';
+import type { ColumnDef, RelationshipDef, TableDef } from '../types';
 import type { BuildOptions } from './options';
 
 export function buildSQL(
@@ -27,3 +27,9 @@ export function buildTableSql(
   }
 }
 
+
+/** What a column gets when no value is given, as SQL. */
+export function defaultSql(col: ColumnDef, dialect: BuildOptions['dialect']): string | null {
+  if (col.dataType === 'SERIAL') return null;
+  return dialect === 'postgresql' ? pgDefault(col) : mysqlDefault(col);
+}

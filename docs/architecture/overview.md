@@ -23,8 +23,9 @@ browser ──HTTP──▶ apps/web (Next.js 16)
 | Web app | `apps/web` | The UI. Talks to the API over HTTP and, for generation progress, Socket.IO. Can run against an in-browser mock API (MSW) with `NEXT_PUBLIC_ENABLE_MOCKS=true`. |
 | API | `apps/api` | One NestJS process (a modular monolith): REST under `/api`, a Socket.IO namespace, and the BullMQ worker. Swagger at `/api/docs` in development and staging. |
 | Contracts | `packages/contracts` | Request schemas (Zod), response types, the response envelope and the WebSocket events. Both apps import it, so they can't disagree about the API. |
-| Engine | `packages/engine` | Turns a design into rows, SQL, answer keys, timelines and Prisma or Drizzle files. Opens no connections. Used by the API and the command. |
-| Command | `packages/cli` | `relatrix`: fills a database from a recipe file, without the API. |
+| Engine | `packages/engine` | Turns a design into rows, SQL, answer keys, timelines, and models or diagrams as text. Opens no connections. Used by the API and the command. |
+| Command | `packages/cli` | `relatrix`, and `seed()` for tests: fills a database from a recipe file, without the API. |
+| Action | `packages/action` | The same as a GitHub Action, bundled into one file. |
 | Design | `design` | Logo, icons and social images, and the script that exports them. |
 | Infra | `infra` | Local Postgres and Redis, and helper scripts. |
 
@@ -37,7 +38,7 @@ service and presenter, and an `index.ts` that is its only public entry.
 | --- | --- |
 | `auth` | Sign-up, sign-in, refresh, sign-out, password change and reset. Issues and checks tokens (`AccessTokenVerifier`). |
 | `users` | The user record. Used by `auth`; no routes of its own. |
-| `schemas` | Schemas, tables, columns and relationships, plus validation. Kept versions, ready-made designs, and importing a database. |
+| `schemas` | Schemas, tables, columns and relationships, plus validation. Kept versions, ready-made designs, importing a database, and the design as code (`GET /schemas/:id/code`). |
 | `connections` | Saved connections to users' databases: test, query, reveal credentials. |
 | `generation` | Data generation jobs: queued in BullMQ, progress over Socket.IO, exports (SQL, JSON, CSV). |
 | `migration` | Builds `CREATE TABLE` SQL from a schema and either returns it as a file or applies it to a saved connection. Compares a schema with a database or a kept version, and updates the database with `ALTER` statements. Runs inside the request. |
@@ -45,6 +46,9 @@ service and presenter, and an `index.ts` that is its only public entry.
 | `lab` | Background runs with a report: migration rehearsals, query tests and tenant checks in a throwaway database, and live data in a user's own. Two BullMQ queues. |
 | `integrations` | What a user connects: an AI key and a server for throwaway databases, encrypted. |
 | `assistant` | Asks the user's AI service for a draft of a schema, or for what one is missing. Saves nothing. |
+| `access-keys` | Keys for programs, what each may do, and the log of what it did. `AccessKeyGuard` opens the routes for programs. |
+| `proposals` | Changes that assistants suggest, until the user accepts or refuses them. |
+| `mcp` | `/api/mcp`, the Model Context Protocol server for coding assistants. Takes access keys only. |
 | `health` | `GET /api/health`: database and Redis status. Public. |
 
 Shared code sits beside the modules: `common/` (auth guard, crypto, filters,
@@ -56,7 +60,7 @@ and enforced by `pnpm lint`.
 ## Web features
 
 `apps/web/src/features/<name>` mirrors the API modules: `auth`, `schemas`,
-`connections`, `generation`, `migration`, `recipes`, `lab`, `integrations`, `assistant`. Each has `api/` (calls typed with
+`connections`, `generation`, `migration`, `recipes`, `lab`, `integrations`, `assistant`, `access-keys`, `proposals`. Each has `api/` (calls typed with
 `@relatrix/contracts`), `hooks/` (TanStack Query), `components/`, `stores/`
 (zustand) and `lib/`, and exports its public pieces from `index.ts`. Routes
 in `src/app` only compose features. `marketing` is the exception: it holds
@@ -134,6 +138,21 @@ Why it works this way: [decision 0006](../decisions/0006-updating-databases.md).
    step, and a server that stops ends its runs first.
 4. A live run stores its script, so its rows can be found and deleted again.
 
+## A change by a coding assistant, end to end
+
+1. The user makes an access key on the Integrations page, and gives it to the
+   assistant.
+2. The assistant calls `propose_change` at `/api/mcp` with SQL. `AccessKeyGuard`
+   finds the key, and `McpService` offers only the tools it allows.
+3. `applyProposal` from `@relatrix/contracts` reads the SQL into a copy of the
+   design. If that changes nothing, the assistant is told why. Otherwise the
+   proposal is stored; the design stays as it was.
+4. The editor asks for proposals every ten seconds, and shows a button when one
+   waits. Accepting runs the same `applyProposal` on the design as it is then,
+   and saves it like any edit.
+
+Why it works this way: [decision 0011](../decisions/0011-coding-assistants.md).
+
 ## Errors
 
 Unexpected errors in either app go to Sentry when a DSN is set: 5xx answers
@@ -143,7 +162,7 @@ the [security model](../security/security-model.md#error-tracking).
 ## Data stores
 
 - **PostgreSQL** (Drizzle, `apps/api/src/database`): users, schemas, tables,
-  columns, relationships, kept versions, shared recipes, lab runs, saved connections (passwords encrypted with
+  columns, relationships, kept versions, shared recipes, lab runs, access keys (hashed) with their log, proposals, saved connections (passwords encrypted with
   AES-256-GCM), generation and migration jobs, reset tokens.
 - **Redis**: refresh-token records (`rt:<id>`), signed-out access tokens
   (`bl:<id>`) and the BullMQ queue. Losing Redis signs everyone out and drops

@@ -19,17 +19,20 @@ import { Input } from "@/components/ui/input";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { focusFirstError } from "@/lib/focus-first-error";
 import { DescribeDatabase } from "@/features/assistant";
+import type { ImportedDesign } from "../lib/import";
+import { FromFiles } from "./from-files";
 import { useCreateSchema } from "../hooks/use-schemas";
 import { cn } from "@/lib/utils";
 import { SCHEMA_TEMPLATES, createSchemaSchema, type SchemaDraft, type SchemaTemplate } from "@relatrix/contracts";
 
 type FieldErrors = Partial<Record<"name" | "description", string>>;
 
-type Start = SchemaTemplate | "empty" | "describe";
+type Start = SchemaTemplate | "empty" | "describe" | "files";
 
 const STARTS: Array<{ id: Start; name: string; description: string }> = [
   { id: "empty", name: "Empty", description: "Draw it yourself" },
   { id: "describe", name: "Describe it", description: "An AI drafts the tables from your words" },
+  { id: "files", name: "From your code", description: "A Prisma, Drizzle or SQL file" },
   ...Object.entries(SCHEMA_TEMPLATES).map(([id, t]) => ({ id: id as Start, ...t })),
 ];
 
@@ -52,6 +55,7 @@ export function CreateSchemaDialog({ shortcut = false, trigger, open: openProp, 
   const [description, setDescription] = useState("");
   const [start, setStart] = useState<Start>("empty");
   const [draft, setDraft] = useState<SchemaDraft | null>(null);
+  const [imported, setImported] = useState<ImportedDesign | null>(null);
   const [errors, setErrors] = useState<FieldErrors>({});
   const create = useCreateSchema();
 
@@ -60,7 +64,7 @@ export function CreateSchemaDialog({ shortcut = false, trigger, open: openProp, 
   const clearError = (field: keyof FieldErrors) =>
     setErrors((prev) => { const n = { ...prev }; delete n[field]; return n; });
 
-  const reset = () => { setName(""); setDescription(""); setStart("empty"); setDraft(null); setErrors({}); };
+  const reset = () => { setName(""); setDescription(""); setStart("empty"); setDraft(null); setImported(null); setErrors({}); };
 
   /** Fills in what the user left empty. */
   const onDraft = (next: SchemaDraft): void => {
@@ -69,14 +73,19 @@ export function CreateSchemaDialog({ shortcut = false, trigger, open: openProp, 
     if (!description || description === draft?.description) setDescription(next.description);
   };
 
+  const onImported = (next: ImportedDesign | null): void => {
+    setImported(next);
+    if (next && (!name || name === imported?.name)) { setName(next.name); clearError("name"); }
+  };
+
   const onSubmit = async (e: React.FormEvent<HTMLFormElement>): Promise<void> => {
     e.preventDefault();
     const form = e.currentTarget;
     const result = createSchemaSchema.safeParse({
       name,
       description,
-      template: start === "empty" || start === "describe" ? undefined : start,
-      design: start === "describe" ? draft?.design : undefined,
+      template: start === "empty" || start === "describe" || start === "files" ? undefined : start,
+      design: start === "describe" ? draft?.design : start === "files" ? imported?.design : undefined,
     });
     if (!result.success) {
       const errs: FieldErrors = {};
@@ -119,7 +128,7 @@ export function CreateSchemaDialog({ shortcut = false, trigger, open: openProp, 
         <DialogHeader>
           <DialogTitle>New schema</DialogTitle>
           <DialogDescription className="sr-only">
-            Create a new database schema, empty, from a description or from a ready-made design.
+            Create a new database schema, empty, from a description, from your code or from a ready-made design.
           </DialogDescription>
         </DialogHeader>
 
@@ -166,9 +175,11 @@ export function CreateSchemaDialog({ shortcut = false, trigger, open: openProp, 
 
           {start === "describe" && <div><DescribeDatabase draft={draft} onDraft={onDraft} /></div>}
 
+          {start === "files" && <FromFiles imported={imported} onImported={onImported} />}
+
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button type="submit" disabled={create.isPending || (start === "describe" && !draft)}>
+            <Button type="submit" disabled={create.isPending || (start === "describe" && !draft) || (start === "files" && !imported)}>
               {create.isPending ? "Creating…" : "Create schema"}
             </Button>
           </DialogFooter>

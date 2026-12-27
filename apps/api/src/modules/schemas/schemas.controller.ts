@@ -25,6 +25,7 @@ import {
   createTableSchema,
   querySchemasSchema,
   replaceSchemaSchema,
+  schemaCodeSchema,
   updateColumnSchema,
   updateRelationshipSchema,
   updateSchemaSchema,
@@ -35,8 +36,10 @@ import {
   type CreateTableDto,
   type DeletedResponse,
   type QuerySchemasDto,
+  type RecipeFile,
   type ReplaceSchemaDto,
   type Schema,
+  type SchemaCodeDto,
   type SchemaSummary,
   type UpdateColumnDto,
   type UpdateRelationshipDto,
@@ -78,6 +81,16 @@ export class SchemasController {
   @ApiOperation({ summary: 'Get a full schema with tables, columns, and relationships' })
   async getOne(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string): Promise<Schema> {
     return toSchema(await this.schemas.getFullSchema(id, user.id));
+  }
+
+  @Get(':id/code')
+  @ApiOperation({ summary: 'The design as model files, DBML or a Mermaid diagram' })
+  code(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query(new ZodValidationPipe(schemaCodeSchema)) query: SchemaCodeDto,
+  ): Promise<RecipeFile[]> {
+    return this.schemas.code(id, user.id, query);
   }
 
   @Patch(':id')

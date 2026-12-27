@@ -1,0 +1,23 @@
+name: Relatrix seed
+description: Fills a database with the same realistic rows on every run, from a Relatrix recipe.
+branding:
+  icon: database
+  color: green
+inputs:
+  recipe:
+    description: The path of the recipe file in your repository.
+    required: true
+  url:
+    description: The address of the database, postgresql:// or mysql://. Left out, DATABASE_URL is used.
+  replace:
+    description: Drop the recipe's tables first, with everything in them (true or false).
+    default: "false"
+  allow-remote:
+    description: Allow replace for a database that is not on localhost (true or false).
+    default: "false"
+  check:
+    description: Run the recipe's answer key afterwards, and fail if an answer is wrong (true or false).
+    default: "false"
+runs:
+  using: node24
+  main: dist/index.js

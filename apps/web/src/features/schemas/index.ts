@@ -15,6 +15,7 @@ export {
 export { useSchemaEditorStore } from "./stores/schema.store";
 export { ColumnForm } from "./components/column-form";
 export { CreateSchemaDialog } from "./components/create-schema-dialog";
+export { ExportDialog } from "./components/export-dialog";
 export { ImportSchemaDialog } from "./components/import-schema-dialog";
 export { PropertyPanel } from "./components/property-panel";
 export { SchemaCanvas } from "./components/schema-canvas";

@@ -1,4 +1,4 @@
-import type { DataType, OnDeleteAction } from "@relatrix/contracts";
+import type { DataType, OnDeleteAction } from "./common";
 
 // Reads CREATE, ALTER and DROP TABLE as PostgreSQL and MySQL write them.
 // Whatever a design can't hold is named in `leftOut`, never dropped in silence.
@@ -17,6 +17,8 @@ export interface ParsedColumn {
   isNullable: boolean;
   isUnique: boolean;
   defaultValue: string | null;
+  /** For what is read from code: an enum’s values to pick from. */
+  fakerProvider?: string | null;
   references?: TableReference;
 }
 

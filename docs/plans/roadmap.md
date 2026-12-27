@@ -25,9 +25,13 @@ Status: `idea` (not designed yet) · `designing` · `building` · `done`
 | U8  | **A database that is alive**               | New orders, edits and cancellations keep arriving, at any speed, so dashboards and jobs can be tested in motion                                        | `done` |
 | U9  | **Tenant leak check**                      | Fill two tenants, sign in as one, and prove it can't reach the other's rows                                                                            | `done` |
 | U10 | **Test data as a recipe**                  | A small file in the repo that gives every developer and every CI run the same database                                                                 | `done` |
-| U11 | **Relatrix for AI assistants**             | Coding assistants design schemas and fill test databases through Relatrix, within limits you set                                                       | `idea` |
+| U11 | **Relatrix for AI assistants**             | Coding assistants design schemas and fill test databases through Relatrix, within limits you set                                                       | `done` |
+| U12 | **A GitHub Action**                        | A few lines in a workflow fill the CI database from a recipe                                                                                           | `done` |
+| U13 | **Test helpers**                           | `await seed(...)` in a Vitest or Jest test                                                                                                             | `done` |
+| U14 | **Import from code**                       | Drop a Prisma, Drizzle or SQL file in and see the diagram                                                                                              | `done` |
+| U15 | **More export formats**                    | Models for TypeORM, SQLAlchemy, Django and Laravel; diagrams as DBML and Mermaid                                                                       | `done` |
 
-Left: U11, which lets coding assistants use Relatrix.
+Left: publishing the action (U12) and the npm package (U13).
 
 ### U1. Schemas that keep evolving
 
@@ -153,14 +157,50 @@ for Prisma 6; version 7 moved the database address out of the schema.
 
 ### U11. Relatrix for AI assistants
 
-- [ ] An MCP server: read a design, propose a change, generate data
-- [ ] Changes arrive as proposals on the canvas, to accept or refuse
-- [ ] Limits per key: which schemas and which connections, read-only by default
-- [ ] A log of what each assistant did
+Done December 2026. "New key" on the Integrations page. How it works:
+[decision 0011](../decisions/0011-coding-assistants.md).
 
-Needs: access keys for programs; today only a signed-in person can use the
-API. Tonic and Delphix offer MCP servers for test
-data.
+- [x] An MCP server: read a design, propose a change, generate data
+- [x] Changes arrive as proposals on the canvas, to accept or refuse
+- [x] Limits per key: which schemas and which connections, read-only by default
+- [x] A log of what each assistant did
+
+Tested with the official MCP client, not yet with Claude Code or Cursor
+themselves. Signing in from the assistant (OAuth) instead of copying a key could
+come later.
+
+### U12. A GitHub Action
+
+Done December 2026, not published. [How to use it](../guides/seeding-in-ci.md).
+
+- [x] Fills a PostgreSQL or MySQL database from a recipe in the repository
+- [x] Can check the recipe's answers, and hides the address in the log
+- [ ] Publish it as `relatrix/seed-action`
+
+### U13. Test helpers
+
+Done December 2026, not published. `await seed("shop.recipe.json", { url })`.
+
+- [x] Works in Vitest, Jest and anything else that runs Node
+- [x] Gives back the rows, so a test can use them
+- [ ] Publish the command and this on npm
+
+### U14. Import from Prisma, Drizzle and SQL files
+
+Done December 2026. "From your code" when making a schema. How it works:
+[decision 0012](../decisions/0012-models-as-text.md).
+
+- [x] Several files at once, by choosing or dropping them
+- [x] Enums become values to pick from; Prisma's hidden join tables are added
+- [x] A list of what a design can't hold
+
+### U15. More export formats
+
+Done December 2026. "Export" in the editor's menu, and `relatrix code`.
+
+- [x] TypeORM, SQLAlchemy, Django and Laravel
+- [x] DBML, and Mermaid diagrams for a README
+- [x] Prisma and Drizzle without making a recipe first
 
 ### Foundations
 
@@ -191,28 +231,3 @@ Found while fixing the above, not started.
 - If renewing the session fails because the network is down, the user is
   signed out.
 - Exports are stored in the database row; large ones belong in file storage.
-
-1. GitHub Action
-   Tests on GitHub start with an empty database, so teams write and maintain their own seed scripts. With this, they save a recipe from Relatrix in their repo and add a few lines:
-
-- uses: relatrix/seed-action@v1
-  with:
-  recipe: shop.recipe.json
-  url: ${{ env.DATABASE_URL }}
-  Every run gets the same customers and orders, so a failing test can be reproduced. It mostly wraps your existing relatrix seed command.
-
-2. Test helpers (Vitest, Jest)
-   The same idea, inside a test file:
-
-await seed("shop.recipe.json", { url: testDb });
-Developers get realistic, connected data without writing fake customers by hand.
-
-3. Import from Prisma and Drizzle
-   Someone with 30 tables in a Prisma file won't redraw them. They'd drop the file in, see the diagram, and generate data straight away. Today they need a running database to import from. This helps new users most, because they see their own project in the first minute.
-
-4. More export formats
-   You design once and get code for your stack:
-
-TypeORM, SQLAlchemy, Django, Laravel: model files, which open Relatrix to Python and PHP developers.
-DBML, Mermaid: diagrams as text. GitHub displays Mermaid in a README. 5. AI assistants (MCP server)
-A developer tells Claude Code or Cursor, "Add reviews to my shop design and fill it with 500 rows." The assistant does it through Relatrix, and the developer accepts or refuses the change.

@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import type { Schema, ValidationResult } from '@relatrix/contracts';
+import { CODE_FORMATS, type RecipeFile, type Schema, type ValidationResult } from '@relatrix/contracts';
 import { MISSING_ID, startApp, type TestApp, type TestUser } from './support/app';
 import { createShop, shopDesign } from './support/shop-schema';
 
@@ -16,6 +16,18 @@ describe('schemas', () => {
 
   const create = async (name = 'shop') => (await user.post('/schemas', { name }).expect(201)).body.data as Schema;
   const load = async (id: string) => (await user.get(`/schemas/${id}`).expect(200)).body.data as Schema;
+
+  it('writes the design as code, in every format', async () => {
+    const { id } = (await createShop(user)).schema;
+    for (const format of CODE_FORMATS) {
+      const files: RecipeFile[] = (await user.get(`/schemas/${id}/code?format=${format}`).expect(200)).body.data;
+      expect(files.map((f) => f.content).join()).toContain('everything');
+    }
+    const mysql = await user.get(`/schemas/${id}/code?format=typeorm&dialect=mysql`).expect(200);
+    expect(mysql.body.data[0].content).toContain("type: 'datetime'");
+    await user.get(`/schemas/${id}/code?format=java`).expect(400);
+    await (await t.newUser()).get(`/schemas/${id}/code?format=dbml`).expect(403);
+  });
 
   describe('the schema itself', () => {
     it('creates, reads, updates and deletes', async () => {

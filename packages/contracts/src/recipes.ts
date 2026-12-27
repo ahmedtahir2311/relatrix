@@ -32,8 +32,13 @@ export const shareRecipeSchema = z.object({ recipe: recipeSchema });
 export type ShareRecipeRequest = z.input<typeof shareRecipeSchema>;
 export type ShareRecipeDto = z.output<typeof shareRecipeSchema>;
 
-export const CODE_FORMATS = ['prisma', 'drizzle'] as const;
+export const CODE_FORMATS = ['prisma', 'drizzle', 'typeorm', 'sqlalchemy', 'django', 'laravel', 'dbml', 'mermaid'] as const;
 export type CodeFormat = (typeof CODE_FORMATS)[number];
+
+/** Query of GET /schemas/:id/code. */
+export const schemaCodeSchema = z.object({ format: z.enum(CODE_FORMATS), dialect: z.enum(DB_DIALECTS).default('postgresql') });
+export type SchemaCodeRequest = z.input<typeof schemaCodeSchema>;
+export type SchemaCodeDto = z.output<typeof schemaCodeSchema>;
 
 /** Most rows in all for which seed files are written; they hold every row. */
 export const MAX_SEED_FILE_ROWS = 5_000;
@@ -41,7 +46,8 @@ export const MAX_SEED_FILE_ROWS = 5_000;
 /** Body of POST /recipes/files. */
 export const recipeFilesSchema = z.object({
   recipe: recipeSchema,
-  format: z.enum(CODE_FORMATS),
+  /** Only these two get a seed file. */
+  format: z.enum(['prisma', 'drizzle']),
   dialect: z.enum(DB_DIALECTS).default('postgresql'),
 });
 export type RecipeFilesRequest = z.input<typeof recipeFilesSchema>;

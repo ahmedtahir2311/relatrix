@@ -7,8 +7,10 @@ import type {
   ImportSchemaRequest,
   ImportSchemaResult,
   PaginatedResponse,
+  RecipeFile,
   SaveVersionRequest,
   Schema,
+  SchemaCodeRequest,
   SchemaSummary,
   SchemaVersion,
   UpdateColumnRequest,
@@ -31,6 +33,11 @@ export async function listSchemas(params?: {
 
 export async function getSchema(id: string): Promise<ApiResponse<Schema>> {
   const res = await apiClient.get(`/schemas/${id}`);
+  return res.data;
+}
+
+export async function getSchemaCode(id: string, params: SchemaCodeRequest): Promise<ApiResponse<RecipeFile[]>> {
+  const res = await apiClient.get(`/schemas/${id}/code`, { params });
   return res.data;
 }
 

@@ -2,7 +2,24 @@
   "name": "@relatrix/cli",
   "version": "0.1.0",
   "private": true,
-  "description": "The relatrix command: fills a database from a recipe file.",
+  "description": "Fills a database from a recipe file: the relatrix command, and seed() for tests.",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./main": {
+      "types": "./dist/main.d.ts",
+      "default": "./dist/main.js"
+    },
+    "./package.json": "./package.json",
+    "./database": {
+      "types": "./dist/database.d.ts",
+      "default": "./dist/database.js"
+    }
+  },
   "bin": {
     "relatrix": "./bin/relatrix.js"
   },

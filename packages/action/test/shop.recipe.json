@@ -1,0 +1,496 @@
+{
+  "relatrix": 1,
+  "version": 1,
+  "design": {
+    "tables": [
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "name": "customers",
+        "displayName": "Customers",
+        "color": "#6366f1",
+        "positionX": 0,
+        "positionY": 0,
+        "columns": [
+          {
+            "id": "00000000-0000-4000-8000-000000000006",
+            "name": "id",
+            "dataType": "SERIAL",
+            "isPrimaryKey": true,
+            "isNullable": false,
+            "isUnique": false,
+            "isForeignKey": false,
+            "defaultValue": null,
+            "fakerProvider": null,
+            "position": 0
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000007",
+            "name": "full_name",
+            "dataType": "VARCHAR",
+            "isPrimaryKey": false,
+            "isNullable": false,
+            "isUnique": false,
+            "isForeignKey": false,
+            "defaultValue": null,
+            "fakerProvider": null,
+            "position": 1
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000008",
+            "name": "email",
+            "dataType": "VARCHAR",
+            "isPrimaryKey": false,
+            "isNullable": false,
+            "isUnique": true,
+            "isForeignKey": false,
+            "defaultValue": null,
+            "fakerProvider": null,
+            "position": 2
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000009",
+            "name": "city",
+            "dataType": "VARCHAR",
+            "isPrimaryKey": false,
+            "isNullable": true,
+            "isUnique": false,
+            "isForeignKey": false,
+            "defaultValue": null,
+            "fakerProvider": null,
+            "position": 3
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "name": "created_at",
+            "dataType": "TIMESTAMP",
+            "isPrimaryKey": false,
+            "isNullable": false,
+            "isUnique": false,
+            "isForeignKey": false,
+            "defaultValue": null,
+            "fakerProvider": null,
+            "position": 4
+          }
+        ]
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "name": "products",
+        "displayName": "Products",
+        "color": "#22c55e",
+        "positionX": 0,
+        "positionY": 280,
+        "columns": [
+          {
+            "id": "00000000-0000-4000-8000-000000000011",
+            "name": "id",
+            "dataType": "SERIAL",
+            "isPrimaryKey": true,
+            "isNullable": false,
+            "isUnique": false,
+            "isForeignKey": false,
+            "defaultValue": null,
+            "fakerProvider": null,
+            "position": 0
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000012",
+            "name": "product_name",
+            "dataType": "VARCHAR",
+            "isPrimaryKey": false,
+            "isNullable": false,
+            "isUnique": false,
+            "isForeignKey": false,
+            "defaultValue": null,
+            "fakerProvider": null,
+            "position": 1
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000013",
+            "name": "sku",
+            "dataType": "VARCHAR",
+            "isPrimaryKey": false,
+            "isNullable": false,
+            "isUnique": true,
+            "isForeignKey": false,
+            "defaultValue": null,
+            "fakerProvider": null,
+            "position": 2
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000014",
+            "name": "price",
+            "dataType": "DECIMAL",
+            "isPrimaryKey": false,
+            "isNullable": false,
+            "isUnique": false,
+            "isForeignKey": false,
+            "defaultValue": null,
+            "fakerProvider": null,
+            "position": 3
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000015",
+            "name": "stock",
+            "dataType": "INTEGER",
+            "isPrimaryKey": false,
+            "isNullable": false,
+            "isUnique": false,
+            "isForeignKey": false,
+            "defaultValue": "0",
+            "fakerProvider": null,
+            "position": 4
+          }
+        ]
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "name": "orders",
+        "displayName": "Orders",
+        "color": "#f59e0b",
+        "positionX": 340,
+        "positionY": 0,
+        "columns": [
+          {
+            "id": "00000000-0000-4000-8000-000000000016",
+            "name": "id",
+            "dataType": "SERIAL",
+            "isPrimaryKey": true,
+            "isNullable": false,
+            "isUnique": false,
+            "isForeignKey": false,
+            "defaultValue": null,
+            "fakerProvider": null,
+            "position": 0
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000017",
+            "name": "customer_id",
+            "dataType": "INTEGER",
+            "isPrimaryKey": false,
+            "isNullable": false,
+            "isUnique": false,
+            "isForeignKey": true,
+            "defaultValue": null,
+            "fakerProvider": null,
+            "position": 1
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000018",
+            "name": "status",
+            "dataType": "VARCHAR",
+            "isPrimaryKey": false,
+            "isNullable": false,
+            "isUnique": false,
+            "isForeignKey": false,
+            "defaultValue": null,
+            "fakerProvider": "list:paid,shipped,delivered,delivered,returned",
+            "position": 2
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000019",
+            "name": "subtotal",
+            "dataType": "DECIMAL",
+            "isPrimaryKey": false,
+            "isNullable": false,
+            "isUnique": false,
+            "isForeignKey": false,
+            "defaultValue": null,
+            "fakerProvider": null,
+            "position": 3
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000020",
+            "name": "tax",
+            "dataType": "DECIMAL",
+            "isPrimaryKey": false,
+            "isNullable": false,
+            "isUnique": false,
+            "isForeignKey": false,
+            "defaultValue": null,
+            "fakerProvider": null,
+            "position": 4
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000021",
+            "name": "shipping",
+            "dataType": "DECIMAL",
+            "isPrimaryKey": false,
+            "isNullable": false,
+            "isUnique": false,
+            "isForeignKey": false,
+            "defaultValue": null,
+            "fakerProvider": null,
+            "position": 5
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000022",
+            "name": "total",
+            "dataType": "DECIMAL",
+            "isPrimaryKey": false,
+            "isNullable": false,
+            "isUnique": false,
+            "isForeignKey": false,
+            "defaultValue": null,
+            "fakerProvider": null,
+            "position": 6
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000023",
+            "name": "placed_at",
+            "dataType": "TIMESTAMP",
+            "isPrimaryKey": false,
+            "isNullable": false,
+            "isUnique": false,
+            "isForeignKey": false,
+            "defaultValue": null,
+            "fakerProvider": null,
+            "position": 7
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000024",
+            "name": "shipped_at",
+            "dataType": "TIMESTAMP",
+            "isPrimaryKey": false,
+            "isNullable": true,
+            "isUnique": false,
+            "isForeignKey": false,
+            "defaultValue": null,
+            "fakerProvider": null,
+            "position": 8
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000025",
+            "name": "delivered_at",
+            "dataType": "TIMESTAMP",
+            "isPrimaryKey": false,
+            "isNullable": true,
+            "isUnique": false,
+            "isForeignKey": false,
+            "defaultValue": null,
+            "fakerProvider": null,
+            "position": 9
+          }
+        ]
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000004",
+        "name": "order_items",
+        "displayName": "Order items",
+        "color": "#8b5cf6",
+        "positionX": 680,
+        "positionY": 0,
+        "columns": [
+          {
+            "id": "00000000-0000-4000-8000-000000000026",
+            "name": "id",
+            "dataType": "SERIAL",
+            "isPrimaryKey": true,
+            "isNullable": false,
+            "isUnique": false,
+            "isForeignKey": false,
+            "defaultValue": null,
+            "fakerProvider": null,
+            "position": 0
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000027",
+            "name": "order_id",
+            "dataType": "INTEGER",
+            "isPrimaryKey": false,
+            "isNullable": false,
+            "isUnique": false,
+            "isForeignKey": true,
+            "defaultValue": null,
+            "fakerProvider": null,
+            "position": 1
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000028",
+            "name": "product_id",
+            "dataType": "INTEGER",
+            "isPrimaryKey": false,
+            "isNullable": false,
+            "isUnique": false,
+            "isForeignKey": true,
+            "defaultValue": null,
+            "fakerProvider": null,
+            "position": 2
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000029",
+            "name": "quantity",
+            "dataType": "INTEGER",
+            "isPrimaryKey": false,
+            "isNullable": false,
+            "isUnique": false,
+            "isForeignKey": false,
+            "defaultValue": "1",
+            "fakerProvider": null,
+            "position": 3
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000030",
+            "name": "unit_price",
+            "dataType": "DECIMAL",
+            "isPrimaryKey": false,
+            "isNullable": false,
+            "isUnique": false,
+            "isForeignKey": false,
+            "defaultValue": null,
+            "fakerProvider": null,
+            "position": 4
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000031",
+            "name": "line_total",
+            "dataType": "DECIMAL",
+            "isPrimaryKey": false,
+            "isNullable": false,
+            "isUnique": false,
+            "isForeignKey": false,
+            "defaultValue": null,
+            "fakerProvider": null,
+            "position": 5
+          }
+        ]
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000005",
+        "name": "payments",
+        "displayName": "Payments",
+        "color": "#06b6d4",
+        "positionX": 680,
+        "positionY": 314,
+        "columns": [
+          {
+            "id": "00000000-0000-4000-8000-000000000032",
+            "name": "id",
+            "dataType": "SERIAL",
+            "isPrimaryKey": true,
+            "isNullable": false,
+            "isUnique": false,
+            "isForeignKey": false,
+            "defaultValue": null,
+            "fakerProvider": null,
+            "position": 0
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000033",
+            "name": "order_id",
+            "dataType": "INTEGER",
+            "isPrimaryKey": false,
+            "isNullable": false,
+            "isUnique": false,
+            "isForeignKey": true,
+            "defaultValue": null,
+            "fakerProvider": null,
+            "position": 1
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000034",
+            "name": "amount",
+            "dataType": "DECIMAL",
+            "isPrimaryKey": false,
+            "isNullable": false,
+            "isUnique": false,
+            "isForeignKey": false,
+            "defaultValue": null,
+            "fakerProvider": null,
+            "position": 2
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000035",
+            "name": "method",
+            "dataType": "VARCHAR",
+            "isPrimaryKey": false,
+            "isNullable": false,
+            "isUnique": false,
+            "isForeignKey": false,
+            "defaultValue": null,
+            "fakerProvider": "list:card,card,card,paypal,bank_transfer",
+            "position": 3
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000036",
+            "name": "paid_at",
+            "dataType": "TIMESTAMP",
+            "isPrimaryKey": false,
+            "isNullable": false,
+            "isUnique": false,
+            "isForeignKey": false,
+            "defaultValue": null,
+            "fakerProvider": null,
+            "position": 4
+          }
+        ]
+      }
+    ],
+    "relationships": [
+      {
+        "id": "00000000-0000-4000-8000-000000000037",
+        "sourceTableId": "00000000-0000-4000-8000-000000000003",
+        "sourceColumnId": "00000000-0000-4000-8000-000000000017",
+        "targetTableId": "00000000-0000-4000-8000-000000000001",
+        "targetColumnId": "00000000-0000-4000-8000-000000000006",
+        "relationshipType": "ONE_TO_MANY",
+        "minCardinality": 0,
+        "maxCardinality": 40,
+        "onDelete": "RESTRICT"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000038",
+        "sourceTableId": "00000000-0000-4000-8000-000000000004",
+        "sourceColumnId": "00000000-0000-4000-8000-000000000027",
+        "targetTableId": "00000000-0000-4000-8000-000000000003",
+        "targetColumnId": "00000000-0000-4000-8000-000000000016",
+        "relationshipType": "ONE_TO_MANY",
+        "minCardinality": 1,
+        "maxCardinality": 8,
+        "onDelete": "CASCADE"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000039",
+        "sourceTableId": "00000000-0000-4000-8000-000000000004",
+        "sourceColumnId": "00000000-0000-4000-8000-000000000028",
+        "targetTableId": "00000000-0000-4000-8000-000000000002",
+        "targetColumnId": "00000000-0000-4000-8000-000000000011",
+        "relationshipType": "ONE_TO_MANY",
+        "minCardinality": 0,
+        "maxCardinality": 500,
+        "onDelete": "RESTRICT"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000040",
+        "sourceTableId": "00000000-0000-4000-8000-000000000005",
+        "sourceColumnId": "00000000-0000-4000-8000-000000000033",
+        "targetTableId": "00000000-0000-4000-8000-000000000003",
+        "targetColumnId": "00000000-0000-4000-8000-000000000016",
+        "relationshipType": "ONE_TO_MANY",
+        "minCardinality": 1,
+        "maxCardinality": 2,
+        "onDelete": "CASCADE"
+      }
+    ],
+    "name": "shop"
+  },
+  "rows": {
+    "customers": 20,
+    "products": 10,
+    "orders": 50,
+    "order_items": 100,
+    "payments": 50
+  },
+  "seed": 1,
+  "locale": "en",
+  "today": "2026-06-15",
+  "realistic": true,
+  "difficult": 0,
+  "facts": [
+    {
+      "type": "duplicate",
+      "tableId": "00000000-0000-4000-8000-000000000005",
+      "count": 1
+    }
+  ]
+}

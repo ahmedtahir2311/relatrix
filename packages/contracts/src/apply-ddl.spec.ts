@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { replaceSchemaSchema, type Schema } from "@relatrix/contracts";
-import { schema as empty, shop } from "@/test/fixtures";
 import { applyDdl } from "./apply-ddl";
+import { replaceSchemaSchema, type Schema } from "./schemas";
+import { empty, shop } from "./test-schemas";
 
 function run(sql: string, start: Schema = empty()) {
-  const before = structuredClone(start);
+  const before = JSON.stringify(start);
   const result = applyDdl(start, sql);
-  expect(start).toEqual(before);
+  expect(JSON.stringify(start)).toBe(before);
   const table = (name: string) => result.schema.tables.find((t) => t.name === name);
   const names = new Map(result.schema.tables.flatMap((t) => t.columns.map((c) => [c.id, `${t.name}.${c.name}`] as const)));
   const links = result.schema.relationships.map((r) => `${names.get(r.sourceColumnId)} > ${names.get(r.targetColumnId)} ${r.relationshipType} ${r.onDelete}`);

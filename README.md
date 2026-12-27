@@ -14,7 +14,8 @@ relatrix/
 ├── packages/
 │   ├── contracts/   what the API and the web app agree on (see AGENTS.md)
 │   ├── engine/      turns a design into rows, SQL and code
-│   └── cli/         the relatrix command: fills a database from a recipe
+│   ├── cli/         the relatrix command: fills a database from a recipe
+│   └── action/      the same as a GitHub Action (docs/guides/seeding-in-ci.md)
 ├── design/      logo, icons, social images and the palette  (design/README.md)
 ├── infra/       local Postgres + Redis, helper scripts        (infra/README.md)
 └── docs/        architecture, security model, guides, decisions (docs/README.md)

@@ -25,6 +25,7 @@ and the rules new code must follow. Keep this file in step with the code.
 - `PUT /schemas/:id` (auto-save) upserts by id, so it first refuses any id
   that belongs to another schema (`assertReplaceIdsBelongTo`).
 - A write that matches no row returns 404, never 200.
+- A proposal is decided only by the owner of its schema.
 - Kept versions are read only through `SchemaVersionsService`, which checks
   their schema's owner. A version's ID alone gives nothing.
 - Importing, generation and migration check that a `connectionId` belongs to the user
@@ -124,6 +125,36 @@ Code: `apps/api/src/integrations/ai`, `apps/api/src/modules/assistant`. Why:
   identifiers, defaults must be plain values, and none of it is run as SQL.
 - Nothing they answer is saved until the user adds it.
 - Their error texts are neither shown nor logged: they can repeat the request.
+
+## What coding assistants can do
+
+Code: `apps/api/src/modules/access-keys`, `mcp`, `proposals`. Why:
+[decision 0011](../decisions/0011-coding-assistants.md).
+
+- An access key is 32 random bytes, shown once and stored as SHA-256. It is read
+  from the `Authorization` header only, as addresses end up in logs.
+- It opens `/api/mcp` and nothing else, and a session's token does not open that.
+- It ends when it expires, when it is deleted, and when the password changes.
+- It names its schemas. Proposing, generating and each database are off by
+  default. Every call checks the key's limits and the user's ownership.
+- An assistant's SQL is parsed into the design and never run. Defaults that are
+  expressions are left out. Nothing changes until the user accepts.
+- It never gets rows of a user's database, connection details or passwords. When
+  filling a database fails, it does not get the database's own message, which
+  can quote rows.
+- Limits: 20 keys for each user, 20 waiting proposals for each schema, and 3
+  running jobs.
+
+## Files that users import
+
+- Prisma, Drizzle and SQL files are read in the browser, up to 5 MB, and never
+  run. The API gets the design, and checks it like any other.
+
+## The seed command and action
+
+- Both refuse to drop tables on another computer without a second yes.
+- Neither repeats the database's address in a message. The action also asks
+  GitHub to hide it and its password in the log.
 
 ## Shared recipes
 

@@ -5,6 +5,7 @@ import { z, type ZodType } from "zod";
 import { validateSchema } from "@/features/schemas";
 import { getMockDb, type MockVersion } from "./db";
 import { assistantHandlers } from "./assistant";
+import { accessHandlers } from "./access";
 import { compareDesigns } from "./compare";
 import { integrationHandlers } from "./integrations";
 import { labHandlers, makeReport, recipeHandlers } from "./lab";
@@ -411,6 +412,14 @@ export const handlers = [
     return ok({ id });
   }),
 
+  http.get("/api/schemas/:id/code", ({ params, request }) => {
+    const schema = findSchema(params.id as string);
+    if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
+    const format = new URL(request.url).searchParams.get("format") ?? "code";
+    const tables = schema.tables.map((t) => `// ${t.name}: ${t.columns.map((c) => c.name).join(", ")}`);
+    return ok([{ name: `sample-${format}.txt`, content: `// Sample data. The API writes the real ${format} files.\n${tables.join("\n")}\n` }]);
+  }),
+
   http.post("/api/schemas/:id/validate", ({ params }) => {
     const schema = findSchema(params.id as string);
     if (!schema) return fail("NOT_FOUND", "Schema not found", 404);
@@ -749,6 +758,7 @@ export const handlers = [
 
   ...labHandlers,
   ...integrationHandlers,
+  ...accessHandlers,
   ...assistantHandlers,
   ...recipeHandlers,
 

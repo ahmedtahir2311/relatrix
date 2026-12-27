@@ -10,6 +10,7 @@ export * from './generate/run';
 export { FactError } from './generate/facts';
 export { DAY, HOUR, dateColumns, mainDate, type Draft } from './generate/realism';
 export * from './recipe';
+export { codeFiles } from './code';
 export { drizzleFiles, drizzleSchema, drizzleSeed } from './code/drizzle';
 export { prismaFiles, prismaSchema, prismaSeed } from './code/prisma';
 export * from './generate/timeline';

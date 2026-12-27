@@ -60,11 +60,13 @@ describe('relatrix', () => {
     expect(await run('code', recipe, '--format', 'prisma', '--out', folder)).toBe(0);
     expect(readFileSync(join(folder, 'prisma/schema.prisma'), 'utf8')).toContain('model OrderItems {');
     expect(readFileSync(join(folder, 'prisma/seed.ts'), 'utf8')).toContain('prisma.orderItems.createMany');
+    expect(await run('code', recipe, '--format', 'django', '--out', folder)).toBe(0);
+    expect(readFileSync(join(folder, 'models.py'), 'utf8')).toContain('class OrderItems(models.Model):');
   });
 
   it.each([
     [['seed'], /Which recipe/], [['seed', 'missing.json'], /Can't read missing.json/], [['fly', recipe], /no command "fly"/],
-    [['seed', recipe], /Which database/], [['code', recipe, '--format', 'java'], /prisma or drizzle/],
+    [['seed', recipe], /Which database/], [['code', recipe, '--format', 'java'], /prisma or drizzle or typeorm/],
     [['seed', recipe, '--url', 'sqlite://x/y'], /postgresql:\/\/ or mysql/], [['seed', recipe, '--what'], /--what/],
   ])('%j says what is wrong', async (args, message) => {
     const { run, output } = setup();

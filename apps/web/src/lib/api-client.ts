@@ -160,6 +160,7 @@ export const queryKeys = {
   schemas: () => ["schemas"] as const,
   schema: (id: string) => ["schemas", id] as const,
   schemaVersions: (id: string) => ["schema-versions", id] as const,
+  schemaCode: (id: string, format: string, dialect: string) => ["schema-code", id, format, dialect] as const,
   schemaConfigs: (id: string) => ["schemas", id, "configs"] as const,
   generations: () => ["generations"] as const,
   generation: (id: string) => ["generations", id] as const,
@@ -170,4 +171,7 @@ export const queryKeys = {
   labRun: (id: string) => ["lab-runs", id] as const,
   labInfo: () => ["lab-info"] as const,
   integrations: () => ["integrations"] as const,
+  accessKeys: () => ["access-keys"] as const,
+  accessLog: (page: number) => ["access-keys", "log", page] as const,
+  proposals: (schemaId: string) => ["proposals", schemaId] as const,
 };

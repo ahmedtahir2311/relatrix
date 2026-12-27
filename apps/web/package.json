@@ -39,6 +39,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@relatrix/engine": "workspace:*",
     "@tailwindcss/postcss": "^4.3.5",
     "@testing-library/jest-dom": "^6.10.0",
     "@testing-library/react": "^16.3.3",

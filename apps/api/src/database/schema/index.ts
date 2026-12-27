@@ -11,6 +11,8 @@ export * from './migration-jobs';
 export * from './shared-recipes';
 export * from './lab-runs';
 export * from './integrations';
+export * from './access-keys';
+export * from './proposals';
 
 // ── Drizzle relational query API ─────────────────────────────────────────────
 import { relations } from 'drizzle-orm';

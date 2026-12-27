@@ -2,6 +2,7 @@ import type { DbDialect, OnDeleteAction, RecipeFile } from '@relatrix/contracts'
 import type { Generated } from '../generate/run';
 import { topologicalSort } from '../generate/engine';
 import type { ColumnDef, Design, TableDef } from '../types';
+import { isNow } from '../sql/options';
 import { camel, parseDefault, uniqueNames } from './names';
 
 const ON_DELETE: Record<OnDeleteAction, string> = { CASCADE: 'cascade', SET_NULL: 'set null', RESTRICT: 'restrict', NO_ACTION: 'no action' };
@@ -96,10 +97,10 @@ function defaultOf(c: ColumnDef, pg: boolean, file: Writer): string {
   };
   const parsed = parseDefault(c.defaultValue);
   if (!parsed) {
-    if (c.dataType === 'UUID' && c.isPrimaryKey) return pg ? '.defaultRandom()' : '.$defaultFn(() => crypto.randomUUID())';
+    if (c.dataType === 'UUID' && c.isPrimaryKey && !c.isForeignKey) return pg ? '.defaultRandom()' : '.$defaultFn(() => crypto.randomUUID())';
     return c.dataType === 'TIMESTAMP' ? asSql('now()') : '';
   }
-  if ('sql' in parsed) return asSql(pg || /^(now|current_timestamp)(\(\))?$/i.test(parsed.sql) ? parsed.sql : `(${parsed.sql})`);
+  if ('sql' in parsed) return asSql(pg || isNow(parsed.sql) ? parsed.sql : `(${parsed.sql})`);
   const { value } = parsed;
   if (['VARCHAR', 'TEXT', 'DATE'].includes(c.dataType)) return `.default(${JSON.stringify(String(value))})`;
   if (c.dataType === 'INTEGER' && Number.isInteger(value)) return `.default(${value})`;

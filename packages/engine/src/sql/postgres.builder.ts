@@ -1,6 +1,6 @@
 import type { DataType } from '@relatrix/contracts';
 import type { ColumnDef, RelationshipDef, TableDef } from '../types';
-import { commentText, type BuildOptions } from './options';
+import { commentText, isNow, type BuildOptions } from './options';
 import { topologicalSortTables } from '../topological-sort';
 
 export const PG_TYPE_MAP: Record<DataType, string> = {
@@ -27,7 +27,7 @@ export function trunc(name: string, max = 63): string {
 }
 
 export function pgDefault(col: ColumnDef): string | null {
-  if (col.defaultValue) return formatLiteral(col.defaultValue);
+  if (col.defaultValue) return isNow(col.defaultValue) ? col.defaultValue : formatLiteral(col.defaultValue);
   if (col.dataType === 'UUID' && col.isPrimaryKey) return 'gen_random_uuid()';
   if (col.dataType === 'TIMESTAMP') return 'NOW()';
   if (col.dataType === 'SERIAL') return null; // sequence handles it

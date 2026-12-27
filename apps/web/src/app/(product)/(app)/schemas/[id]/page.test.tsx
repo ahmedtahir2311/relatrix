@@ -27,7 +27,7 @@ beforeEach(() => {
 });
 
 async function open(reply: (c: RecordedCall) => Response | undefined = () => undefined) {
-  const { calls, handler } = recordCalls((c) => reply(c) ?? ok(c.path === "/connections" || c.path.startsWith("/lab/runs") ? [] : { ...shop() }));
+  const { calls, handler } = recordCalls((c) => reply(c) ?? ok(c.path === "/connections" || c.path.startsWith("/lab/runs") || c.path.endsWith("/proposals") ? [] : { ...shop() }));
   server.use(handler);
   const params = Promise.resolve({ id: "s" });
   await act(async () => { renderUi(<Suspense><SchemaEditorPage params={params} /></Suspense>); });
@@ -55,6 +55,13 @@ describe("schema editor", () => {
     key({ key: "Delete" });
     await waitFor(() => expect(writes()).toMatchObject([{ method: "DELETE", path: "/schemas/s/tables/orders" }]));
     expect(useSchemaEditorStore.getState().selectedTableId).toBeNull();
+  });
+
+  it("Export shows the design as code", async () => {
+    await open((c) => (c.path.startsWith("/schemas/s/code") ? ok([{ name: "schema.prisma", content: "model Orders {}" }]) : undefined));
+    await ready();
+    await pick("More tools", /^Export/);
+    expect(await screen.findByText("model Orders {}")).toBeInTheDocument();
   });
 
   it("Ctrl+D copies the selected table", async () => {
@@ -120,7 +127,8 @@ describe("schema editor", () => {
     await waitFor(() => expect(tools.getByRole("button", { name: "Versions" })).toHaveAttribute("aria-expanded", "true"));
     await pick("More tools", /^Edit with SQL/);
     await waitFor(() => expect(tools.getByRole("button", { name: "SQL" })).toHaveAttribute("aria-expanded", "true"));
-    expect(tools.getByRole("link", { name: "Lab" })).toHaveAttribute("href", "/lab?schemaId=s");
+    fireEvent.keyDown(tools.getByRole("button", { name: "More tools" }), { key: "Enter" });
+    expect(await screen.findByRole("menuitem", { name: /^Test in the Lab/ })).toHaveAttribute("href", "/lab?schemaId=s");
   });
 
   it("marks the tables that a query test found slow", async () => {
@@ -134,10 +142,10 @@ describe("schema editor", () => {
     let result = { valid: true, issues: [] as object[] };
     await open((c) => (c.path.endsWith("/validate") ? ok({ ...result }) : undefined));
     await ready();
-    click("Validate");
+    await pick("More tools", /^Validate/);
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("The schema is valid"));
     result = { valid: false, issues: [{ level: "error", code: "MISSING_PK", message: "No primary key" }] };
-    click("Validate");
+    await pick("More tools", /^Validate/);
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Found 1 error", { description: "No primary key" }));
   });
 });

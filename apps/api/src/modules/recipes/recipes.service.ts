@@ -2,7 +2,7 @@ import { randomBytes } from 'crypto';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import { MAX_SEED_FILE_ROWS, recipeSchema, type Recipe, type RecipeFile, type RecipeFilesDto } from '@relatrix/contracts';
-import { FactError, copyRecipe, drizzleFiles, planGeneration, prismaFiles, recipeDesign, runRecipe } from '@relatrix/engine';
+import { FactError, codeFiles, copyRecipe, planGeneration, recipeDesign, runRecipe } from '@relatrix/engine';
 import { DrizzleService } from '../../database/drizzle.service';
 import { sharedRecipes, type SharedRecipe } from '../../database/schema';
 import { SchemasService } from '../schemas';
@@ -54,7 +54,7 @@ export class RecipesService {
       // Seed files hold every row, and are written while the client waits
       const total = Object.values(counts).reduce((a, b) => a + b, 0);
       const rows = total <= MAX_SEED_FILE_ROWS ? runRecipe(recipe) : undefined;
-      return (format === 'prisma' ? prismaFiles : drizzleFiles)(design, dialect, rows);
+      return codeFiles(format, design, dialect, rows);
     } catch (err) {
       if (err instanceof FactError) throw new BadRequestException(err.message);
       throw err;

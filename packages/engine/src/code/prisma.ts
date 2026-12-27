@@ -1,6 +1,8 @@
 import type { DbDialect, OnDeleteAction, RecipeFile } from '@relatrix/contracts';
 import type { Generated } from '../generate/run';
-import type { ColumnDef, Design, RelationshipDef, TableDef } from '../types';
+import type { ColumnDef, Design, TableDef } from '../types';
+import { endsOf, isSingle } from './links';
+import { isNow } from '../sql/options';
 import { camel, parseDefault, pascal, uniqueNames } from './names';
 
 const ON_DELETE: Record<OnDeleteAction, string> = { CASCADE: 'Cascade', SET_NULL: 'SetNull', RESTRICT: 'Restrict', NO_ACTION: 'NoAction' };
@@ -71,19 +73,6 @@ function model(design: Design, table: TableDef, names: Names, dialect: DbDialect
   return [`model ${names.model.get(table.id)} {`, ...lines, ...(links.length > 0 ? ['', ...links] : []), '', ...block, '}'].join('\n');
 }
 
-/** Links Prisma can express: to a column that is unique on its own. */
-function endsOf(design: Design, r: RelationshipDef): { child: TableDef; parent: TableDef; from: ColumnDef; to: ColumnDef } | undefined {
-  const child = design.tables.find((t) => t.id === r.sourceTableId);
-  const parent = design.tables.find((t) => t.id === r.targetTableId);
-  const from = child?.columns.find((c) => c.id === r.sourceColumnId);
-  const to = parent?.columns.find((c) => c.id === r.targetColumnId);
-  return child && parent && from && to && isSingle(parent, to) ? { child, parent, from, to } : undefined;
-}
-
-function isSingle(table: TableDef, c: ColumnDef): boolean {
-  return c.isUnique || (c.isPrimaryKey && table.columns.filter((x) => x.isPrimaryKey).length === 1);
-}
-
 const PRISMA_TYPES: Record<ColumnDef['dataType'], string> = {
   VARCHAR: 'String', TEXT: 'String', INTEGER: 'Int', BIGINT: 'BigInt', DECIMAL: 'Decimal', BOOLEAN: 'Boolean',
   TIMESTAMP: 'DateTime', DATE: 'DateTime', UUID: 'String', SERIAL: 'Int', JSON: 'Json',
@@ -107,11 +96,11 @@ function defaultOf(c: ColumnDef): string {
   if (c.dataType === 'SERIAL') return '@default(autoincrement())';
   const parsed = parseDefault(c.defaultValue);
   if (!parsed) {
-    if (c.dataType === 'UUID' && c.isPrimaryKey) return '@default(uuid())';
+    if (c.dataType === 'UUID' && c.isPrimaryKey && !c.isForeignKey) return '@default(uuid())';
     return c.dataType === 'TIMESTAMP' ? '@default(now())' : '';
   }
   if ('sql' in parsed) {
-    if (/^(now|current_timestamp)(\(\))?$/i.test(parsed.sql)) return '@default(now())';
+    if (isNow(parsed.sql)) return '@default(now())';
     return `@default(dbgenerated(${JSON.stringify(parsed.sql)}))`;
   }
   const { value } = parsed;
