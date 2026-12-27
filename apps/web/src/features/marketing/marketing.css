@@ -585,12 +585,65 @@
   .mk-rail figure:hover figcaption { color: var(--foreground); }
 }
 
+/* ── Outputs ────────────────────────────────────────────────────────────── */
+
+.mk-output { border-top: 1px solid var(--border); }
+.mk-output-name { color: color-mix(in srgb, var(--foreground) 62%, transparent); transition: color 220ms var(--ease-ui), transform 320ms var(--ease-ui); }
+.is-active .mk-output-name { color: var(--foreground); transform: translateX(10px); }
+.mk-output-sheet { animation: mk-rise-in 320ms var(--ease-ui) both; --from: 14px; --from-scale: 0.985; }
+.mk-output-inline { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows 280ms var(--ease-accordion), visibility 0s 280ms; }
+.mk-output-inline > div { overflow: hidden; }
+.is-active > .mk-output-inline { grid-template-rows: 1fr; visibility: visible; transition-delay: 0s; }
+@media (min-width: 1024px) { .mk-output-inline { display: none; } }
+@media (max-width: 1023px) { .is-active .mk-output-name { transform: none; } }
+
+.mk-fill { transform-origin: left; animation: mk-fill 700ms var(--ease-ui) both; }
+@keyframes mk-fill { from { transform: scaleX(0); } }
+
+.mk-grow { transform-origin: left; transition: transform 600ms var(--ease-ui); }
+.mk-cell { transition: background-color 260ms var(--ease-ui), color 260ms var(--ease-ui); }
+.mk-example-link { stroke: color-mix(in srgb, var(--primary) 55%, var(--background)); transition: stroke 220ms var(--ease-ui); }
+.mk-example-link[data-on] { stroke: var(--foreground); }
+.mk-example-node { transition: background-color 180ms var(--ease-ui), border-color 180ms var(--ease-ui); }
+@media (hover: hover) and (pointer: fine) { .mk-example-node:hover { border-color: var(--primary); } }
+
+/* ── Wires ──────────────────────────────────────────────────────────────── */
+
+.mk-wire { stroke: var(--primary); stroke-width: 1.25; stroke-opacity: var(--weight); transition: stroke 240ms var(--ease-ui), stroke-opacity 240ms var(--ease-ui); }
+.mk-wire.is-picked { stroke: var(--foreground); stroke-opacity: 0.9; }
+.mk-knot { stroke: var(--primary); stroke-linecap: round; transition: stroke 240ms var(--ease-ui); }
+.mk-knot.is-customer { stroke: color-mix(in srgb, var(--primary) 70%, var(--background)); }
+.mk-knot.is-picked { stroke: var(--foreground); }
+.mk-spark {
+  stroke: var(--brand);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 0.045 2;
+  stroke-dashoffset: 0.05;
+  opacity: 0;
+  pointer-events: none;
+}
+.mk-spark.is-picked { stroke: var(--foreground); stroke-width: 3; }
+.is-running .mk-spark { animation: mk-travel 2.6s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite; }
+@keyframes mk-travel {
+  0% { stroke-dashoffset: 0.05; opacity: 0; }
+  12% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { stroke-dashoffset: -1; opacity: 0; }
+}
+.mk-wire-end { border-radius: 10px; transition: color 240ms var(--ease-ui); }
+
 /* ── Questions ──────────────────────────────────────────────────────────── */
 
-.mk-question { border-radius: 16px; transition: background-color 280ms var(--ease-accordion); }
-.mk-question.is-open { background: var(--panel-2); }
-.mk-question button svg { transition: transform 280ms var(--ease-accordion); }
-.mk-question.is-open button svg { transform: rotate(180deg); }
+.mk-question { border-top: 1px solid var(--border); }
+.mk-question:last-child { border-bottom: 1px solid var(--border); }
+.mk-question button { transition: color 200ms var(--ease-ui); }
+.mk-question:not(.is-open) button { color: color-mix(in srgb, var(--foreground) 80%, transparent); }
+/* A plus whose upright lies down */
+.mk-plus { position: relative; flex: none; width: 18px; height: 18px; }
+.mk-plus::before, .mk-plus::after { content: ""; position: absolute; inset: 8px 0; height: 1.5px; border-radius: 2px; background: currentColor; transition: transform 280ms var(--ease-accordion); }
+.mk-plus::after { transform: rotate(90deg); }
+.is-open .mk-plus::after { transform: rotate(0deg); }
 .mk-answer {
   display: grid;
   grid-template-rows: 0fr;
@@ -601,7 +654,7 @@
 .mk-answer > div { overflow: hidden; }
 .is-open > .mk-answer { grid-template-rows: 1fr; opacity: 1; visibility: visible; transition-delay: 0s; }
 @media (hover: hover) and (pointer: fine) {
-  .mk-question:hover { background: var(--panel-2); }
+  .mk-question button:hover { color: var(--foreground); }
 }
 
 .mk-wordmark {
@@ -617,4 +670,5 @@
   /* Here, not in the components: the server can't know, and would send other styles */
   [data-parallax] { transform: none !important; }
   [data-threads] { clip-path: none !important; }
+  .is-running .mk-spark { animation: none; }
 }

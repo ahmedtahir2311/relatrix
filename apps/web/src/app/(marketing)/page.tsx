@@ -15,7 +15,7 @@ export default function HomePage(): React.ReactElement {
       <Showcase />
       <AnswerKey />
       <Threads />
-      <Rehearsal />
+      <Rehearsal more />
       <Outputs />
       <Safety />
       <Questions />

@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import Link from "next/link";
 import { REHEARSAL, type Step } from "../lib/scene-data";
 import { Pin } from "./pin";
 
@@ -14,13 +15,14 @@ function answered(time: number, steps: Step[]): number {
 }
 
 /** One change, twice, against the same clock: the scroll is the time. */
-export function Rehearsal(): React.ReactElement {
+export function Rehearsal({ more = false }: { more?: boolean }): React.ReactElement {
   return (
     <Pin screens={2} className="mk-rehearsal">
       <div className="mk-rehearsal-words">
         <h2 className="mk-display text-[clamp(2.1rem,min(5.6vw,8svh),5.25rem)]">Rehearse the change <em>before you make it</em></h2>
         <p className="max-w-[46ch] text-pretty text-muted-foreground sm:text-lg">
-          Relatrix tries your next update on a full-size copy, while others keep using it. You see who has to wait, and how to shorten it.
+          Relatrix tries your next update on a full-size copy, while others keep using it. You see who has to wait, and how to shorten it.{" "}
+          {more && <Link href="/database-changes" className="mk-underline mk-link py-2 text-foreground">More on changes</Link>}
         </p>
       </div>
       <div className="mk-lanes">

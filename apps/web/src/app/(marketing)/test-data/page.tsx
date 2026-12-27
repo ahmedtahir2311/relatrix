@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Closing, JobTimeline, Languages, OrderScrubber, Outputs, PageOpening, Reveal, Threads } from "@/features/marketing";
+import { AnswerKey, Closing, JobTimeline, Languages, OrderScrubber, Outputs, PageOpening, Reveal, Threads } from "@/features/marketing";
 
 export const metadata: Metadata = {
   title: "Linked test data for PostgreSQL and MySQL",
@@ -17,6 +17,7 @@ export default function TestDataPage(): React.ReactElement {
         <Reveal><OrderScrubber /></Reveal>
         <Reveal><JobTimeline /></Reveal>
       </section>
+      <AnswerKey />
       <Threads />
       <Languages />
       <Outputs />

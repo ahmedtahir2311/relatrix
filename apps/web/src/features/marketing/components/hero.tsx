@@ -13,10 +13,7 @@ export function Hero(): React.ReactElement {
   return (
     <section className="mx-auto grid max-w-[1440px] items-center gap-x-10 gap-y-14 px-(--gutter) pt-32 pb-16 sm:pt-40 lg:min-h-[min(100svh,960px)] lg:grid-cols-12 lg:pt-28">
       <div className="lg:col-span-6">
-        <p style={enter(0, 400, 8)} className="mk-enter inline-flex items-center rounded-full border border-border bg-panel px-3.5 py-1.5 font-mono text-[11px] tracking-[0.08em] text-muted-foreground uppercase">
-          For PostgreSQL and MySQL
-        </p>
-        <h1 style={enter(80, 540, 14)} className="mk-display mk-enter mt-7 text-[clamp(2.7rem,5.6vw,5.4rem)]">
+        <h1 style={enter(0, 540, 14)} className="mk-display mk-enter text-[clamp(2.7rem,5.6vw,5.4rem)]">
           Draw your database. <em>Fill it with data</em> that fits.
         </h1>
         <p className="mk-enter mt-6 max-w-[44ch] text-lg text-pretty text-muted-foreground" style={enter(160, 500, 12)}>

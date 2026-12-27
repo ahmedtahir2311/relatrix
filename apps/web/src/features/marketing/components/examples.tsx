@@ -1,0 +1,81 @@
+"use client";
+
+import { useState } from "react";
+import { SCHEMA_TEMPLATES, type SchemaTemplate } from "@relatrix/contracts";
+import { cn } from "@/lib/utils";
+import { EXAMPLES, type ExampleTable } from "../lib/examples-data";
+
+const NAMES = Object.keys(EXAMPLES) as SchemaTemplate[];
+const COLORS = ["#6366f1", "#22c55e", "#f59e0b", "#8b5cf6", "#06b6d4", "#ec4899"];
+const FIRST: Record<SchemaTemplate, string> = { shop: "orders", saas: "invoices", clinic: "appointments", school: "grades" };
+/** What the generator keeps true in each. */
+const AGREES: Record<SchemaTemplate, string[]> = {
+  shop: ["An order’s total is its lines, tax and shipping", "Payments cover the order, to the cent", "Nobody orders before signing up"],
+  saas: ["Each invoice is the sum of its lines", "Invoices stop when a subscription is cancelled", "The free plan costs nothing"],
+  clinic: ["Appointments last 15 to 90 minutes", "No prescription without an appointment", "Patients were born before they registered"],
+  school: ["Nobody takes the same course twice", "Every course has a teacher", "Students register before they enroll"],
+};
+
+// The drawing, in percent of its width and in rows of this height
+const ROW = 92;
+const NODE = 44;
+
+export function Examples(): React.ReactElement {
+  const [name, setName] = useState<SchemaTemplate>("shop");
+  const [table, setTable] = useState(FIRST.shop);
+  const { tables, links } = EXAMPLES[name];
+  const shown = tables.find((t) => t.name === table)!;
+
+  const columns = Math.max(...tables.map((t) => t.x)) + 1;
+  const height = (Math.max(...tables.map((t) => t.y)) + 1) * ROW;
+  const width = columns > 3 ? 21 : 26;
+  const left = (t: ExampleTable): number => (columns === 1 ? 0 : (t.x / (columns - 1)) * (100 - width));
+  const middle = (t: ExampleTable): number => t.y * ROW + (t.x % 2) * 24 + NODE / 2;
+
+  return (
+    <section className="mx-auto max-w-[1440px] px-(--gutter) py-(--section)">
+      <div role="group" aria-label="Example" className="flex flex-wrap gap-2">
+        {NAMES.map((n) => (
+          <button key={n} type="button" aria-pressed={n === name} onClick={() => { setName(n); setTable(FIRST[n]); }} className="mk-chip">{SCHEMA_TEMPLATES[n].name}</button>
+        ))}
+      </div>
+
+      <div key={name} className="mk-value mt-10">
+        <div role="group" aria-label={`Tables of ${SCHEMA_TEMPLATES[name].name}`} className="relative max-sm:hidden" style={{ height: height + 10 }}>
+          <svg viewBox={`0 0 100 ${height}`} preserveAspectRatio="none" fill="none" aria-hidden="true" className="absolute inset-0 h-full w-full overflow-visible" style={{ height }}>
+            {links.map(([child, parent]) => {
+              const [from, to] = [tables.find((t) => t.name === parent)!, tables.find((t) => t.name === child)!];
+              const [x1, y1, x2, y2] = [left(from) + width, middle(from), left(to), middle(to)];
+              const bend = Math.max(4, (x2 - x1) / 2);
+              return <path key={`${child} ${parent}`} d={`M${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`} vectorEffect="non-scaling-stroke" strokeWidth={child === table || parent === table ? 2 : 1.4} className="mk-example-link" data-on={child === table || parent === table || undefined} />;
+            })}
+          </svg>
+          {tables.map((t, i) => (
+            <button key={t.name} type="button" aria-pressed={t.name === table} onClick={() => setTable(t.name)} translate="no" className={cn("mk-example-node absolute flex items-center gap-2.5 overflow-hidden rounded-xl border px-3.5 font-mono text-[13px]", t.name === table ? "border-foreground/70 bg-panel-3" : "border-border bg-panel")} style={{ left: `${left(t)}%`, width: `${width}%`, height: NODE, top: middle(t) - NODE / 2 }}>
+              <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: COLORS[i % COLORS.length] }} />
+              <span className="truncate">{t.name}</span>
+            </button>
+          ))}
+        </div>
+        {/* A phone has no room for the drawing */}
+        <div role="group" aria-label={`Tables of ${SCHEMA_TEMPLATES[name].name}, as a list`} className="flex flex-wrap gap-2 sm:hidden">
+          {tables.map((t) => <button key={t.name} type="button" aria-pressed={t.name === table} onClick={() => setTable(t.name)} translate="no" className="mk-chip font-mono text-[13px]!">{t.name}</button>)}
+        </div>
+
+        <div className="mk-card mt-8 overflow-hidden">
+          <div tabIndex={0} role="region" aria-label={`Rows of ${table}`} className="overflow-x-auto px-6 py-5 sm:px-8 sm:py-6">
+            <table key={table} className="mk-value w-full text-left whitespace-nowrap tabular-nums">
+              <thead><tr>{shown.columns.map((c) => <th key={c} translate="no" className="pr-8 pb-4 font-mono text-[13px] font-normal text-muted-foreground">{c}</th>)}</tr></thead>
+              <tbody>
+                {shown.rows.map((r, i) => <tr key={i}>{r.map((v, n) => <td key={shown.columns[n]} className="border-t border-border/70 py-3 pr-8">{v || <span className="text-muted-foreground">empty</span>}</td>)}</tr>)}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <ul className="mt-8 grid gap-x-10 gap-y-3 sm:grid-cols-3" aria-label="What always holds">
+          {AGREES[name].map((a) => <li key={a} className="border-t border-border pt-4 text-lg text-pretty">{a}</li>)}
+        </ul>
+      </div>
+    </section>
+  );
+}

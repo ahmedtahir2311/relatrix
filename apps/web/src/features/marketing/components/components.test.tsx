@@ -41,7 +41,7 @@ describe("header", () => {
     const open = () => fireEvent.click(screen.getByRole("button", { name: "Open menu" }));
     open();
     const menu = screen.getByRole("dialog", { name: "Menu" });
-    expect(within(menu).getAllByRole("link").map((l) => l.textContent)).toEqual(["How it works", "Try it", "Security", "Sign in"]);
+    expect(within(menu).getAllByRole("link").map((l) => l.textContent)).toEqual(["How it works", "Schema designer", "Test data", "Database changes", "Find problems", "Examples", "Teams", "Security", "Sign in"]);
     fireEvent.keyDown(menu, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     open();
@@ -176,7 +176,7 @@ it("questions: one answer open at a time", () => {
   show(<Questions />);
   const [first, second] = screen.getAllByRole("button");
   const isOpen = () => [first, second].map((b) => b.getAttribute("aria-expanded"));
-  fireEvent.click(first);
+  // The first is open from the start, to show what a question holds
   expect(isOpen()).toEqual(["true", "false"]);
   fireEvent.click(second);
   expect(isOpen()).toEqual(["false", "true"]);

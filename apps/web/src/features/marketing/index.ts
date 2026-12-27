@@ -1,6 +1,15 @@
 import "./marketing.css";
 
 export { AnswerKey } from "./components/answer-key";
+export { ChangeList } from "./components/change-list";
+export { CodeFiles } from "./components/code-files";
+export { DifficultValues } from "./components/difficult-values";
+export { Examples } from "./components/examples";
+export { FactList, FeatureSection } from "./components/feature-section";
+export { LiveShop } from "./components/live-shop";
+export { QueryGrowth } from "./components/query-growth";
+export { RecipeRun } from "./components/recipe-run";
+export { TenantWall } from "./components/tenant-wall";
 export { Closing } from "./components/closing";
 export { Gallery } from "./components/gallery";
 export { Hero } from "./components/hero";

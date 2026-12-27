@@ -11,7 +11,19 @@ import { AccountLink } from "./account-link";
 
 const LINKS = [
   { href: "/#how", label: "How it works" },
-  { href: "/#try", label: "Try it" },
+  { href: "/examples", label: "Examples" },
+  { href: "/teams", label: "Teams" },
+  { href: "/security", label: "Security" },
+];
+/** The phone's menu has room for everything. */
+const MENU = [
+  { href: "/#how", label: "How it works" },
+  { href: "/schema-designer", label: "Schema designer" },
+  { href: "/test-data", label: "Test data" },
+  { href: "/database-changes", label: "Database changes" },
+  { href: "/find-problems", label: "Find problems" },
+  { href: "/examples", label: "Examples" },
+  { href: "/teams", label: "Teams" },
   { href: "/security", label: "Security" },
 ];
 
@@ -65,9 +77,9 @@ export function SiteHeader(): React.ReactElement {
                         <X className="size-5" aria-hidden="true" />
                       </Dialog.Close>
                     </div>
-                    <nav aria-label="Menu" className="mt-4 flex flex-col">
-                      {[...LINKS, ...(signedIn ? [] : [{ href: "/sign-in", label: "Sign in" }])].map((l) => (
-                        <Link key={l.href} href={l.href} onClick={() => setOpen(false)} className="flex min-h-14 items-center rounded-2xl px-1 text-2xl active:bg-panel-3">
+                    <nav aria-label="Menu" className="mt-4 flex min-h-0 flex-col overflow-y-auto">
+                      {[...MENU, ...(signedIn ? [] : [{ href: "/sign-in", label: "Sign in" }])].map((l) => (
+                        <Link key={l.href} href={l.href} onClick={() => setOpen(false)} className="flex min-h-13 items-center rounded-2xl px-1 text-xl active:bg-panel-3">
                           {l.label}
                         </Link>
                       ))}

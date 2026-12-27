@@ -6,8 +6,12 @@ import robots from "../robots";
 import sitemap from "../sitemap";
 import HomePage, { metadata as home } from "./page";
 import MarketingLayout from "./layout";
+import DatabaseChangesPage, { metadata as databaseChanges } from "./database-changes/page";
+import ExamplesPage, { metadata as examples } from "./examples/page";
+import FindProblemsPage, { metadata as findProblems } from "./find-problems/page";
 import SchemaDesignerPage, { metadata as schemaDesigner } from "./schema-designer/page";
 import SecurityPage, { metadata as security } from "./security/page";
+import TeamsPage, { metadata as teams } from "./teams/page";
 import TestDataPage, { metadata as testData } from "./test-data/page";
 
 vi.mock("next/font/google", () => ({ Newsreader: () => ({ variable: "font-newsreader" }) }));
@@ -16,6 +20,10 @@ const PAGES = [
   { path: "/", Page: HomePage, metadata: home },
   { path: "/schema-designer", Page: SchemaDesignerPage, metadata: schemaDesigner },
   { path: "/test-data", Page: TestDataPage, metadata: testData },
+  { path: "/database-changes", Page: DatabaseChangesPage, metadata: databaseChanges },
+  { path: "/find-problems", Page: FindProblemsPage, metadata: findProblems },
+  { path: "/examples", Page: ExamplesPage, metadata: examples },
+  { path: "/teams", Page: TeamsPage, metadata: teams },
   { path: "/security", Page: SecurityPage, metadata: security },
 ];
 
@@ -48,6 +56,12 @@ describe("public pages", () => {
       expect(existsSync(path.resolve(__dirname, "../../../public", `.${file}`))).toBe(true);
       expect(img).toHaveAttribute("alt");
     }
+  });
+
+  it("are all in the footer or the header, so that nobody has to guess an address", () => {
+    render(<MarketingLayout><p /></MarketingLayout>);
+    const linked = [...document.querySelectorAll("a")].map((a) => a.getAttribute("href"));
+    for (const { path: url } of PAGES) expect(linked).toContain(url);
   });
 
   it("are in the sitemap, and nothing private is", () => {
