@@ -36,7 +36,7 @@ describe('RedisService', () => {
     ping: jest.fn(),
     setex: jest.fn(),
     get: jest.fn(),
-    getdel: jest.fn(),
+    eval: jest.fn(),
     del: jest.fn(),
   };
   let service: RedisService;
@@ -80,12 +80,13 @@ describe('RedisService', () => {
     expect(client.get).toHaveBeenCalledWith('bl:j1');
   });
 
-  it('stores, consumes and revokes refresh tokens under their own prefix', async () => {
-    client.getdel.mockResolvedValueOnce('u1').mockResolvedValueOnce(null);
+  it('stores, exchanges and revokes refresh tokens under their own prefix', async () => {
+    client.eval.mockResolvedValueOnce('u1').mockResolvedValueOnce(null);
     await service.storeRefreshToken('r1', 'u1', 60);
     expect(client.setex).toHaveBeenCalledWith('rt:r1', 60, 'u1');
-    await expect(service.consumeRefreshToken('r1')).resolves.toBe('u1');
-    await expect(service.consumeRefreshToken('r1')).resolves.toBeNull();
+    await expect(service.exchangeRefreshToken('r1', 'r2', 60)).resolves.toBe('u1');
+    expect(client.eval).toHaveBeenCalledWith(expect.any(String), 3, 'rt:r1', 'rt-used:r1', 'rt:r2', 60, 60, 'r2');
+    await expect(service.exchangeRefreshToken('r1', 'r3', 60)).resolves.toBeNull();
     await service.revokeRefreshToken('r1');
     expect(client.del).toHaveBeenCalledWith('rt:r1');
   });

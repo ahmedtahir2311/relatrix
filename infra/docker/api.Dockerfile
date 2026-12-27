@@ -16,6 +16,8 @@ WORKDIR /app
 COPY --from=build /out/node_modules ./node_modules
 COPY --from=build /out/package.json ./
 COPY --from=build /repo/apps/api/dist ./dist
+# For FILES_DIR=/data/files on a volume: a new volume takes over the owner
+RUN mkdir -p /data/files && chown node:node /data/files
 USER node
 EXPOSE 3001
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \

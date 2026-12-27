@@ -2,6 +2,9 @@ import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/commo
 import Redis from 'ioredis';
 import { env } from '../config/env';
 
+/** How long a used refresh token can still be exchanged, in case the answer to the first exchange got lost. */
+const RETRY_SECONDS = 60;
+
 @Injectable()
 export class RedisService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(RedisService.name);
@@ -57,12 +60,29 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Reads and deletes the key in one atomic command (GETDEL, Redis 6.2+), so
-   * of two requests with the same token only one gets the userId back.
-   * Returns null if already consumed or not found.
+   * Exchanges a refresh token for the one that follows it, and returns whose
+   * it is. Null if it is unknown, revoked or used.
+   *
+   * A used one can be exchanged again for a minute, but only while the first
+   * to follow it is unused: then its owner may never have received it. Once
+   * that one is exchanged or signed out, this one is worthless.
    */
-  async consumeRefreshToken(jti: string): Promise<string | null> {
-    return this.client.getdel(`rt:${jti}`);
+  async exchangeRefreshToken(jti: string, nextJti: string, ttlSeconds: number): Promise<string | null> {
+    // A script runs as one command, so parallel requests can't get in between
+    return (await this.client.eval(
+      `local owner = redis.call('GETDEL', KEYS[1])
+       if owner then
+         redis.call('SETEX', KEYS[2], ARGV[2], ARGV[3])
+       else
+         local follower = redis.call('GET', KEYS[2])
+         owner = follower and redis.call('GET', 'rt:' .. follower)
+         if not owner then return nil end
+       end
+       redis.call('SETEX', KEYS[3], ARGV[1], owner)
+       return owner`,
+      3, `rt:${jti}`, `rt-used:${jti}`, `rt:${nextJti}`,
+      ttlSeconds, RETRY_SECONDS, nextJti,
+    )) as string | null;
   }
 
   async revokeRefreshToken(jti: string): Promise<void> {

@@ -13,8 +13,13 @@ export const MISSING_ID = '3f1c2a4e-8b7d-4c3a-9e1f-2a6b5c4d3e2f';
 export const PASSWORD = 'correct horse battery';
 
 let counter = 0;
+// Redis remembers the callers of the last run for a minute
+const firstIp = Math.floor(Math.random() * 2 ** 24);
 /** Rate limits are per IP, so each caller gets its own. */
-const nextIp = () => `203.0.${Math.floor(++counter / 250)}.${counter % 250}`;
+export const nextIp = () => {
+  const n = (firstIp + ++counter) % 2 ** 24;
+  return `10.${n >> 16}.${(n >> 8) & 255}.${n & 255}`;
+};
 export const uniqueEmail = () => `user${++counter}.${Date.now()}@example.com`;
 
 /** The app as main.ts sets it up, with outgoing email captured. */

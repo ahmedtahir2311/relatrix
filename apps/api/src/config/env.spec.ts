@@ -14,6 +14,8 @@ const EMAIL = {
   WEB_APP_URL: 'https://app.example.com',
 };
 
+const FILES = { FILES_DIR: '/data/files' };
+
 function load(vars: Record<string, string>): typeof import('./env') {
   process.env = vars as NodeJS.ProcessEnv;
   let mod!: typeof import('./env');
@@ -50,13 +52,16 @@ describe('env', () => {
       CORS_ORIGINS: 'http://localhost:3000',
       WEB_APP_URL: 'http://localhost:3000',
       EMAIL_FROM: 'Relatrix <no-reply@localhost>',
+      FILES_DIR: '.files',
+      S3_REGION: 'auto',
+      GENERATION_MEMORY_MB: 2048,
       LOG_LEVEL: 'debug',
     });
     expect([isDev, isProd]).toEqual([true, false]);
   });
 
   it('coerces the port and derives isProd', () => {
-    const { env, isDev, isProd } = load({ ...REQUIRED, ...EMAIL, PORT: '8080', NODE_ENV: 'production' });
+    const { env, isDev, isProd } = load({ ...REQUIRED, ...EMAIL, ...FILES, PORT: '8080', NODE_ENV: 'production' });
     expect(env.PORT).toBe(8080);
     expect([isDev, isProd]).toEqual([false, true]);
   });
@@ -79,16 +84,25 @@ describe('env', () => {
     ['WEB_APP_URL', 'app.example.com'],
     ['LOG_LEVEL', 'verbose'],
     ['SENTRY_DSN', 'not-a-url'],
+    ['S3_ACCESS_KEY_ID', 'only-half'],
+    ['GENERATION_MEMORY_MB', '10'],
   ])('refuses %s=%s', (key, value) => {
     expect(() => load({ ...REQUIRED, [key]: value })).toThrow('exit 1');
   });
 
   it.each(Object.keys(EMAIL))('production refuses to start without %s; staging does not', (key) => {
-    const vars: Record<string, string> = { ...REQUIRED, ...EMAIL };
+    const vars: Record<string, string> = { ...REQUIRED, ...EMAIL, ...FILES };
     delete vars[key];
     expect(() => load({ ...vars, NODE_ENV: 'staging' })).not.toThrow();
     expect(() => load({ ...vars, NODE_ENV: 'production' })).toThrow('exit 1');
     expect(printed.mock.calls.flat().join('\n')).toContain(key);
+  });
+
+  it('production needs a lasting place for files: a folder or a bucket', () => {
+    const vars = { ...REQUIRED, ...EMAIL, NODE_ENV: 'production' };
+    expect(() => load(vars)).toThrow('exit 1');
+    expect(printed.mock.calls.flat().join('\n')).toContain('FILES_DIR');
+    expect(() => load({ ...vars, S3_BUCKET: 'exports' })).not.toThrow();
   });
 
   it('never prints the rejected secret', () => {

@@ -46,7 +46,7 @@ function setup(dbResults?: unknown[]) {
   };
   const redis = {
     storeRefreshToken: jest.fn(),
-    consumeRefreshToken: jest.fn().mockResolvedValue('u1'),
+    exchangeRefreshToken: jest.fn().mockResolvedValue('u1'),
     revokeRefreshToken: jest.fn(),
     blacklistToken: jest.fn(),
   };
@@ -175,12 +175,13 @@ describe('AuthService', () => {
   });
 
   describe('refresh', () => {
-    it('consumes the token and starts a new session', async () => {
+    it('exchanges the token for a new session', async () => {
       const { service, jwt, redis } = setup();
       const token = refreshToken(jwt);
       const session = await service.refresh({ refreshToken: token });
-      expect(redis.consumeRefreshToken).toHaveBeenCalledWith('r1');
-      expect(session.refreshToken).not.toBe(token);
+      const next = jwt.verify(session.refreshToken).jti;
+      expect(next).not.toBe('r1');
+      expect(redis.exchangeRefreshToken).toHaveBeenCalledWith('r1', next, 7 * 86_400);
     });
 
     it('refuses garbage, a foreign signature and an expired token', async () => {
@@ -190,7 +191,7 @@ describe('AuthService', () => {
       for (const token of ['garbage', foreign, expired]) {
         await expect(service.refresh({ refreshToken: token })).rejects.toThrow('Invalid or expired refresh token');
       }
-      expect(redis.consumeRefreshToken).not.toHaveBeenCalled();
+      expect(redis.exchangeRefreshToken).not.toHaveBeenCalled();
     });
 
     it('refuses an access token', async () => {
@@ -200,7 +201,7 @@ describe('AuthService', () => {
 
     it('refuses a token that was already used', async () => {
       const { service, jwt, redis } = setup();
-      redis.consumeRefreshToken.mockResolvedValue(null);
+      redis.exchangeRefreshToken.mockResolvedValue(null);
       await expect(service.refresh({ refreshToken: refreshToken(jwt) })).rejects.toThrow(/already used/);
     });
 
@@ -210,9 +211,10 @@ describe('AuthService', () => {
       await expect(service.refresh({ refreshToken: refreshToken(jwt) })).rejects.toThrow('User no longer exists');
     });
 
-    it('refuses a token from before the last password change', async () => {
-      const { service, jwt } = setup();
+    it('refuses a token from before the last password change, and issues nothing', async () => {
+      const { service, jwt, redis } = setup();
       await expect(service.refresh({ refreshToken: refreshToken(jwt, { ver: 2 }) })).rejects.toThrow(/Session has ended/);
+      expect(redis.exchangeRefreshToken).not.toHaveBeenCalled();
     });
 
     it('counts a token without a version as version 0', async () => {

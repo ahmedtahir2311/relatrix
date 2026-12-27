@@ -41,6 +41,20 @@ const envSchema = z.object({
   /** Where unexpected errors are reported. Without it, they are only logged. */
   SENTRY_DSN: z.url({ protocol: /^https$/ }).optional(),
 
+  /**
+   * Where generated files are kept: a folder on this machine, or a bucket of
+   * Amazon S3 or a service like it. S3_ENDPOINT is for the services like it.
+   */
+  FILES_DIR: z.string().min(1).default('.files'),
+  S3_BUCKET: z.string().min(1).optional(),
+  S3_REGION: z.string().min(1).default('auto'),
+  S3_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
+  S3_ACCESS_KEY_ID: z.string().min(1).optional(),
+  S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+
+  /** The most memory one generation job may use. The largest needs about 1 GB. */
+  GENERATION_MEMORY_MB: z.coerce.number().int().min(256).default(2048),
+
   LOG_LEVEL: z
     .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace'])
     .default('debug'),
@@ -48,7 +62,14 @@ const envSchema = z.object({
   if (vars.SANDBOX_DATABASE_URL && URL.canParse(vars.DATABASE_URL) && new URL(vars.SANDBOX_DATABASE_URL).host === new URL(vars.DATABASE_URL).host) {
     ctx.addIssue({ code: 'custom', path: ['SANDBOX_DATABASE_URL'], message: "Must be another server than DATABASE_URL: users' SQL runs on it" });
   }
+  if (!vars.S3_ACCESS_KEY_ID !== !vars.S3_SECRET_ACCESS_KEY) {
+    ctx.addIssue({ code: 'custom', path: ['S3_SECRET_ACCESS_KEY'], message: 'Set S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY together' });
+  }
   if (vars.NODE_ENV !== 'production') return;
+  // The default folder is inside the container, and is gone with the next version
+  if (!vars.S3_BUCKET && !process.env.FILES_DIR) {
+    ctx.addIssue({ code: 'custom', path: ['FILES_DIR'], message: 'Set S3_BUCKET, or FILES_DIR to a folder that outlives the container' });
+  }
   // Their defaults would only show up as password resets that never arrive
   for (const key of ['SMTP_URL', 'EMAIL_FROM', 'WEB_APP_URL'] as const) {
     if (!process.env[key]) ctx.addIssue({ code: 'custom', path: [key], message: `${key} is required in production` });

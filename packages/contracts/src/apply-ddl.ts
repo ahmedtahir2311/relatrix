@@ -1,7 +1,6 @@
 import { safeDefault } from "./assistant";
-import { sqlIdentifier } from "./common";
+import { MANY_CHILDREN, sqlIdentifier } from "./common";
 import { parseDdl, type Constraint, type Operation, type ParsedColumn, type ParsedStatement, type TableReference } from "./ddl-parser";
-import { MAX_ROWS_PER_TABLE } from "./generation";
 import { randomUuid, type NewId } from "./ids";
 import { freeSpot } from "./layout";
 import type { Column, Schema, Table } from "./schemas";
@@ -178,7 +177,7 @@ export function applyStatements(before: Schema, statements: ParsedStatement[], {
       id: newId(), schemaId: schema.id, sourceTableId: source.id, sourceColumnId: from.id, targetTableId: target.id, targetColumnId: to.id,
       relationshipType: single ? "ONE_TO_ONE" : "ONE_TO_MANY",
       minCardinality: 0,
-      maxCardinality: single ? 1 : MAX_ROWS_PER_TABLE,
+      maxCardinality: single ? 1 : MANY_CHILDREN,
       onDelete: references.onDelete,
     });
     changed = true;

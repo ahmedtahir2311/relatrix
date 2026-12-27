@@ -1,5 +1,5 @@
 import {
-  MAX_ROWS_PER_TABLE,
+  MANY_CHILDREN,
   SQL_IDENTIFIER,
   layoutTables,
   randomUuid,
@@ -93,7 +93,7 @@ export function designFromDatabase(database: DbSnapshot, newId: NewId = randomUu
         relationshipType: single ? 'ONE_TO_ONE' : 'ONE_TO_MANY',
         minCardinality: 0,
         // A database doesn't say how many children are normal
-        maxCardinality: single ? 1 : MAX_ROWS_PER_TABLE,
+        maxCardinality: single ? 1 : MANY_CHILDREN,
         onDelete: fk.onDelete,
       });
     }

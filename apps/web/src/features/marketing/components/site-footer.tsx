@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { SiteLink } from "./site-link";
 
 const GROUPS = [
   { title: "Build", links: [{ href: "/schema-designer", label: "Schema designer" }, { href: "/database-changes", label: "Database changes" }, { href: "/examples", label: "Examples" }] },
@@ -19,7 +19,7 @@ export function SiteFooter(): React.ReactElement {
             <h2 className="text-sm text-muted-foreground">{g.title}</h2>
             <ul className="mt-2">
               {g.links.map((l) => (
-                <li key={l.href}><Link href={l.href} className="mk-underline inline-block py-2">{l.label}</Link></li>
+                <li key={l.href}><SiteLink href={l.href} className="mk-underline inline-block py-2">{l.label}</SiteLink></li>
               ))}
             </ul>
           </nav>

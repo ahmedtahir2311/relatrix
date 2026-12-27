@@ -1,5 +1,5 @@
 import { randomUuid, type DbDialect, type Fact, type NewId, type Recipe } from '@relatrix/contracts';
-import { formatSQL } from './generate/engine';
+import { sqlPieces } from './generate/engine';
 import { generate, type Generated } from './generate/run';
 import { buildSQL } from './sql';
 import type { Design } from './types';
@@ -63,6 +63,7 @@ export function recipeTables(recipe: Recipe, dialect: DbDialect, mode: 'safe' | 
   return buildSQL(tables, relationships, { mode, schemaName: recipe.design.name, dialect });
 }
 
-export function recipeRows({ tables, data }: Generated, dialect: DbDialect): string {
-  return formatSQL(tables, data, dialect);
+/** SQL that adds the rows, in pieces to run in order on one connection. */
+export function recipeRows({ tables, data }: Generated, dialect: DbDialect): Iterable<string> {
+  return sqlPieces(tables, data, dialect);
 }

@@ -2,9 +2,10 @@ import type { AddressInfo } from 'net';
 import type { Job } from 'bullmq';
 import { strFromU8, unzipSync } from 'fflate';
 import type { GenerationJob } from '@relatrix/contracts';
+import { FileStore } from '../../src/integrations/files/file-store';
 import { DrizzleService } from '../../src/database/drizzle.service';
 import { GenerationProcessor } from '../../src/modules/generation/generation.processor';
-import type { GenerationJobData } from '../../src/modules/generation/generation.queue';
+import { exportKey, type GenerationJobData } from '../../src/modules/generation/generation.queue';
 import { startApp, MISSING_ID, type TestApp, type TestUser } from './support/app';
 import { createShop } from './support/shop-schema';
 import { queryTarget, resetTarget, targetConnection } from './support/target-db';
@@ -51,12 +52,18 @@ describe('jobs', () => {
     it.each([
       ['a missing schema', { schemaId: MISSING_ID }, 404],
       ['a bad ID', { schemaId: 'x' }, 400],
-      ['too many rows', { schemaId: MISSING_ID, batchSize: 10_001 }, 400],
+      ['too many rows', { schemaId: MISSING_ID, batchSize: 100_001 }, 400],
       ['no rows', { schemaId: MISSING_ID, tableRowCounts: { [MISSING_ID]: 0 } }, 400],
       ['DIRECT_SEED with no connection', { schemaId: MISSING_ID, exportFormat: 'DIRECT_SEED' }, 400],
     ])('refuses %s', async (_case, body, status) => {
       await user.post('/generation/start', body).expect(status);
       await user.post('/generation/estimate', body).expect(status);
+    });
+
+    it('refuses more rows than one job can make, for all tables together', async () => {
+      const saas = (await user.post('/schemas', { name: 'saas', template: 'saas' }).expect(201)).body.data;
+      const { body } = await user.post('/generation/start', { schemaId: saas.id, batchSize: 100_000, realistic: false }).expect(400);
+      expect(body.error.message).toBe('That is 600,000 rows. One job can make 500,000 for all tables together, so ask for fewer.');
     });
 
     it('runs a job and downloads SQL that PostgreSQL accepts', async () => {
@@ -98,6 +105,52 @@ describe('jobs', () => {
       expect(job.exportInfo?.directSeed).toMatchObject({ connectionId, rowsInserted: 12 });
       expect(await queryTarget('SELECT * FROM everything')).toHaveLength(4);
       await user.get(`/generation/jobs/${job.id}/export`).expect(200);
+    });
+
+    it('seeds many rows, or none when one is refused', async () => {
+      const { schema } = await createShop(user);
+      const connectionId = await saveConnection();
+      await user.post('/migration/jobs', { schemaId: schema.id, format: 'DIRECT_APPLY', connectionId }).expect(201);
+      const seed = async () => finish((await start({ schemaId: schema.id, batchSize: 2_500, exportFormat: 'DIRECT_SEED', connectionId })).id);
+      expect(await seed()).toMatchObject({ status: 'completed', rowsGenerated: 7_500 });
+      const count = async () => (await queryTarget('SELECT (SELECT COUNT(*) FROM users)::int + (SELECT COUNT(*) FROM orders)::int AS n'))[0].n;
+      expect(await count()).toBe(5_000);
+      // Fails in the last table, after the others were sent
+      await queryTarget('ALTER TABLE orders ADD CONSTRAINT full_now CHECK (false) NOT VALID');
+      expect(await seed()).toMatchObject({ status: 'failed', errorInfo: { message: expect.stringContaining('full_now') } });
+      expect(await count()).toBe(5_000);
+    });
+
+    it('keeps the file outside the database, and deletes it with the job', async () => {
+      const { schema } = await createShop(user);
+      const { id } = await finish((await start({ schemaId: schema.id, batchSize: 2 })).id);
+      const { rows } = await t.app.get(DrizzleService).db.execute(`SELECT export_info FROM generation_jobs WHERE id = '${id}'`);
+      expect(Object.keys(rows[0].export_info as object).sort()).toEqual(['downloadUrl', 'fileName', 'fileSizeBytes', 'format']);
+      const files = t.app.get(FileStore, { strict: false });
+      (await files.read(exportKey(id)))!.destroy();
+      await user.delete(`/generation/jobs/${id}/record`).expect(200);
+      expect(await files.read(exportKey(id))).toBeNull();
+    });
+
+    it('answers 404 when the file is gone', async () => {
+      const { schema } = await createShop(user);
+      const { id } = await finish((await start({ schemaId: schema.id, batchSize: 2 })).id);
+      await t.app.get(FileStore, { strict: false }).delete(exportKey(id));
+      await user.get(`/generation/jobs/${id}/export`).expect(404);
+    });
+
+    it.each([
+      ['SQL', { sql: 'SELECT 1;' }, 'SELECT 1;'],
+      ['JSON', { json: { users: [{ id: 1 }] } }, '{"users":[{"id":1}]}'],
+      ['CSV', { csv: { users: 'id\n1' } }, 'id\n1'],
+    ])('still downloads a %s export that an older version kept in the database', async (format, content, expected) => {
+      const { schema } = await createShop(user);
+      const { id } = await finish((await start({ schemaId: schema.id, batchSize: 2 })).id);
+      const info = { format, fileName: 'old.sql', fileSizeBytes: 9, downloadUrl: '', ...content };
+      await t.app.get(DrizzleService).db.execute(`UPDATE generation_jobs SET export_info = '${JSON.stringify(info)}' WHERE id = '${id}'`);
+      const file = (await user.get(`/generation/jobs/${id}/export`).buffer(true).parse(readBytes).expect(200)).body as Buffer;
+      expect(format === 'CSV' ? strFromU8(unzipSync(file)['users.csv']) : file.toString()).toBe(expected);
+      expect(JSON.stringify((await user.get(`/generation/jobs/${id}`)).body)).not.toContain(expected);
     });
 
     it('seeds a database again and again, even with the same seed', async () => {

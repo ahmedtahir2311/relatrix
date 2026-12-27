@@ -57,6 +57,8 @@ export async function deleteGeneration(id: string): Promise<ApiResponse<DeletedR
 export async function downloadExport(jobId: string): Promise<Blob> {
   const res = await apiClient.get(`/generation/jobs/${jobId}/export`, {
     responseType: "blob",
+    // A large file on a slow connection takes longer than an ordinary answer may
+    timeout: 0,
   });
   return res.data;
 }

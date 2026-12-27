@@ -40,9 +40,8 @@ export const generationJobs = pgTable('generation_jobs', {
 // ── Embedded JSON types ────────────────────────────────────────────────────────
 
 /**
- * The export as stored: the public part plus the file content (MVP: kept in
- * the row; production would use object storage). Only the download endpoint
- * reads the content; job responses leave it out.
+ * The export as stored. The file is in the FileStore; only jobs from before
+ * that have its content here. Job responses leave it out.
  */
 export interface StoredExportInfo extends GenerationExportInfo {
   sql?: string;

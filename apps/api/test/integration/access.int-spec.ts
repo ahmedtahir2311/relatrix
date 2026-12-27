@@ -1,4 +1,4 @@
-import { startApp, MISSING_ID, type Method, type TestApp, type TestUser } from './support/app';
+import { nextIp, startApp, MISSING_ID, type Method, type TestApp, type TestUser } from './support/app';
 import { createShop } from './support/shop-schema';
 import { targetConnection } from './support/target-db';
 
@@ -142,26 +142,32 @@ describe('access control', () => {
 
 describe('rate limits', () => {
   let t: TestApp;
+  let second: TestApp;
   beforeAll(async () => {
-    t = await startApp();
+    [t, second] = [await startApp(), await startApp()];
   });
-  afterAll(() => t.app.close());
+  afterAll(() => Promise.all([t.app.close(), second.app.close()]));
 
   it.each([
     ['/auth/sign-in', 5, { email: 'a@example.com', password: 'nope' }],
     ['/auth/forgot-password', 3, { email: 'a@example.com' }],
     ['/auth/reset-password', 5, { token: 'x', newPassword: 'long enough' }],
   ])('POST %s allows %i requests a minute per IP', async (path, limit, body) => {
-    const from = (ip: string) => t.call('post', path, { ip, body });
-    for (let i = 0; i < limit; i++) expect((await from('198.51.100.1')).status).not.toBe(429);
-    const blocked = await from('198.51.100.1').expect(429);
+    const from = (ip: string, app = t) => app.call('post', path, { ip, body });
+    const [ip, other] = [nextIp(), nextIp()];
+    for (let i = 0; i < limit; i++) expect((await from(ip)).status).not.toBe(429);
+    const blocked = await from(ip).expect(429);
     expect(blocked.body.error.code).toBe('TOO_MANY_REQUESTS');
-    expect((await from('198.51.100.2')).status).not.toBe(429);
+    expect(Number(blocked.headers['retry-after-auth'])).toBeGreaterThan(0);
+    // A second server counts with the first
+    await from(ip, second).expect(429);
+    expect((await from(other)).status).not.toBe(429);
   });
 
   it('allows ten password reveals a minute', async () => {
     const { session } = await t.newUser();
-    const reveal = () => t.call('get', `/connections/${MISSING_ID}/credentials`, { token: session.token, ip: '198.51.100.3' });
+    const ip = nextIp();
+    const reveal = () => t.call('get', `/connections/${MISSING_ID}/credentials`, { token: session.token, ip });
     for (let i = 0; i < 10; i++) await reveal().expect(404);
     await reveal().expect(429);
   });

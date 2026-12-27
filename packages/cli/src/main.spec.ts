@@ -27,7 +27,10 @@ describe('relatrix', () => {
     expect(await run('seed', recipe, '--url', 'postgresql://localhost/dev')).toBe(0);
     expect(ran[0]).toContain('CREATE TABLE IF NOT EXISTS');
     expect(ran[0]).not.toContain('DROP');
-    expect(ran[1]).toContain('INSERT INTO "customers"');
+    expect(ran.slice(1).join('')).toContain('INSERT INTO "customers"');
+    // The rows go in pieces, all in one transaction
+    expect(ran[1]).toMatch(/BEGIN;\s*$/);
+    expect(ran[ran.length - 1]).toMatch(/COMMIT;\s*$/);
     expect(output()).toMatch(/11 {2}payments/);
   });
 

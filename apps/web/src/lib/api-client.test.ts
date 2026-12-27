@@ -103,6 +103,24 @@ describe("an expired access token", () => {
     expect(localStorage.getItem(AUTH_STORAGE_KEY)).toBeNull();
   });
 
+  it.each([
+    ["the connection drops", () => HttpResponse.error(), "ERR_NETWORK"],
+    ["the server is restarting", () => new HttpResponse("Bad gateway", { status: 502 }), "ERR_BAD_RESPONSE"],
+    ["there were too many requests", () => fail(429, "TOO_MANY_REQUESTS", "Slow down"), "TOO_MANY_REQUESTS"],
+  ])("keeps the session when %s, and renews it at the next request", async (_case, answer, code) => {
+    let works = false;
+    const refreshes = protect("access-2", () => (works ? ok({ ...renewed }) : answer()));
+    useAuthStore.getState().setSession(session());
+    const all = await Promise.allSettled([1, 2].map(() => apiClient.get("/thing")));
+    for (const r of all) expect(r).toMatchObject({ status: "rejected", reason: { code } });
+    expect(useAuthStore.getState()).toMatchObject({ token: "access-1", refreshToken: "refresh-1" });
+    expect(useErrorStore.getState().global).toMatchObject({ error: { code } });
+
+    works = true;
+    await expect(apiClient.get("/thing")).resolves.toMatchObject({ data: { data: "secret" } });
+    expect(refreshes).toHaveLength(2);
+  });
+
   it("is not renewed in a loop when the new token is refused too", async () => {
     const refreshes = protect("never", () => ok({ ...renewed }));
     useAuthStore.getState().setSession(session());

@@ -13,7 +13,7 @@ describe('seed()', () => {
     const first = await seed(recipe, { url: 'postgresql://localhost/test' });
     expect(first.customers).toHaveLength(5);
     expect(ran[0]).not.toContain('DROP');
-    expect(ran[1]).toContain(String(first.customers[0].email));
+    expect(ran.slice(1).join('')).toContain(String(first.customers[0].email));
     expect(await seed(recipe, { url: 'postgresql://localhost/test' })).toEqual(first);
   });
 

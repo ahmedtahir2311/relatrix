@@ -24,6 +24,7 @@ import {
   replaceSchemaSchema,
   saveVersionSchema,
   startGenerationSchema,
+  MAX_ROWS_PER_JOB,
   updateDatabaseSchema,
   type AuthSession,
   type ChangePasswordRequest,
@@ -696,11 +697,13 @@ export const handlers = [
       total += count;
     });
 
+    if (total > MAX_ROWS_PER_JOB) return fail("BAD_REQUEST", `One job can make ${MAX_ROWS_PER_JOB} rows for all tables together`, 400);
+
     const insertOrder = schema.tables.map((t) => t.id);
     const estimate: GenerationEstimate = {
       totalRows: total,
       perTable,
-      estimatedDurationMs: Math.round((total / 5000) * 1000),
+      estimatedDurationMs: Math.ceil(1_000 + total * 0.05),
       estimatedSizeBytes: total * 240,
       insertOrder,
       warnings: [],

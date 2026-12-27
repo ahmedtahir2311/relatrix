@@ -19,6 +19,7 @@ write a new record that supersedes the old one, and mark the old one
 | [0010](0010-ai-assistant.md) | AI that drafts and suggests, on the user's own key | Accepted |
 | [0011](0011-coding-assistants.md) | Coding assistants work through access keys and proposals | Accepted |
 | [0012](0012-models-as-text.md) | Models are written and read as text | Accepted |
+| [0013](0013-large-generations.md) | Large generations run in a thread and end up in files | Accepted |
 
 ## Template
 

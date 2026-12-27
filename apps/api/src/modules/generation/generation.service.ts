@@ -2,17 +2,22 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { Readable } from 'stream';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { DrizzleService } from '../../database/drizzle.service';
 import { EXPORT_CONTENT_KEYS, generationJobs, type StoredExportInfo } from '../../database/schema';
+import { FileStore } from '../../integrations/files/file-store';
 import { Paginated } from '../../common/paginated';
 import { FactError, planGeneration } from '@relatrix/engine';
-import { GENERATION_QUEUE, type GenerationJobData } from './generation.queue';
+import { zipCsv } from './csv-zip';
+import { GENERATION_QUEUE, exportKey, type GenerationJobData } from './generation.queue';
 import {
+  MAX_ROWS_PER_JOB,
   type CancelGenerationResponse,
   type DeletedResponse,
   type GenerationEstimate,
@@ -47,9 +52,12 @@ const SAFE_JOB_COLS = {
 
 @Injectable()
 export class GenerationService {
+  private readonly logger = new Logger(GenerationService.name);
+
   constructor(
     private readonly db: DrizzleService,
     @InjectQueue(GENERATION_QUEUE) private readonly queue: Queue<GenerationJobData>,
+    private readonly files: FileStore,
   ) {}
 
   async estimate(userId: string, dto: StartGenerationDto): Promise<GenerationEstimate> {
@@ -69,11 +77,14 @@ export class GenerationService {
     }
     const { tables: sorted, counts: perTable, warnings } = plan;
     const totalRows = Object.values(perTable).reduce((sum, count) => sum + count, 0);
+    if (totalRows > MAX_ROWS_PER_JOB) {
+      throw new BadRequestException(`That is ${totalRows.toLocaleString('en')} rows. One job can make ${MAX_ROWS_PER_JOB.toLocaleString('en')} for all tables together, so ask for fewer.`);
+    }
 
     return {
       totalRows,
       perTable,
-      estimatedDurationMs: Math.ceil(totalRows * 0.8),
+      estimatedDurationMs: Math.ceil(1_000 + totalRows * 0.05),
       estimatedSizeBytes: totalRows * 220,
       insertOrder: sorted.map((t) => t.id),
       warnings,
@@ -160,8 +171,8 @@ export class GenerationService {
     return job;
   }
 
-  /** The export including its file content, for the download endpoint. */
-  async getExport(id: string, userId: string): Promise<StoredExportInfo | null> {
+  /** The export and its file, for the download endpoint. Null until there is one, or when the file is gone. */
+  async openExport(id: string, userId: string): Promise<{ info: StoredExportInfo; file: Readable | null } | null> {
     const [job] = await this.db.db
       .select({ exportInfo: generationJobs.exportInfo })
       .from(generationJobs)
@@ -169,7 +180,11 @@ export class GenerationService {
       .limit(1);
 
     if (!job) throw new NotFoundException('Generation job not found');
-    return job.exportInfo;
+    const info = job.exportInfo;
+    if (!info) return null;
+    if (info.format === 'DIRECT_SEED') return { info, file: null };
+    const file = contentOf(info) ?? (await this.files.read(exportKey(id)));
+    return file && { info, file };
   }
 
   async getReport(id: string, userId: string): Promise<GenerationReport> {
@@ -212,6 +227,8 @@ export class GenerationService {
   async remove(id: string, userId: string): Promise<DeletedResponse> {
     await this.cancel(id, userId);
     await this.db.db.delete(generationJobs).where(and(eq(generationJobs.id, id), eq(generationJobs.userId, userId)));
+    // The job is gone either way; a file that stays behind can't be reached
+    await this.files.delete(exportKey(id)).catch((err: Error) => this.logger.warn(`The file of job ${id} was not deleted: ${err.message}`));
     return { id };
   }
 
@@ -228,4 +245,10 @@ export class GenerationService {
     if (schema.userId !== userId) throw new ForbiddenException('Access denied');
     return schema;
   }
+}
+
+/** Jobs from before exports were files have the content in their row. */
+function contentOf({ sql, json, csv }: StoredExportInfo): Readable | null {
+  const content = sql ?? (json && JSON.stringify(json)) ?? (csv && zipCsv(csv));
+  return content === undefined ? null : Readable.from([content], { objectMode: false });
 }

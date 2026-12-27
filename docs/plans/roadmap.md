@@ -206,8 +206,9 @@ Done December 2026. "Export" in the editor's menu, and `relatrix code`.
 
 - **Throwaway databases**: done, for PostgreSQL. They need a server
   (`SANDBOX_DATABASE_URL`).
-- **Large data**: done for throwaway databases only. A generation job still
-  makes at most 10,000 rows a table and keeps its export in a database row.
+- **Large data**: done. A generation job makes up to 100,000 rows a table and
+  500,000 in total, in a thread of its own, and keeps its export as a file. See
+  [0013](../decisions/0013-large-generations.md).
 
 ## Unfinished
 
@@ -226,8 +227,15 @@ Done December 2026. "Export" in the editor's menu, and `relatrix code`.
 
 ## Known gaps
 
-Found while fixing the above, not started.
+Done December 2026:
 
-- If renewing the session fails because the network is down, the user is
-  signed out.
-- Exports are stored in the database row; large ones belong in file storage.
+- [x] A network drop while the session is renewed no longer signs people out
+- [x] Exports are kept as files, in a folder or an S3 bucket
+- [x] 100,000 rows a table instead of 10,000
+- [x] A Content-Security-Policy on every page
+- [x] Rate limits shared by all API processes
+
+Still open:
+
+- Public pages allow inline scripts, because they are built once. See the
+  [security model](../security/security-model.md#web-app).

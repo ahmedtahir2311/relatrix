@@ -1,4 +1,4 @@
-import { MAX_ROWS_PER_TABLE } from '@relatrix/contracts';
+import { MANY_CHILDREN, MAX_ROWS_PER_TABLE } from '@relatrix/contracts';
 import type { Faker } from '@faker-js/faker';
 import type { RelationshipDef, TableDef } from '../types';
 
@@ -14,8 +14,10 @@ export function limitsOf(rel: RelationshipDef, child: TableDef, realistic: boole
   const min = realistic ? (rel.minCardinality ?? 0) : 0;
   if (rel.relationshipType === 'ONE_TO_ONE' || column?.isUnique || isWholeKey) return { min: Math.min(min, 1), max: 1 };
   if (!realistic) return { min: 0, max: Infinity };
-  // "Many" with a maximum of one is what the API saves when nobody chose: no limit
-  const max = (rel.maxCardinality ?? 1) > 1 ? rel.maxCardinality! : Infinity;
+  // "Many" with a maximum of one is what the API saves when nobody chose: no
+  // limit. Neither is the highest that can be chosen
+  const chosen = rel.maxCardinality ?? 1;
+  const max = chosen > 1 && chosen < MANY_CHILDREN ? chosen : Infinity;
   return { min: Math.min(min, max), max };
 }
 
@@ -95,9 +97,10 @@ export function pickParents(faker: Faker, children: number, parents: number, { m
   if (parents === 0) return Array<number>(children).fill(-1);
   const picks: number[] = [];
   const used = new Array<number>(parents).fill(0);
+  let free: Places | undefined;
   const give = (parent: number): void => {
     picks.push(parent);
-    used[parent]++;
+    if (++used[parent] === max) free?.take(parent);
   };
 
   for (let round = 0; round < min; round++) {
@@ -120,9 +123,9 @@ export function pickParents(faker: Faker, children: number, parents: number, { m
       if (used[candidate] < max) parent = candidate;
     }
     if (parent < 0) {
-      const free = order.filter((p) => used[p] < max);
-      if (free.length === 0) break;
-      parent = faker.helpers.arrayElement(free);
+      free ??= new Places(order, (p) => used[p] < max);
+      if (free.size === 0) break;
+      parent = free.at(free.size > 1 ? faker.number.int({ max: free.size - 1 }) : 0);
     }
     give(parent);
   }
@@ -130,6 +133,45 @@ export function pickParents(faker: Faker, children: number, parents: number, { m
   const mixed = faker.helpers.shuffle(picks);
   while (mixed.length < children) mixed.push(-1);
   return mixed;
+}
+
+/**
+ * The parents that have room, in order. Finding the n-th and taking one out are
+ * both quick, however many there are (a Fenwick tree).
+ */
+class Places {
+  size = 0;
+  private readonly sums: number[];
+  private readonly position: number[];
+
+  constructor(private readonly order: number[], hasRoom: (parent: number) => boolean) {
+    this.sums = new Array<number>(order.length + 1).fill(0);
+    this.position = new Array<number>(order.length);
+    order.forEach((parent, i) => {
+      this.position[parent] = i + 1;
+      if (hasRoom(parent)) this.add(i + 1, 1);
+    });
+  }
+
+  at(n: number): number {
+    let found = 0;
+    for (let step = 1 << Math.floor(Math.log2(this.order.length)); step > 0; step >>= 1) {
+      if (found + step < this.sums.length && this.sums[found + step] <= n) {
+        found += step;
+        n -= this.sums[found];
+      }
+    }
+    return this.order[found];
+  }
+
+  take(parent: number): void {
+    this.add(this.position[parent], -1);
+  }
+
+  private add(position: number, by: number): void {
+    this.size += by;
+    for (let i = position; i < this.sums.length; i += i & -i) this.sums[i] += by;
+  }
 }
 
 function firstAtLeast(sorted: number[], value: number): number {

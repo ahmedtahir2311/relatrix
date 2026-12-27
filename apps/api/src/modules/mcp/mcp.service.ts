@@ -11,6 +11,7 @@ import {
   type Schema,
 } from '@relatrix/contracts';
 import { z } from 'zod';
+import { text } from 'stream/consumers';
 import { reportError } from '../../common/error-tracking';
 import { env } from '../../config/env';
 import type { AccessKeyRow } from '../../database/schema';
@@ -209,11 +210,12 @@ export class McpService {
     if (key.schemaIds && (!job.schemaId || !key.schemaIds.includes(job.schemaId))) throw new NotFoundException('Generation job not found');
     const answer = describeJob(job);
     if (!includeFile || job.status !== 'completed' || job.config.exportFormat === 'DIRECT_SEED') return { detail: job.schemaName, answer };
-    const stored = await this.generation.getExport(id, key.userId);
-    const file = stored?.sql ?? (stored?.json ? JSON.stringify(stored.json) : null);
+    const { format, fileSizeBytes } = job.exportInfo!;
+    const stored = format !== 'CSV' && fileSizeBytes <= MAX_FILE_CHARS ? await this.generation.openExport(id, key.userId) : null;
+    const file = stored?.file && (await text(stored.file));
     return {
       detail: `${job.schemaName}, with its file`,
-      answer: { ...answer, ...(file !== null && file.length <= MAX_FILE_CHARS ? { file } : { note: 'The file is too large to show here. The user can download it in Relatrix, under Generations.' }) },
+      answer: { ...answer, ...(file ? { file } : { note: 'The file is too large to show here. The user can download it in Relatrix, under Generations.' }) },
     };
   }
 

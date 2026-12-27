@@ -4,6 +4,7 @@
 **/dist
 **/.next
 **/coverage
+**/.files
 **/*.tsbuildinfo
 **/.env
 **/.env.*

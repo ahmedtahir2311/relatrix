@@ -25,10 +25,10 @@ describe("sample data", () => {
 describe("claims on the public pages", () => {
   it("18 languages and regions", () => expect(Object.keys(GENERATION_LOCALES)).toHaveLength(18));
 
-  it("up to 10,000 rows per table", () => {
+  it("up to 100,000 rows per table", () => {
     const id = "3f1c2a4e-8b7d-4c3a-9e1f-2a6b5c4d3e2f";
     const rows = (n: number) => startGenerationSchema.safeParse({ schemaId: id, tableRowCounts: { [id]: n } }).success;
-    expect([rows(10_000), rows(10_001)]).toEqual([true, false]);
+    expect([rows(100_000), rows(100_001)]).toEqual([true, false]);
   });
 });
 

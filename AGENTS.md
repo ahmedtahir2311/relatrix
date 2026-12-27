@@ -43,6 +43,7 @@ src/
 
 Import rules, enforced by `pnpm lint` (`import/no-restricted-paths` in `apps/web/eslint.config.mjs`):
 - From outside a feature, import only `@/features/<name>` (its `index.ts`). To share something, export it there.
+- A new folder in `app/(product)` also goes in the matcher of `src/proxy.ts`, which sets the security policy. Links from public pages into the app use `SiteLink`.
 - `components/ui`, `components/charts`, `hooks/`, `lib/` and `stores/` never import from `features/`.
 - Code used by one feature lives in that feature, even if it looks generic. Move it out when a second feature needs it.
 
@@ -59,6 +60,7 @@ src/
 │   ├── target-db/  drivers for users' own databases, behind the SSRF guard
 │   ├── sandbox/    throwaway databases, for SQL that users wrote
 │   ├── ai/         AI services, on the user's own key
+│   ├── files/      where exports are kept: a folder or an S3 bucket
 │   └── email/
 ├── database/       Drizzle schema, migrations, seed
 ├── redis/          Redis client

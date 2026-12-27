@@ -20,6 +20,9 @@ next-env.d.ts
 # testing
 coverage/
 
+# generated files of a local API
+.files/
+
 # env files: never commit real values; examples are committed
 .env
 .env.*

@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { SiteLink } from "./site-link";
 
 export function PillLink({ href, children, size = "lg", className }: {
   href: string;
@@ -9,7 +9,7 @@ export function PillLink({ href, children, size = "lg", className }: {
   className?: string;
 }): React.ReactElement {
   return (
-    <Link
+    <SiteLink
       href={href}
       className={cn(
         "mk-pill inline-flex shrink-0 items-center gap-2 rounded-full bg-primary-strong font-medium whitespace-nowrap text-white",
@@ -19,6 +19,6 @@ export function PillLink({ href, children, size = "lg", className }: {
     >
       {children}
       <ArrowRight className="mk-pill-arrow size-4" aria-hidden="true" />
-    </Link>
+    </SiteLink>
   );
 }

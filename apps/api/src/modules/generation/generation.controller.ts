@@ -1,3 +1,4 @@
+import { pipeline } from 'stream/promises';
 import {
   Body,
   Controller,
@@ -5,6 +6,7 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Logger,
   Param,
   ParseUUIDPipe,
   Post,
@@ -13,7 +15,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
-import { exportFileName, zipCsv } from './csv-zip';
+import { exportFileName } from './csv-zip';
 import { GenerationService } from './generation.service';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { AuthenticatedUser } from '../../common/auth/auth.types';
@@ -32,10 +34,14 @@ import {
 import { Paginated } from '../../common/paginated';
 import { toGenerationJob, toGenerationReport } from './generation.presenter';
 
+const CONTENT_TYPES = { SQL: 'application/sql', JSON: 'application/json', CSV: 'application/zip' } as const;
+
 @ApiTags('generation')
 @ApiBearerAuth('access-token')
 @Controller('generation')
 export class GenerationController {
+  private readonly logger = new Logger(GenerationController.name);
+
   constructor(private readonly generation: GenerationService) {}
 
   @Post('estimate')
@@ -100,26 +106,19 @@ export class GenerationController {
     @Param('id', ParseUUIDPipe) id: string,
     @Res() res: Response,
   ) {
-    const info = await this.generation.getExport(id, user.id);
-    if (!info) {
-      res.status(404).json({ success: false, error: { code: 'NOT_READY', message: 'Export not ready' } });
+    const found = await this.generation.openExport(id, user.id);
+    if (!found) {
+      res.status(404).json({ success: false, error: { code: 'NOT_READY', message: 'There is no file for this job' } });
       return;
     }
-
-    if (info.format === 'SQL' && info.sql) {
-      res.setHeader('Content-Type', 'application/sql');
-      res.setHeader('Content-Disposition', `attachment; filename="${info.fileName}"`);
-      res.send(info.sql);
-    } else if (info.format === 'JSON' && info.json) {
-      res.setHeader('Content-Type', 'application/json');
-      res.setHeader('Content-Disposition', `attachment; filename="${info.fileName}"`);
-      res.json(info.json);
-    } else if (info.format === 'CSV' && info.csv) {
-      res.setHeader('Content-Type', 'application/zip');
-      res.setHeader('Content-Disposition', `attachment; filename="${exportFileName(info.fileName)}"`);
-      res.send(zipCsv(info.csv));
-    } else {
+    const { info, file } = found;
+    if (info.format === 'DIRECT_SEED' || !file) {
       res.json({ format: info.format, summary: info.directSeed ?? {} });
+      return;
     }
+    res.setHeader('Content-Type', CONTENT_TYPES[info.format]);
+    res.setHeader('Content-Disposition', `attachment; filename="${exportFileName(info.fileName)}"`);
+    // Once it is on its way, all that is left for an error is to break off
+    await pipeline(file, res).catch((err: Error) => this.logger.warn(`Download of job ${id} broke off: ${err.message}`));
   }
 }

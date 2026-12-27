@@ -74,7 +74,7 @@ async function run(args: string[], io: Io): Promise<number> {
       return check(recipe, addressOf(values.url, io), io);
     case 'sql': {
       const dialect = oneOf(values.dialect, DB_DIALECTS, '--dialect');
-      const sql = `${recipeTables(recipe, dialect, 'safe')}\n\n${recipeRows(runRecipe(recipe), dialect)}\n`;
+      const sql = `${recipeTables(recipe, dialect, 'safe')}\n\n${[...recipeRows(runRecipe(recipe), dialect)].join('')}\n`;
       if (values.out) write(values.out, sql, io);
       else io.out(sql);
       return 0;

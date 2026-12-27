@@ -35,9 +35,12 @@ export async function fill(recipe: Recipe, url: URL, replace: boolean, connect: 
   const db = await connect(url);
   try {
     await db.run(recipeTables(recipe, db.dialect, replace ? 'replace' : 'safe'));
-    await db.run(recipeRows(rows, db.dialect)).catch((err: Error) => {
-      throw new Error(`${err.message}\nNo rows were added. If the tables were filled before, the replace option starts over.`);
-    });
+    try {
+      for (const sql of recipeRows(rows, db.dialect)) await db.run(sql);
+    } catch (err) {
+      // It is one transaction, which closing the connection takes back
+      throw new Error(`${(err as Error).message}\nNo rows were added. If the tables were filled before, the replace option starts over.`);
+    }
   } finally {
     await db.close();
   }

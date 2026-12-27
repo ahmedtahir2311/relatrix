@@ -40,13 +40,13 @@ Code: `apps/api/src/modules/auth`, `apps/api/src/common/auth`.
 | --- | --- |
 | Passwords | bcrypt, 12 rounds. Sign-in runs bcrypt even for unknown emails, so timing doesn't reveal which emails exist. |
 | Access token | JWT, HS256 only, 15 minutes. Claims: `sub`, `jti`, `type: 'access'`, `ver`, `rtjti`. |
-| Refresh token | JWT, 7 days, `type: 'refresh'`. Accepted only by `POST /auth/refresh`. Recorded in Redis as `rt:<jti>`; each use deletes the record (`GETDEL`), so it works exactly once. |
+| Refresh token | JWT, 7 days, `type: 'refresh'`. Accepted only by `POST /auth/refresh`. Recorded in Redis as `rt:<jti>`. Each use exchanges the record for the next token's, in one step. If the answer got lost on the way, the same token works again for 60 seconds, but only until the token it was exchanged for is used or signed out. The web app ends a session only when the API refuses the token, not when it can't be reached. |
 | One check for every transport | `AccessTokenVerifier` checks type, sign-out list, user and `ver`. Both `JwtStrategy` (HTTP) and the generation gateway (WebSocket) use it. The socket takes the token from the handshake `auth` payload only, never the query string. |
 | Sign-out | Adds the access token's `jti` to `bl:<jti>` until it expires, and deletes the paired refresh token. |
 | Password change or reset | Increments `users.token_version`. Every token carries the version it was issued under, so all existing sessions end. Change-password returns a new session for the caller. |
 | Reset emails | Sent in the background, and a failure is only logged, so the answer doesn't show whether the account exists. The token is never logged outside development. |
 | Reset tokens | 32 random bytes, stored as SHA-256, valid 60 minutes, claimed atomically so each works once. `forgot-password` answers the same for known and unknown emails. |
-| Rate limits | `@Throttle` per route (`common/security/throttler.config.ts`): sign-up 10, sign-in 5, forgot-password 3, reset-password 5, change-password 5, refresh 30, credentials reveal 10 per minute per IP. |
+| Rate limits | `@Throttle` per route (`common/security/throttler.config.ts`): sign-up 10, sign-in 5, forgot-password 3, reset-password 5, change-password 5, refresh 30, credentials reveal 10 per minute per IP. An IPv6 /64 counts as one address. Counted in Redis (`tl:<key>`), so all API processes share the limits. While Redis can't be reached, each process counts on its own. |
 
 ## Users' databases
 
@@ -177,6 +177,10 @@ Code: `apps/api/src/modules/access-keys`, `mcp`, `proposals`. Why:
   never leak by accident. Exports are left out of job responses and served
   only by the download routes.
 - Avatar URLs must be `http` or `https`.
+- Exports are files named after their job (`integrations/files`), in a folder or
+  an S3 bucket that must not be public. Only the download route, which checks
+  the job's owner, and an assistant's key that may generate can read them.
+  Deleting a job deletes its file.
 - The public health check reports up/down only; error text goes to the log.
 
 ## Error tracking
@@ -199,6 +203,15 @@ Code: `common/error-tracking.ts` (API), `lib/error-tracking.ts` (web).
   together.
 - Pages under `(product)` ask search engines not to index them.
   `netlify.toml` sets the security headers for the whole site.
+- A Content-Security-Policy limits what pages load and talk to: this site, the
+  API, its WebSocket and Sentry (`lib/content-security-policy.ts`).
+  - In the app, `proxy.ts` makes a nonce for each page and only scripts that
+    carry it run. A new folder in `app/(product)` must be added to its matcher;
+    `proxy.test.ts` fails if it isn't.
+  - Public pages are built once, so they can't carry a nonce and allow inline
+    scripts. Never show anything a user typed there.
+  - A browser keeps the policy of the page it loaded first. Links from public
+    pages into the app therefore load the page anew (`SiteLink`).
 - Tokens are kept in `localStorage` (`AUTH_STORAGE_KEY`). Any XSS would expose
   them, so never render user content as HTML.
 - Downloads go through the API client so they carry the token; never link to
@@ -208,13 +221,12 @@ Code: `common/error-tracking.ts` (API), `lib/error-tracking.ts` (web).
 
 | Item | Status |
 | --- | --- |
-| Rate-limit counters are in process memory | Fine for one API process. With several, move them to Redis (`@nest-lab/throttler-storage-redis` or similar). |
 | Credentials reveal returns a plaintext password | Owner-only and rate-limited. Could require the account password first. |
 | A connection that accepts self-signed certificates can be intercepted on the path | The user's choice, per connection. Uploading the server's own CA certificate would be safer. |
 | MySQL without SSL works only if the server doesn't need its public key fetched | On purpose: fetching it over a plain connection could give the password away. The user is told to turn on SSL. |
 | Column defaults that look like expressions go into generated SQL as written | Affects only the user's own SQL and database. |
 | Users run any SQL they like against their own connections | Intended. The SSRF guard is what keeps it to their hosts. |
-| No Content-Security-Policy on the web app | Would limit the damage of an XSS bug. It must allow the API, its WebSocket and Sentry. |
+| Styles in `style` attributes are allowed by the Content-Security-Policy | Components place things with them, and they can't carry a nonce. |
 | Refresh-token reuse doesn't revoke the whole session family | A reused token is refused, but the session that already rotated it keeps working. |
 
 ## Checklist for new code

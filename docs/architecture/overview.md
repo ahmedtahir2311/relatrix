@@ -12,7 +12,8 @@ browser ──HTTP──▶ apps/web (Next.js 16)
    ├──HTTPS /api/*──▶ apps/api (NestJS 11) ──▶ PostgreSQL   Relatrix's own data
    │                       │      │
    └──Socket.IO ──────────▶│      └──────▶ Redis        refresh tokens, sign-out list,
-      /generation           │                            BullMQ queue
+      /generation           │                            BullMQ queues, rate limits
+                            └──▶ files               exports: a folder or an S3 bucket
                             └──▶ users' databases (PostgreSQL / MySQL)
                                  only through DbDriverFactory
                             └──▶ sandbox (PostgreSQL)   throwaway databases, a server of its own
@@ -52,7 +53,7 @@ service and presenter, and an `index.ts` that is its only public entry.
 | `health` | `GET /api/health`: database and Redis status. Public. |
 
 Shared code sits beside the modules: `common/` (auth guard, crypto, filters,
-pipes), `integrations/` (users' databases, the sandbox, AI services, email), `database/` (Drizzle
+pipes), `integrations/` (users' databases, the sandbox, AI services, files, email), `database/` (Drizzle
 schema and migrations), `redis/`, `config/` (environment, validated at
 startup). The import rules between them are in [AGENTS.md](../../AGENTS.md)
 and enforced by `pnpm lint`.
@@ -112,9 +113,10 @@ Why it works this way: [decision 0006](../decisions/0006-updating-databases.md).
 1. `POST /api/generation/start` stores a job and queues it in BullMQ.
    `planRowCounts` first fits the row counts to the relationships, and the
    estimate says where it changed them.
-2. `GenerationProcessor` builds rows with Faker in dependency order (parents
-   before children), then writes the export or, for direct seeding, inserts
-   into the user's database. The rules are in
+2. `GenerationProcessor` starts a thread for the job (`generation.runner.ts`), so
+   that the API keeps answering. The thread builds rows with Faker in dependency order (parents
+   before children), then hands over the export or the `INSERT`s a piece at a
+   time. The processor writes them to a file, or into the user's database. The rules are in
    `packages/engine/src/generate`: `parents.ts` spreads children unevenly within
    their limits, `realism.ts` puts dates in order and adds up totals, `facts.ts`
    makes the user's facts true, `difficult.ts` mixes in values that break things. It goes by column names, and never changes a
@@ -124,8 +126,10 @@ Why it works this way: [decision 0006](../decisions/0006-updating-databases.md).
    theirs.
 4. What the rows contain, such as an answer key, is stored as the job's report
    (`GET /api/generation/jobs/:id/report`).
-5. The export is stored with the job and downloaded from
+5. The export goes to the `FileStore` (`integrations/files`) and is streamed from
    `GET /api/generation/jobs/:id/export` with the access token.
+
+Limits, and why it works this way: [decision 0013](../decisions/0013-large-generations.md).
 
 ## A lab run, end to end
 
@@ -165,10 +169,10 @@ the [security model](../security/security-model.md#error-tracking).
   columns, relationships, kept versions, shared recipes, lab runs, access keys (hashed) with their log, proposals, saved connections (passwords encrypted with
   AES-256-GCM), generation and migration jobs, reset tokens.
 - **Redis**: refresh-token records (`rt:<id>`), signed-out access tokens
-  (`bl:<id>`) and the BullMQ queue. Losing Redis signs everyone out and drops
-  queued jobs; nothing else is lost.
-- **Process memory**: rate-limit counters (`@nestjs/throttler`'s default
-  store). Each API process counts on its own.
+  (`bl:<id>`), rate-limit counters (`tl:<key>`) and the BullMQ queues. Losing
+  Redis signs everyone out and drops queued jobs; nothing else is lost.
+- **Files**: exports, as `exports/<job id>` in `FILES_DIR` or an S3 bucket. Jobs
+  from before December 2026 still have theirs in PostgreSQL.
 
 ## Further reading
 

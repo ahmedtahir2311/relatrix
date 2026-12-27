@@ -1,3 +1,6 @@
+import { rm } from 'fs/promises';
+import { tmpdir } from 'os';
+import { join } from 'path';
 import { Logger } from '@nestjs/common';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Job } from 'bullmq';
@@ -5,15 +8,16 @@ import { and, eq, ne } from 'drizzle-orm';
 import { ExpectedError, reportError } from '../../common/error-tracking';
 import { DrizzleService } from '../../database/drizzle.service';
 import { generationJobs } from '../../database/schema';
-import type { DbDialect, GenerationJobConfig, RefusalCheck } from '@relatrix/contracts';
+import type { GenerationExportInfo, GenerationReport, RefusalCheck } from '@relatrix/contracts';
 import type { IDbDriver } from '../../integrations/target-db/db-driver.interface';
-import type { StoredExportInfo } from '../../database/schema/generation-jobs';
+import { FileStore } from '../../integrations/files/file-store';
 import { ConnectionsService, type SavedConnection } from '../connections';
-import { zipCsv } from './csv-zip';
 import { findExistingRows } from './existing-rows';
 import { GenerationGateway, generatingPercent } from './generation.gateway';
-import { GENERATION_QUEUE, type GenerationJobData } from './generation.queue';
-import { FactError, formatCSV, formatSQL, generateTables, topologicalSort, type GeneratedData, type TableDef } from '@relatrix/engine';
+import { GENERATION_QUEUE, exportKey, type GenerationJobData } from './generation.queue';
+import { GenerationRunner } from './generation.runner';
+import type { WorkResult, WorkStep } from './generation.work';
+import { FactError, topologicalSort } from '@relatrix/engine';
 
 @Processor(GENERATION_QUEUE)
 export class GenerationProcessor extends WorkerHost {
@@ -23,6 +27,8 @@ export class GenerationProcessor extends WorkerHost {
     private readonly db: DrizzleService,
     private readonly gateway: GenerationGateway,
     private readonly connections: ConnectionsService,
+    private readonly runner: GenerationRunner,
+    private readonly files: FileStore,
   ) {
     super();
   }
@@ -34,6 +40,9 @@ export class GenerationProcessor extends WorkerHost {
     // stops at the next one
     if (!(await this.patchJob(jobId, { status: 'running', startedAt: new Date() }))) return;
 
+    const path = join(tmpdir(), `relatrix-${jobId}`);
+    let steps: AsyncGenerator<WorkStep, WorkResult> | undefined;
+    let isStray = false;
     try {
       // Load schema with tables + columns + relationships
       const schema = await this.db.db.query.schemas.findFirst({
@@ -55,41 +64,46 @@ export class GenerationProcessor extends WorkerHost {
       const beside = connection && (await this.connections.use(connection, (driver) => findExistingRows(driver, connection.row.dialect, schema.tables, jobId)));
 
       const rowsOf = (tableId: string): number => config.tableRowCounts[tableId] ?? config.batchSize;
-      const sortedTables = topologicalSort(schema.tables, schema.relationships);
-      const totalRows = sortedTables.reduce((sum, t) => sum + rowsOf(t.id), 0);
-      let totalGenerated = 0;
+      const tables = topologicalSort(schema.tables, schema.relationships);
+      const totalRows = tables.reduce((sum, t) => sum + rowsOf(t.id), 0);
+      const dialect = connection?.row.dialect ?? config.dialect ?? 'postgresql';
+      const format = config.exportFormat === 'DIRECT_SEED' ? null : config.exportFormat;
+      steps = this.runner.run({
+        design: { tables: schema.tables, relationships: schema.relationships },
+        options: {
+          rows: Object.fromEntries(tables.map((t) => [t.id, rowsOf(t.id)])),
+          seed: config.seed,
+          locale: config.locale,
+          today: config.today ? new Date(config.today) : undefined,
+          realistic: config.realistic ?? false,
+          difficult: config.difficult,
+          facts: config.facts,
+          beside,
+        },
+        dialect,
+        file: format && { format, path },
+      });
 
       // ── Generation phase ────────────────────────────────────────────────────
-      const steps = generateTables(schema, {
-        rows: Object.fromEntries(sortedTables.map((t) => [t.id, rowsOf(t.id)])),
-        seed: config.seed,
-        locale: config.locale,
-        today: config.today ? new Date(config.today) : undefined,
-        realistic: config.realistic ?? false,
-        difficult: config.difficult,
-        facts: config.facts,
-        beside,
-      });
-      let step = steps.next();
-      while (!step.done) {
-        const { table, rows } = step.value;
+      let totalGenerated = 0;
+      let step = await steps.next();
+      while (!step.done && step.value.type !== 'made') {
+        if (step.value.type !== 'table') throw new Error(`Unexpected step: ${step.value.type}`);
+        const { tableId, tableName, rows } = step.value;
         totalGenerated += rows;
-
         this.gateway.emitProgress(jobId, {
           stage: 'generating',
-          tableId: table.id,
-          tableName: table.displayName,
+          tableId,
+          tableName,
           totalRowsGenerated: totalGenerated,
           totalRowsEstimated: totalRows,
           percentComplete: generatingPercent(totalGenerated, totalRows),
         });
-
         if (!(await this.patchJob(jobId, { rowsGenerated: totalGenerated }))) return;
-        step = steps.next();
+        step = await steps.next();
       }
-      const { data: generatedData, report } = step.value;
       // Rows that a fact enters twice come on top
-      totalGenerated = [...generatedData.values()].reduce((sum, rows) => sum + rows.length, 0);
+      if (!step.done && step.value.type === 'made') totalGenerated = step.value.rows;
 
       // ── Export phase ────────────────────────────────────────────────────────
       this.gateway.emitProgress(jobId, {
@@ -99,25 +113,39 @@ export class GenerationProcessor extends WorkerHost {
         percentComplete: 95,
       });
 
-      const { dialect, checks, ...exportInfo } = await this.buildExport(
-        config,
-        sortedTables,
-        generatedData,
-        schemaName,
-        jobId,
-        connection,
-        (forDialect) => report(forDialect).refusals,
-      );
-      const made = config.facts?.length || config.difficult ? { ...report(dialect), ...(checks && { refusals: checks }) } : null;
+      let exportInfo: GenerationExportInfo;
+      let report: GenerationReport;
+      if (!format) {
+        const into = connection!;
+        this.gateway.emitProgress(jobId, { stage: 'seeding', totalRowsGenerated: totalGenerated, totalRowsEstimated: totalGenerated, percentComplete: 96 });
+        report = await this.connections.use(into, (driver) => insertRows(driver, steps!));
+        exportInfo = {
+          format: 'DIRECT_SEED', fileName: '', fileSizeBytes: 0, downloadUrl: '',
+          directSeed: { connectionId: into.row.id, tablesSeeded: tables.map((t) => t.name), rowsInserted: totalGenerated },
+        };
+      } else {
+        const written = await steps.next();
+        if (!written.done) throw new Error(`Unexpected step: ${written.value.type}`);
+        report = written.value.report;
+        isStray = true;
+        await this.files.put(exportKey(jobId), path);
+        exportInfo = {
+          format,
+          fileName: fileNameOf(schemaName, format),
+          fileSizeBytes: written.value.fileSizeBytes,
+          downloadUrl: `/api/generation/jobs/${jobId}/export`,
+        };
+      }
 
       const saved = await this.patchJob(jobId, {
         status: 'completed',
         rowsGenerated: totalGenerated,
         exportInfo,
-        report: made,
+        report: config.facts?.length || config.difficult ? report : null,
         completedAt: new Date(),
       });
       if (!saved) return;
+      isStray = false;
 
       this.gateway.emitCompleted(jobId, { rowsGenerated: totalGenerated });
       this.logger.log(`Job ${jobId} completed — ${totalGenerated} rows`);
@@ -133,98 +161,12 @@ export class GenerationProcessor extends WorkerHost {
       });
       this.gateway.emitFailed(jobId, message);
       throw err;
+    } finally {
+      // Ends the thread, wherever the job stopped
+      await steps?.return(undefined as never);
+      await rm(path, { force: true });
+      if (isStray) await this.files.delete(exportKey(jobId)).catch((err: Error) => this.logger.warn(`The file of job ${jobId} was not deleted: ${err.message}`));
     }
-  }
-
-  private async buildExport(
-    config: GenerationJobConfig,
-    tables: TableDef[],
-    data: GeneratedData,
-    schemaName: string,
-    jobId: string,
-    connection: SavedConnection | undefined,
-    refusals: (dialect: DbDialect) => RefusalCheck[],
-  ): Promise<StoredExportInfo & { dialect: DbDialect; checks?: RefusalCheck[] }> {
-    const dialect = config.dialect ?? 'postgresql';
-    const ts = new Date().toISOString().replace(/[:.]/g, '-');
-    const baseName = `${schemaName.replace(/\s+/g, '_')}_${ts}`;
-    const downloadUrl = `/api/generation/jobs/${jobId}/export`;
-
-    if (config.exportFormat === 'SQL') {
-      const sql = formatSQL(tables, data, dialect);
-      return {
-        dialect,
-        format: 'SQL',
-        fileName: `${baseName}.sql`,
-        fileSizeBytes: Buffer.byteLength(sql, 'utf8'),
-        downloadUrl,
-        sql,
-      };
-    }
-
-    if (config.exportFormat === 'JSON') {
-      const json: Record<string, unknown[]> = {};
-      for (const t of tables) json[t.name] = data.get(t.id) ?? [];
-      const jsonStr = JSON.stringify(json);
-      return {
-        dialect,
-        format: 'JSON',
-        fileName: `${baseName}.json`,
-        fileSizeBytes: Buffer.byteLength(jsonStr, 'utf8'),
-        downloadUrl,
-        json,
-      };
-    }
-
-    if (config.exportFormat === 'CSV') {
-      const csv: Record<string, string> = {};
-      for (const t of tables) {
-        csv[t.name] = formatCSV(t, data.get(t.id) ?? []);
-      }
-      return {
-        dialect,
-        format: 'CSV',
-        fileName: `${baseName}.zip`,
-        fileSizeBytes: zipCsv(csv).length,
-        downloadUrl,
-        csv,
-      };
-    }
-
-    if (config.exportFormat === 'DIRECT_SEED' && connection) {
-      this.gateway.emitProgress(jobId, {
-        stage: 'seeding',
-        totalRowsGenerated: [...data.values()].reduce((s, r) => s + r.length, 0),
-        totalRowsEstimated: [...data.values()].reduce((s, r) => s + r.length, 0),
-        percentComplete: 96,
-      });
-
-      const to = connection.row.dialect;
-      const checks = await this.connections.use(connection, async (driver) => {
-        await driver.executeSql(formatSQL(tables, data, to)).catch((err: Error) => {
-          if (!/duplicate/i.test(err.message)) throw err;
-          throw new ExpectedError(`A new row clashes with one the database already has, so nothing was added: ${err.message}`);
-        });
-        return tryRefusals(driver, refusals(to));
-      });
-
-      const rowsInserted = tables.reduce((s, t) => s + (data.get(t.id)?.length ?? 0), 0);
-      return {
-        dialect: to,
-        checks,
-        format: 'DIRECT_SEED',
-        fileName: '',
-        fileSizeBytes: 0,
-        downloadUrl: '',
-        directSeed: {
-          connectionId: connection.row.id,
-          tablesSeeded: tables.map((t) => t.name),
-          rowsInserted,
-        },
-      };
-    }
-
-    throw new Error(`Unknown export format: ${config.exportFormat}`);
   }
 
   /** Returns false, and changes nothing, when the job is cancelled or gone. */
@@ -236,6 +178,31 @@ export class GenerationProcessor extends WorkerHost {
       .returning({ id: generationJobs.id });
     return updated.length > 0;
   }
+}
+
+function fileNameOf(schemaName: string, format: 'SQL' | 'JSON' | 'CSV'): string {
+  const extension = { SQL: 'sql', JSON: 'json', CSV: 'zip' }[format];
+  return `${schemaName.replace(/\s+/g, '_')}_${new Date().toISOString().replace(/[:.]/g, '-')}.${extension}`;
+}
+
+/**
+ * Runs the script a piece at a time, in its own transaction. When one fails,
+ * closing the connection takes back those before it.
+ */
+async function insertRows(driver: IDbDriver, steps: AsyncGenerator<WorkStep, WorkResult>): Promise<GenerationReport> {
+  let step = await steps.next();
+  while (!step.done) {
+    if (step.value.type !== 'sql') throw new Error(`Unexpected step: ${step.value.type}`);
+    try {
+      await driver.executeSql(step.value.sql);
+    } catch (err) {
+      if (!/duplicate/i.test((err as Error).message)) throw err;
+      throw new ExpectedError(`A new row clashes with one the database already has, so nothing was added: ${(err as Error).message}`);
+    }
+    step = await steps.next();
+  }
+  const { report } = step.value;
+  return { ...report, refusals: await tryRefusals(driver, report.refusals) };
 }
 
 /** Tries each row the database should refuse, and takes it out again if it does not. */

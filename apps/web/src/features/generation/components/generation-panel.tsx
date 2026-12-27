@@ -33,7 +33,7 @@ import { FactsEditor } from "./facts-editor";
 import { RecipeDialog } from "./recipe-dialog";
 import { isComplete, type FactDraft } from "../lib/facts";
 import { EstimateDialog } from "./estimate-dialog";
-import { GENERATION_LOCALES, MAX_ROWS_PER_TABLE } from "@relatrix/contracts";
+import { GENERATION_LOCALES, MAX_ROWS_PER_JOB, MAX_ROWS_PER_TABLE } from "@relatrix/contracts";
 import type {
   DbDialect,
   ExportFormat,
@@ -88,6 +88,9 @@ export function GenerationPanel({ schema, onJobStarted }: Props): React.ReactEle
     schema.tables.map((t) => [t.id, Math.min(rowCounts[t.id] ?? 100, MAX_ROWS_PER_TABLE)]),
   );
 
+  const totalRows = Object.values(tableRowCounts).reduce((a, b) => a + b, 0);
+  const tooMany = totalRows > MAX_ROWS_PER_JOB;
+
   // A fact that is still missing a choice waits for it
   const finished = facts.filter(isComplete);
   const config: StartGenerationRequest = {
@@ -121,9 +124,13 @@ export function GenerationPanel({ schema, onJobStarted }: Props): React.ReactEle
       toast.error(facts.length === 0 ? "Add a fact first" : "Finish or remove the facts that miss a choice");
       ok = false;
     }
-    if (batchSize < 1 || batchSize > 10_000) {
+    if (tooMany) {
+      toast.error(`One job can make ${formatNumber(MAX_ROWS_PER_JOB)} rows for all tables together`, { description: "Ask for fewer rows, or fill the tables in several jobs." });
+      ok = false;
+    }
+    if (batchSize < 1 || batchSize > MAX_ROWS_PER_TABLE) {
       setAdvancedOpen(true);
-      setBatchError("Batch size must be between 1 and 10,000");
+      setBatchError(`Batch size must be between 1 and ${formatNumber(MAX_ROWS_PER_TABLE)}`);
       ok = false;
     }
     if (format === "DIRECT_SEED" && !connectionId) {
@@ -157,8 +164,6 @@ export function GenerationPanel({ schema, onJobStarted }: Props): React.ReactEle
     }
   };
 
-  const totalRows = Object.values(tableRowCounts).reduce((a, b) => a + b, 0);
-
   return (
     <div className="space-y-6">
       {/* Per-table row counts */}
@@ -184,8 +189,11 @@ export function GenerationPanel({ schema, onJobStarted }: Props): React.ReactEle
             ))}
             <div className="mt-2 flex items-center justify-between border-t border-border/60 pt-2">
               <span className="text-xs font-medium text-muted-foreground">Total</span>
-              <span className="font-mono text-xs font-semibold">{formatNumber(totalRows)} rows</span>
+              <span className={cn("font-mono text-xs font-semibold", tooMany && "text-destructive")}>{formatNumber(totalRows)} rows</span>
             </div>
+            {tooMany && (
+              <p role="alert" className="text-xs text-destructive">One job can make {formatNumber(MAX_ROWS_PER_JOB)} rows for all tables together.</p>
+            )}
           </div>
         )}
       </Section>

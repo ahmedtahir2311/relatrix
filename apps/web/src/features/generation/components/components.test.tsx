@@ -54,6 +54,19 @@ describe("GenerationPanel", () => {
     expect(onJobStarted).toHaveBeenCalled();
   });
 
+  it("refuses more rows than one job can make, and says so", async () => {
+    const schema = shop();
+    const one = schema.tables[0]!;
+    schema.tables = Array.from({ length: 6 }, (_, i) => ({ ...one, id: `t${i}`, name: `t${i}`, displayName: `T${i}` }));
+    schema.relationships = [];
+    useGenerationStore.setState({ tableRowCounts: Object.fromEntries(schema.tables.map((t) => [t.id, 100_000])) });
+    const { posts } = open(schema);
+    expect(screen.getByRole("alert")).toHaveTextContent("One job can make 500,000 rows for all tables together");
+    click("Generate");
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(posts()).toEqual([]);
+  });
+
   it("starts nothing when cancelled", async () => {
     const { posts } = open();
     click("Generate");
@@ -86,9 +99,9 @@ describe("GenerationPanel", () => {
   it("refuses a batch size out of range", async () => {
     const { posts } = open();
     click("Advanced");
-    type("Batch size", "10001");
+    type("Batch size", "100001");
     click("Generate");
-    expect(await screen.findByText("Batch size must be between 1 and 10,000")).toBeInTheDocument();
+    expect(await screen.findByText("Batch size must be between 1 and 100,000")).toBeInTheDocument();
     expect(posts()).toHaveLength(0);
   });
 

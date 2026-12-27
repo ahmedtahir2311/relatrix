@@ -46,7 +46,7 @@ describe('difficult data', () => {
 
 describe('recipes', () => {
   it('give the same rows every time, whatever the day', () => {
-    const sql = () => recipeRows(runRecipe(recipe()), 'postgresql').replace(/^-- Generated.*$/m, '');
+    const sql = () => [...recipeRows(runRecipe(recipe()), 'postgresql')].join('').replace(/^-- Generated.*$/m, '');
     const first = sql();
     vi.useFakeTimers({ now: new Date('2031-01-01T10:00:00Z') });
     expect(sql()).toBe(first);

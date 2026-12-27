@@ -1,4 +1,4 @@
-import type { ThrottlerModuleOptions } from '@nestjs/throttler';
+import type { ThrottlerOptions } from '@nestjs/throttler';
 
 /**
  * Named rate limits. Every request counts against all three; each defaults to
@@ -10,7 +10,7 @@ import type { ThrottlerModuleOptions } from '@nestjs/throttler';
  * - sensitive: tightened on GET /connections/:id/credentials, which returns a
  *              decrypted plaintext password
  */
-export const throttlerOptions: ThrottlerModuleOptions = [
+export const throttlers: ThrottlerOptions[] = [
   { name: 'global', ttl: 60_000, limit: 120 },
   { name: 'auth', ttl: 60_000, limit: 120 },
   { name: 'sensitive', ttl: 60_000, limit: 120 },

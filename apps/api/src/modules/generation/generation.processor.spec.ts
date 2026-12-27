@@ -5,9 +5,13 @@ import { NotFoundException } from '@nestjs/common';
 import type { DrizzleService } from '../../database/drizzle.service';
 import type { ConnectionsService } from '../connections';
 import type { GenerationGateway } from './generation.gateway';
-import { zipCsv } from './csv-zip';
+import { FileStore } from '../../integrations/files/file-store';
 import { GenerationProcessor } from './generation.processor';
 import type { GenerationJobData } from './generation.queue';
+import type { GenerationRunner } from './generation.runner';
+import { work, type Work } from './generation.work';
+import { existsSync, readFileSync } from 'fs';
+import { strFromU8, unzipSync } from 'fflate';
 
 const col = (id: string, name: string, extra: object = {}) => ({
   id, name, dataType: 'UUID', isPrimaryKey: name === 'id', isNullable: false, isUnique: false,
@@ -44,10 +48,32 @@ function setup(options: { schema?: unknown; connection?: unknown; cancelAfter?: 
     }),
     use: jest.fn((_connection: unknown, work: (d: typeof driver) => Promise<unknown>) => work(driver)),
   };
+  // The same work, without the thread around it: see generation.runner.spec.ts
+  const ended = jest.fn();
+  const runner = {
+    async *run(input: Work) {
+      try {
+        return yield* work(input);
+      } finally {
+        ended();
+      }
+    },
+  };
+  const stored = new Map<string, Buffer>();
+  const paths: string[] = [];
+  const files = {
+    put: jest.fn(async (key: string, path: string) => {
+      paths.push(path);
+      stored.set(key, readFileSync(path));
+    }),
+    delete: jest.fn(async (key: string) => void stored.delete(key)),
+  };
   const processor = new GenerationProcessor(
     { db } as unknown as DrizzleService,
     gateway as unknown as GenerationGateway,
     connections as unknown as ConnectionsService,
+    runner as unknown as GenerationRunner,
+    files as unknown as FileStore,
   );
   const run = (exportFormat: ExportFormat, config: object = {}) =>
     processor.process({
@@ -56,7 +82,8 @@ function setup(options: { schema?: unknown; connection?: unknown; cancelAfter?: 
         config: { schemaId: 's1', tableRowCounts: { users: 2 }, seed: 7, batchSize: 3, locale: 'en', exportFormat, ...config },
       },
     } as unknown as Job<GenerationJobData>);
-  return { run, patches, gateway, driver, connections };
+  const file = () => stored.get('exports/j1')!;
+  return { run, patches, gateway, driver, connections, files, stored, paths, file, ended };
 }
 
 describe('GenerationProcessor', () => {
@@ -84,19 +111,23 @@ describe('GenerationProcessor', () => {
   });
 
   it('SQL: inserts parents before children', async () => {
-    const { run, patches } = setup();
+    const { run, patches, file } = setup();
     await run('SQL');
     const { exportInfo } = patches.at(-1)!;
+    const sql = file().toString();
+    expect(exportInfo).not.toHaveProperty('sql');
     expect(exportInfo).toMatchObject({ format: 'SQL', downloadUrl: '/api/generation/jobs/j1/export' });
     expect(exportInfo.fileName).toMatch(/^my_shop_.*\.sql$/);
-    expect(exportInfo.sql.indexOf('INTO "users"')).toBeLessThan(exportInfo.sql.indexOf('INTO "orders"'));
-    expect(exportInfo.fileSizeBytes).toBe(Buffer.byteLength(exportInfo.sql));
+    expect(sql.indexOf('INTO "users"')).toBeGreaterThan(0);
+    expect(sql.indexOf('INTO "users"')).toBeLessThan(sql.indexOf('INTO "orders"'));
+    expect(exportInfo.fileSizeBytes).toBe(file().length);
   });
 
   it('JSON: every foreign key points at a generated row', async () => {
-    const { run, patches } = setup();
+    const { run, patches, file } = setup();
     await run('JSON');
-    const { json, fileName } = patches.at(-1)!.exportInfo;
+    const { fileName } = patches.at(-1)!.exportInfo;
+    const json = JSON.parse(file().toString());
     const ids = json.users.map((u: { id: string }) => u.id);
     expect(fileName).toMatch(/\.json$/);
     expect(json.orders).toHaveLength(3);
@@ -104,19 +135,40 @@ describe('GenerationProcessor', () => {
   });
 
   it('CSV: one file per table', async () => {
-    const { run, patches } = setup();
+    const { run, patches, file } = setup();
     await run('CSV');
-    const { csv, fileName, fileSizeBytes } = patches.at(-1)!.exportInfo;
-    expect(Object.keys(csv).sort()).toEqual(['orders', 'users']);
+    const { fileName, fileSizeBytes } = patches.at(-1)!.exportInfo;
+    const csv = unzipSync(file());
+    expect(Object.keys(csv).sort()).toEqual(['orders.csv', 'users.csv']);
+    expect(strFromU8(csv['orders.csv']).split('\n')).toHaveLength(4);
     expect(fileName).toMatch(/\.zip$/);
-    expect(fileSizeBytes).toBe(zipCsv(csv).length);
+    expect(fileSizeBytes).toBe(file().length);
   });
 
   it('gives the same rows for the same seed', async () => {
     const [a, b] = [setup(), setup()];
     await a.run('CSV');
     await b.run('CSV');
-    expect(a.patches.at(-1)!.exportInfo.csv).toEqual(b.patches.at(-1)!.exportInfo.csv);
+    expect(a.file()).toEqual(b.file());
+  });
+
+  it('leaves nothing behind: no temporary file, no thread, no file of a job deleted meanwhile', async () => {
+    const done = setup();
+    await done.run('SQL');
+    expect(done.stored.size).toBe(1);
+    // running, users, orders: only the last update finds it gone
+    const gone = setup({ cancelAfter: 3 });
+    await gone.run('SQL');
+    expect(gone.files.put).toHaveBeenCalled();
+    expect(gone.stored.size).toBe(0);
+    const broken = setup();
+    broken.files.put.mockRejectedValue(new Error('The bucket is away'));
+    await expect(broken.run('SQL')).rejects.toThrow('The bucket is away');
+    expect(broken.patches.at(-1)).toMatchObject({ status: 'failed' });
+    for (const { paths, ended } of [done, gone, broken]) {
+      expect(ended).toHaveBeenCalledTimes(1);
+      expect(paths.filter(existsSync)).toEqual([]);
+    }
   });
 
   it.each([0, 1, 2])('stops quietly when cancelled after %i updates, before writing to the database', async (cancelAfter) => {
@@ -147,6 +199,22 @@ describe('GenerationProcessor', () => {
       expect(patches.at(-1)).toMatchObject({ status: 'failed' });
     });
 
+    it('sends many rows in pieces, in one transaction', async () => {
+      const { run, driver } = setup({ connection: { id: 'c1', dialect: 'postgresql' } });
+      await run('DIRECT_SEED', { connectionId: 'c1', tableRowCounts: { users: 2, orders: 2_500 } });
+      const pieces = driver.executeSql.mock.calls.flat() as string[];
+      expect(pieces[0]).toContain('BEGIN;');
+      expect(pieces.at(-1)).toMatch(/COMMIT;$/);
+      expect(pieces.filter((p) => p.includes('INSERT INTO "orders"')).map((p) => p.match(/^ {2}\(/gm)!.length)).toEqual([1000, 1000, 500]);
+    });
+
+    it('stops at the piece that fails', async () => {
+      const { run, driver } = setup({ connection: { id: 'c1', dialect: 'postgresql' } });
+      driver.executeSql.mockResolvedValueOnce(undefined).mockRejectedValue(new Error('disk full'));
+      await expect(run('DIRECT_SEED', { connectionId: 'c1' })).rejects.toThrow('disk full');
+      expect(driver.executeSql).toHaveBeenCalledTimes(2);
+    });
+
     it('explains a clash with a row that is there', async () => {
       const { run, driver } = setup({ connection: { id: 'c1', dialect: 'postgresql' } });
       driver.executeSql.mockRejectedValue(new Error('duplicate key value violates unique constraint "x"'));
@@ -157,7 +225,7 @@ describe('GenerationProcessor', () => {
       const seeded = async (filled: number) => {
         const { run, driver } = setup({ connection: { id: 'c1', dialect: 'postgresql' }, filled });
         await run('DIRECT_SEED', { connectionId: 'c1' });
-        return /VALUES\n {2}\('([^']+)'/.exec(driver.executeSql.mock.calls[0][0])![1];
+        return /VALUES\n {2}\('([^']+)'/.exec(driver.executeSql.mock.calls.flat().join(''))![1];
       };
       const [empty, again, beside] = [await seeded(0), await seeded(0), await seeded(1)];
       expect(again).toBe(empty);
@@ -175,9 +243,9 @@ describe('GenerationProcessor', () => {
     });
 
     it('SQL: writes the file for the database that was asked for', async () => {
-      const { run, patches } = setup();
+      const { run, file } = setup();
       await run('SQL', { dialect: 'mysql' });
-      expect(patches.at(-1)!.exportInfo.sql).toContain('INSERT INTO `users`');
+      expect(file().toString()).toContain('INSERT INTO `users`');
     });
 
     // MySQL reads "users" as a string, not a table name, unless ANSI_QUOTES is on

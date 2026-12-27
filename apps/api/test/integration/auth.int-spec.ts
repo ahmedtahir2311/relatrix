@@ -53,13 +53,22 @@ describe('auth', () => {
     await t.call('get', '/auth/me', { token: other.token }).expect(200);
   });
 
-  it('a refresh token works once, even in parallel', async () => {
+  // The answer can get lost, and two tabs can ask at once: neither may sign anyone out
+  it('a used refresh token can be sent again', async () => {
     const { session } = await t.newUser();
     const both = await Promise.all([refresh(session.refreshToken), refresh(session.refreshToken)]);
-    expect(both.map((r) => r.status).sort()).toEqual([200, 401]);
-    const next = both.find((r) => r.status === 200)!.body.data;
-    await t.call('get', '/auth/me', { token: next.token }).expect(200);
-    await refresh(next.refreshToken).expect(200);
+    expect(both.map((r) => r.status)).toEqual([200, 200]);
+    for (const { body } of both) await t.call('get', '/auth/me', { token: body.data.token }).expect(200);
+  });
+
+  it('... until the one that follows it is used, or signed out', async () => {
+    const [a, b] = [(await t.newUser()).session, (await t.newUser()).session];
+    await refresh((await refresh(a.refreshToken).expect(200)).body.data.refreshToken).expect(200);
+    await refresh(a.refreshToken).expect(401);
+
+    const next = (await refresh(b.refreshToken).expect(200)).body.data;
+    await t.call('post', '/auth/sign-out', { token: next.token }).expect(200);
+    await refresh(b.refreshToken).expect(401);
   });
 
   it('refuses an expired access token, and an access token used to refresh', async () => {

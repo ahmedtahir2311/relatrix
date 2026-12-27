@@ -89,3 +89,6 @@ export interface DeletedResponse {
 export interface OkResponse {
   ok: true;
 }
+
+/** The highest maximum of children on a relationship. It means "any number". */
+export const MANY_CHILDREN = 10_000;

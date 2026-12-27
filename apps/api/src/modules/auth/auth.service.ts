@@ -112,14 +112,7 @@ export class AuthService {
       throw new UnauthorizedException('Invalid token type');
     }
 
-    // consumeRefreshToken reads and deletes in one command, so a token
-    // replayed in parallel is accepted once
-    const userId = await this.redis.consumeRefreshToken(payload.jti);
-    if (!userId) {
-      throw new UnauthorizedException('Refresh token has been revoked or already used');
-    }
-
-    const user = await this.users.findById(userId);
+    const user = await this.users.findById(payload.sub);
     if (!user) throw new UnauthorizedException('User no longer exists');
 
     // Issued before the last password change or reset (tokens from before
@@ -128,7 +121,11 @@ export class AuthService {
       throw new UnauthorizedException('Session has ended, sign in again');
     }
 
-    return this.startSession(user);
+    const next = crypto.randomUUID();
+    if (!(await this.redis.exchangeRefreshToken(payload.jti, next, this.refreshTtl()))) {
+      throw new UnauthorizedException('Refresh token has been revoked or already used');
+    }
+    return { user: toUser(user), ...this.signTokenPair(user, next) };
   }
 
   // ── Profile ────────────────────────────────────────────────────────────────
@@ -250,14 +247,15 @@ export class AuthService {
   // ── Helpers ────────────────────────────────────────────────────────────────
 
   private async startSession(user: UserRow): Promise<AuthSession> {
-    const tokens = await this.signTokenPair(user);
-    return { user: toUser(user), ...tokens };
+    const rtjti = crypto.randomUUID();
+    await this.redis.storeRefreshToken(rtjti, user.id, this.refreshTtl());
+    return { user: toUser(user), ...this.signTokenPair(user, rtjti) };
   }
 
-  private async signTokenPair(user: UserRow): Promise<Omit<AuthSession, 'user'>> {
+  /** rtjti: the ID of a refresh token that Redis knows already. */
+  private signTokenPair(user: UserRow, rtjti: string): Omit<AuthSession, 'user'> {
     const userId = user.id;
     const jti = crypto.randomUUID();
-    const rtjti = crypto.randomUUID();
     const ver = user.tokenVersion;
 
     // Refresh token — long-lived, accepted only by POST /auth/refresh
@@ -273,10 +271,11 @@ export class AuthService {
     const decoded = this.jwt.decode(token) as { exp: number };
     const expiresAt = new Date(decoded.exp * 1000).toISOString();
 
-    const refreshTtlSec = this.parseDurationToSeconds(env.JWT_REFRESH_EXPIRES_IN);
-    await this.redis.storeRefreshToken(rtjti, userId, refreshTtlSec);
-
     return { token, refreshToken, expiresAt };
+  }
+
+  private refreshTtl(): number {
+    return this.parseDurationToSeconds(env.JWT_REFRESH_EXPIRES_IN);
   }
 
   private parseDurationToSeconds(duration: string): number {

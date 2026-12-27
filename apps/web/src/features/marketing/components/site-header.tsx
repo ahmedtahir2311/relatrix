@@ -8,6 +8,7 @@ import { Dialog } from "radix-ui";
 import { useAuthStore } from "@/stores/auth.store";
 import { cn } from "@/lib/utils";
 import { AccountLink } from "./account-link";
+import { SiteLink } from "./site-link";
 
 const LINKS = [
   { href: "/#how", label: "How it works" },
@@ -58,7 +59,7 @@ export function SiteHeader(): React.ReactElement {
             </nav>
             <div className="flex items-center gap-1.5 md:gap-5">
               {!signedIn && (
-                <Link href="/sign-in" className="mk-underline hidden py-2 text-[15px] text-foreground/85 md:block">Sign in</Link>
+                <SiteLink href="/sign-in" className="mk-underline hidden py-2 text-[15px] text-foreground/85 md:block">Sign in</SiteLink>
               )}
               <AccountLink size="sm" />
               <Dialog.Root open={open} onOpenChange={setOpen}>
@@ -79,9 +80,9 @@ export function SiteHeader(): React.ReactElement {
                     </div>
                     <nav aria-label="Menu" className="mt-4 flex min-h-0 flex-col overflow-y-auto">
                       {[...MENU, ...(signedIn ? [] : [{ href: "/sign-in", label: "Sign in" }])].map((l) => (
-                        <Link key={l.href} href={l.href} onClick={() => setOpen(false)} className="flex min-h-13 items-center rounded-2xl px-1 text-xl active:bg-panel-3">
+                        <SiteLink key={l.href} href={l.href} onClick={() => setOpen(false)} className="flex min-h-13 items-center rounded-2xl px-1 text-xl active:bg-panel-3">
                           {l.label}
-                        </Link>
+                        </SiteLink>
                       ))}
                     </nav>
                   </Dialog.Content>

@@ -5,6 +5,7 @@ import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
 import { DrizzleModule } from './database/drizzle.module';
 import { RedisModule } from './redis/redis.module';
+import { RedisService } from './redis/redis.service';
 import { parseRedisConnection } from './redis/redis-connection';
 import { HealthModule } from './modules/health/health.module';
 import { AuthModule } from './modules/auth/auth.module';
@@ -20,7 +21,8 @@ import { McpModule } from './modules/mcp/mcp.module';
 import { LabModule } from './modules/lab/lab.module';
 import { MigrationModule } from './modules/migration/migration.module';
 import { JwtAuthGuard } from './common/auth/jwt-auth.guard';
-import { throttlerOptions } from './common/security/throttler.config';
+import { throttlers } from './common/security/throttler.config';
+import { RedisThrottlerStorage } from './common/security/redis-throttler.storage';
 import { env, isDev } from './config/env';
 
 @Module({
@@ -36,7 +38,10 @@ import { env, isDev } from './config/env';
         },
       },
     }),
-    ThrottlerModule.forRoot(throttlerOptions),
+    ThrottlerModule.forRootAsync({
+      inject: [RedisService],
+      useFactory: (redis: RedisService) => ({ throttlers, storage: new RedisThrottlerStorage(redis) }),
+    }),
     BullModule.forRoot({ connection: parseRedisConnection(env.REDIS_URL) }),
     DrizzleModule,
     RedisModule,

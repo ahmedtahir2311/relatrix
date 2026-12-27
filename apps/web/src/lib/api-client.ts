@@ -61,6 +61,14 @@ function getRefreshToken(): string | null {
 
 // ── Response: unwrap envelope + 401 retry ────────────────────────────────────
 
+/** Only these answers say that the session is over. Anything else, such as no connection, passes. */
+const SESSION_ENDED = [400, 401, 403];
+
+function toApiError(error: unknown): ApiError {
+  const { response, code, message } = error as AxiosError<{ error?: ApiError }>;
+  return response?.data?.error ?? { code: code ?? "NETWORK_ERROR", message, details: { status: response?.status } };
+}
+
 type RetryableConfig = InternalAxiosRequestConfig & { _retry?: boolean };
 
 apiClient.interceptors.response.use(
@@ -99,7 +107,7 @@ apiClient.interceptors.response.use(
           const res = await axios.post<ApiResponse<AuthSession>>(
             `${API_BASE_URL}/auth/refresh`,
             { refreshToken: storedRefreshToken },
-            { headers: { "Content-Type": "application/json" } },
+            { headers: { "Content-Type": "application/json" }, timeout: 30_000 },
           );
           const newSession = res.data.data;
           useAuthStore.getState().setSession(newSession);
@@ -107,10 +115,15 @@ apiClient.interceptors.response.use(
           originalRequest.headers.set("Authorization", `Bearer ${newSession.token}`);
           return apiClient(originalRequest);
         } catch (refreshErr) {
-          flushQueue(null, refreshErr);
-          useAuthStore.getState().clearSession();
-          if (typeof window !== "undefined") window.location.href = "/sign-in";
-          return Promise.reject(refreshErr);
+          const refreshError = toApiError(refreshErr);
+          flushQueue(null, refreshError);
+          if (SESSION_ENDED.includes((refreshErr as AxiosError).response?.status ?? 0)) {
+            useAuthStore.getState().clearSession();
+            if (typeof window !== "undefined") window.location.href = "/sign-in";
+          } else if (typeof window !== "undefined") {
+            useErrorStore.getState().push({ source: "api", error: refreshError });
+          }
+          return Promise.reject(refreshError);
         } finally {
           isRefreshing = false;
         }
@@ -118,11 +131,7 @@ apiClient.interceptors.response.use(
     }
 
     // ── Default error handling ────────────────────────────────────────────
-    const apiError: ApiError = error.response?.data?.error ?? {
-      code: error.code ?? "NETWORK_ERROR",
-      message: error.message,
-      details: { status: error.response?.status },
-    };
+    const apiError = toApiError(error);
     if (typeof window !== "undefined") {
       useErrorStore.getState().push({ source: "api", error: apiError });
     }

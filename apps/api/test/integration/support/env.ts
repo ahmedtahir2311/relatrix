@@ -1,3 +1,6 @@
+import { tmpdir } from 'os';
+import { join } from 'path';
+
 // The integration tests' own database and Redis. They default to the services
 // in infra/compose/dev.yml, but never to the databases development uses.
 process.env.DATABASE_URL =
@@ -14,4 +17,5 @@ process.env.JWT_SECRET = 'test-jwt-secret-used-only-in-integration-tests!';
 process.env.JWT_EXPIRES_IN = '15m';
 process.env.JWT_REFRESH_EXPIRES_IN = '7d';
 process.env.ENCRYPTION_KEY = 'abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890';
+process.env.FILES_DIR = join(tmpdir(), 'relatrix-test-files');
 process.env.CORS_ORIGINS = 'http://localhost:3000';

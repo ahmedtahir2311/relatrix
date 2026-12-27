@@ -21,8 +21,19 @@ Set up the API first, because its address is compiled into the web app.
    | `CORS_ORIGINS` | The web app's address, such as `https://relatrix.example.com` |
    | `WEB_APP_URL` | The same address; links in emails use it |
    | `SMTP_URL`, `EMAIL_FROM` | Your mail server |
+   | `S3_BUCKET`, or `FILES_DIR` | Where generated files go; the API doesn't start without one of them. See below |
+   | `GENERATION_MEMORY_MB` | Optional: the most memory one generation may use, 2048 by default. The largest job needs about 800 MB. Give the container more than this |
    | `SANDBOX_DATABASE_URL` | Optional: a second PostgreSQL server (15 or later), as superuser, for the Lab. Users' SQL runs on it, so keep nothing else there and give it no way into your network. Without it, only live data works in the Lab |
    | `SENTRY_DSN` | Optional: see [Error tracking](#3-error-tracking) |
+
+   Generated files go to one of these:
+
+   - **A bucket**: set `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID` and
+     `S3_SECRET_ACCESS_KEY`. Services other than AWS also need `S3_ENDPOINT`.
+     Keep the bucket private. Needed when several API containers run.
+   - **A folder**: set `FILES_DIR=/data/files` and keep it on a volume
+     (`-v relatrix-files:/data/files`), or the files are gone with the
+     container. The API runs as the user `node`, who must be able to write there.
 
 4. Apply the migrations, now and before each new version:
    `docker run --rm --env-file <env file> relatrix-api node dist/database/migrate`
@@ -45,7 +56,8 @@ Set up the API first, because its address is compiled into the web app.
 
    The build stops with a message if either of the first two is missing.
 3. Deploy, then sign up, generate some data and watch its progress move. That
-   covers the API, CORS and the WebSocket.
+   covers the API, CORS and the WebSocket. The browser's console should show no
+   `Content Security Policy` errors: pages may only talk to the addresses above.
 
 These values are compiled into the pages: after changing one, deploy again.
 

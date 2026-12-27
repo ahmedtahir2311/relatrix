@@ -1,4 +1,4 @@
-import { MAX_ROWS_PER_TABLE, type DataType } from "@relatrix/contracts";
+import { MANY_CHILDREN, type DataType } from "@relatrix/contracts";
 
 export const TABLE_COLORS: string[] = [
   "#6366f1",
@@ -42,5 +42,5 @@ export const TABLE_COLOR_NAMES: Record<string, string> = {
   "#84cc16": "Lime",
 };
 
-/** Most children one parent row can get. A table can't hold more rows than this anyway. */
-export const MAX_CHILDREN = MAX_ROWS_PER_TABLE;
+/** The highest maximum of children one parent row can get. It means "any number". */
+export const MAX_CHILDREN = MANY_CHILDREN;

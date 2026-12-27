@@ -10,7 +10,10 @@ import {
 } from './common';
 
 /** Most rows one table can get in a single job. */
-export const MAX_ROWS_PER_TABLE = 10_000;
+export const MAX_ROWS_PER_TABLE = 100_000;
+
+/** All tables of a job together. They are in memory at the same time. */
+export const MAX_ROWS_PER_JOB = 500_000;
 
 /** The languages generated names, addresses and so on can be in, by Faker's locale code. */
 export const GENERATION_LOCALES = {
@@ -40,7 +43,7 @@ export const startGenerationSchema = z
     schemaId: z.uuid('Invalid schema ID'),
     /** Table ID → row count. Tables not listed get batchSize rows. */
     tableRowCounts: z.record(z.uuid(), z.number().int().min(1).max(MAX_ROWS_PER_TABLE)).default({}),
-    batchSize: z.number().int().min(1).max(10_000).default(10),
+    batchSize: z.number().int().min(1).max(MAX_ROWS_PER_TABLE).default(10),
     exportFormat: z.enum(EXPORT_FORMATS).default('SQL'),
     /** For SQL files. DIRECT_SEED uses the connection's. */
     dialect: z.enum(DB_DIALECTS).default('postgresql'),

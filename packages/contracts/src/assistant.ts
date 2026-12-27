@@ -1,6 +1,5 @@
 import { z } from 'zod';
-import { DATA_TYPES, ON_DELETE_ACTIONS, canReference, type DataType } from './common';
-import { MAX_ROWS_PER_TABLE } from './generation';
+import { DATA_TYPES, MANY_CHILDREN, ON_DELETE_ACTIONS, canReference, type DataType } from './common';
 import { randomUuid, type NewId } from './ids';
 import type { AiProvider } from './integrations';
 import { freeSpot, layoutTables } from './layout';
@@ -222,7 +221,7 @@ function link(schema: Schema, source: Table, column: Column, to: DraftReference,
   column.defaultValue = null;
   column.fakerProvider = null;
   const single = column.isUnique || (column.isPrimaryKey && keysOf(source).length === 1);
-  const max = single ? 1 : clamp(Number.isFinite(to.maxChildren) ? to.maxChildren : 10, 1, MAX_ROWS_PER_TABLE);
+  const max = single ? 1 : clamp(Number.isFinite(to.maxChildren) ? to.maxChildren : 10, 1, MANY_CHILDREN);
   schema.relationships.push({
     id: newId(),
     schemaId: schema.id,
