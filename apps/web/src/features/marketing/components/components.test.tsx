@@ -2,13 +2,17 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { beforeEach, describe, expect, it } from "vitest";
 import { useAuthStore } from "@/stores/auth.store";
 import { session } from "@/test/fixtures";
+import { GROWTH } from "../lib/scene-data";
 import { SAMPLES } from "../lib/sample-data";
+import { AnswerKey } from "./answer-key";
 import { FlipCard } from "./flip-card";
+import { HowItWorks } from "./how-it-works";
 import { JobTimeline } from "./job-timeline";
 import { Languages } from "./languages";
 import { MotionProvider } from "./motion-provider";
 import { OrderScrubber } from "./order-scrubber";
 import { Questions } from "./questions";
+import { Rehearsal } from "./rehearsal";
 import { SiteHeader } from "./site-header";
 
 const show = (ui: React.ReactElement) => render(<MotionProvider>{ui}</MotionProvider>);
@@ -45,6 +49,56 @@ describe("header", () => {
     link.addEventListener("click", (e) => e.preventDefault());
     fireEvent.click(link);
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+});
+
+describe("how it works", () => {
+  it("has every step in words, in order, and describes the drawing once", () => {
+    show(<HowItWorks />);
+    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Draw it", "Link it", "Fill it", "Send it"]);
+    expect(screen.getByRole("img")).toHaveAccessibleName(/12 customers and 48 orders/);
+    // The place the header's link jumps to
+    expect(document.getElementById("how")).toContainElement(screen.getByRole("img"));
+  });
+
+  it("ties each order to the customer it belongs to", () => {
+    show(<HowItWorks />);
+    const { customers, orders } = SAMPLES[1];
+    const names = [...document.querySelectorAll(".mk-shop-rows:not(.is-orders) li")].map((li) => li.textContent);
+    const threads = [...document.querySelectorAll(".mk-shop-threads path")].map((p) => p.getAttribute("d")!);
+    expect(threads).toHaveLength(6);
+    threads.forEach((d, i) => {
+      const row = Number(/^M0 ([\d.]+)/.exec(d)![1]) - 0.5;
+      expect(names[row]).toBe(customers[orders[i][0] - 1][0]);
+      expect(d.endsWith(` ${i + 0.5}`)).toBe(true);
+    });
+  });
+});
+
+describe("the answer key", () => {
+  it("has the same figures on the screen and on paper, each 8% more than the last", () => {
+    show(<AnswerKey />);
+    const [screenRows, paperRows] = [...document.querySelectorAll(".mk-key-sheet ul")].map((ul) => [...ul.children].map((li) => li.textContent));
+    expect(paperRows).toEqual(screenRows);
+    expect(paperRows.at(-1)).toBe("November14,517.44");
+    for (let i = 1; i < GROWTH.length; i++) expect(GROWTH[i][1]).toBeCloseTo(GROWTH[0][1] * 1.08 ** i, 1);
+  });
+});
+
+describe("the rehearsal", () => {
+  it("draws the waits that were measured", () => {
+    show(<Rehearsal />);
+    for (const [title, longest] of [["All at once", 95], ["In small steps", 3]] as const) {
+      const lane = screen.getByRole("region", { name: title });
+      expect(lane).toHaveTextContent(`Longest wait: ${longest} milliseconds`);
+      const waits = [...lane.querySelectorAll("path")].map((p) => {
+        const [from, to] = /^M([\d.]+) .*H([\d.]+)$/.exec(p.getAttribute("d")!)!.slice(1).map(Number);
+        return to - from;
+      });
+      // No line may claim a longer wait than the one that was measured
+      expect(Math.max(...waits)).toBeLessThanOrEqual(longest);
+      if (longest > 50) expect(Math.max(...waits)).toBeGreaterThan(longest - 5);
+    }
   });
 });
 

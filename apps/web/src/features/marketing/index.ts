@@ -1,5 +1,6 @@
 import "./marketing.css";
 
+export { AnswerKey } from "./components/answer-key";
 export { Closing } from "./components/closing";
 export { Gallery } from "./components/gallery";
 export { Hero } from "./components/hero";
@@ -12,6 +13,7 @@ export { OrderScrubber } from "./components/order-scrubber";
 export { Outputs } from "./components/outputs";
 export { PageOpening } from "./components/page-opening";
 export { Questions } from "./components/questions";
+export { Rehearsal } from "./components/rehearsal";
 export { Reveal } from "./components/reveal";
 export { Safety } from "./components/safety";
 export { Showcase } from "./components/showcase";

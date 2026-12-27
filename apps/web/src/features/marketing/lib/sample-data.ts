@@ -1,6 +1,6 @@
 // Real output of the API's data engine and SQL builders for a two-table shop
 // (customers, orders), saved so the public pages need no API. To refresh it,
-// run FakerEngine and buildSQL (apps/api/src/modules) with these seeds.
+// run FakerEngine and buildSQL (packages/engine) with these seeds.
 
 export interface Sample {
   seed: number;

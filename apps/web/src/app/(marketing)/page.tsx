@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Closing, Gallery, Hero, HowItWorks, Languages, Outputs, Questions, Safety, Showcase, Threads } from "@/features/marketing";
+import { AnswerKey, Closing, Hero, HowItWorks, Outputs, Questions, Rehearsal, Safety, Showcase, Threads } from "@/features/marketing";
 
 export const metadata: Metadata = {
   title: { absolute: "Relatrix: draw a database, fill it with data that fits" },
@@ -13,9 +13,9 @@ export default function HomePage(): React.ReactElement {
       <Hero />
       <HowItWorks />
       <Showcase />
+      <AnswerKey />
       <Threads />
-      <Gallery />
-      <Languages />
+      <Rehearsal />
       <Outputs />
       <Safety />
       <Questions />

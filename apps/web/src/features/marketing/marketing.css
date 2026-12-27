@@ -210,14 +210,332 @@
   from { opacity: 0; transform: translateY(var(--from, 12px)) scale(var(--from-scale, 1)); }
 }
 
-/* ── Process rail ───────────────────────────────────────────────────────── */
+/* ── Pinned scenes ──────────────────────────────────────────────────────── */
 
-.mk-step-node {
-  border: 1.5px solid var(--border);
-  color: var(--muted-foreground);
-  transition: border-color 220ms var(--ease-ui), color 220ms var(--ease-ui);
+/* --p runs from 0 to 1 while the stage stands still (pin.tsx). A part says when
+   it moves with --at and --for; --t is then its own 0 to 1, eased out. */
+/* Thumbs scroll less far than wheels */
+.mk-pin { height: calc((var(--screens) * 0.8 + 1) * 100svh); }
+.mk-stage { position: sticky; top: 0; height: 100svh; overflow: hidden; contain: layout paint style; }
+.mk-stage [style*="--at"] {
+  --raw: clamp(0, (var(--p) - var(--at)) / var(--for), 1);
+  --t: calc(1 - (1 - var(--raw)) * (1 - var(--raw)) * (1 - var(--raw)));
 }
-.is-lit > .mk-step-node { border-color: var(--primary); color: var(--brand); }
+
+/* The words of a scene. All steps share one place and swap without both being
+   readable at once; --share is each one's part of the scroll. */
+.mk-words-steps { display: grid; margin-top: 12px; }
+.mk-words-steps > li {
+  grid-area: 1 / 1;
+  --in: clamp(0, (var(--p) - var(--i) * var(--share)) / 0.03, 1);
+  --out: clamp(0, (var(--p) - (var(--i) + 1) * var(--share) + 0.03) / 0.03, 1);
+  opacity: calc(var(--in) * (1 - var(--out)));
+  transform: translateY(calc((1 - var(--in)) * 24px - var(--out) * 24px));
+}
+.mk-words-steps > li:first-child { --in: 1; }
+.mk-words-steps > li:last-child { --out: 0; }
+
+.mk-words-rail { display: flex; gap: 8px; margin-top: clamp(16px, 3.5svh, 40px); }
+.mk-words-rail span { position: relative; height: 2px; width: 56px; overflow: hidden; border-radius: 2px; background: var(--border); }
+.mk-words-rail span::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--primary);
+  transform-origin: left;
+  transform: scaleX(clamp(0, (var(--p) - var(--i) * var(--share)) / var(--share), 1));
+}
+
+/* ── Scene: draw, link, fill, send ──────────────────────────────────────── */
+
+@property --count { syntax: "<integer>"; inherits: true; initial-value: 0; }
+
+.mk-how, .mk-key {
+  display: grid;
+  align-content: center;
+  align-items: center;
+  gap: clamp(20px, 3.5svh, 40px) 40px;
+  max-width: 1440px;
+  margin-inline: auto;
+  padding: 88px var(--gutter) 24px;
+}
+/* On a phone the picture is above the words */
+.mk-shop { order: -1; }
+.mk-how { --still: 0.74; }
+
+/* The drawing. Everything in it is sized in ems of this one size. */
+.mk-shop {
+  --plate: 46%;
+  --offset: 3em;
+  --rows: 15.6em;
+  position: relative;
+  height: 33.6em;
+  font-size: clamp(9.5px, 1.4svh, 11.5px);
+}
+/* The dots of the editor's canvas */
+.mk-shop::before {
+  content: "";
+  position: absolute;
+  inset: -2.4em;
+  background-image: radial-gradient(circle, rgb(230 232 238 / 0.16) 1px, transparent 1.4px);
+  background-size: 1.8em 1.8em;
+  -webkit-mask-image: radial-gradient(closest-side, #000 55%, transparent);
+  mask-image: radial-gradient(closest-side, #000 55%, transparent);
+}
+.mk-shop-tables {
+  /* Steps back once the files come */
+  --back: clamp(0, (var(--p) - 0.75) / 0.12, 1);
+  position: absolute;
+  inset: 0;
+  opacity: calc(1 - var(--back) * 0.72);
+  transform: translateY(calc(var(--back) * -2em)) scale(calc(1 - var(--back) * 0.1));
+}
+.mk-shop-plate {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--plate);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 1em;
+  background: var(--panel);
+  font-family: var(--font-mono), monospace;
+  opacity: var(--t);
+  transform: translateY(calc((1 - var(--t)) * 1.5em));
+}
+/* There from the start: the scene never opens on an empty stage */
+.mk-shop-plate.is-customers, .is-customers [data-key="primary"] { --t: 1 !important; }
+.mk-shop-plate.is-orders { top: var(--offset); left: auto; right: 0; }
+.mk-shop-plate p {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 3em;
+  padding: 0 1.1em;
+  background: color-mix(in srgb, var(--color) 16%, transparent);
+  font-weight: 600;
+}
+.mk-shop-count {
+  --count: calc(var(--total) * clamp(0, (var(--p) - 0.46) / 0.26, 1));
+  counter-reset: rows var(--count);
+  color: var(--muted-foreground);
+  font-weight: 400;
+  opacity: clamp(0, (var(--p) - 0.46) / 0.02, 1);
+}
+.mk-shop-count::after { content: counter(rows); }
+.mk-shop-plate div {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  height: 2.8em;
+  padding: 0 1.1em;
+  border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  opacity: var(--t);
+  transform: translateX(calc((1 - var(--t)) * -1em));
+}
+.mk-shop-plate svg { flex: none; width: 0.95em; height: 0.95em; opacity: 0; }
+.mk-shop-plate [data-key="primary"] svg { opacity: 1; color: var(--warn); }
+/* It becomes a foreign key when the link arrives */
+.mk-shop-plate [data-key="foreign"] svg { opacity: clamp(0, (var(--p) - 0.38) / 0.03, 1); color: var(--info); }
+.mk-shop-plate span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-shop-plate p span { flex: none; }
+.mk-shop-plate small { display: none; color: var(--muted-foreground); font-size: 0.88em; }
+
+.mk-shop-link path, .mk-shop-threads path {
+  stroke: var(--primary);
+  stroke-width: 2;
+  stroke-dasharray: 1;
+  stroke-dashoffset: calc(1 - var(--t));
+  /* A line of no length would still show a dot */
+  opacity: clamp(0, var(--raw) * 50, 1);
+}
+.mk-shop svg.mk-shop-link, .mk-shop svg.mk-shop-threads { position: absolute; left: var(--plate); width: calc(100% - 2 * var(--plate)); overflow: visible; }
+/* From the middle of customers.id to the middle of orders.customer_id */
+.mk-shop-link { top: 4.4em; height: calc(var(--offset) + 2.8em); }
+.mk-shop-threads { top: calc(var(--rows) + var(--offset)); height: 15em; }
+.mk-shop-threads path { stroke-width: 1.4; stroke-opacity: 0.75; }
+
+.mk-shop-rows { position: absolute; top: calc(var(--rows) + var(--offset)); left: 0; width: var(--plate); }
+.mk-shop-rows.is-orders { left: auto; right: 0; }
+.mk-shop-rows li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1em;
+  height: 2.5em;
+  padding: 0 1.1em;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  font-size: 1em;
+  opacity: var(--t);
+  transform: translateY(calc((1 - var(--t)) * -1.4em));
+}
+.mk-shop-rows li span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-shop-rows li span + span { font-family: var(--font-mono), monospace; font-variant-numeric: tabular-nums; }
+
+.mk-shop-files { position: absolute; inset: auto 0 1em; display: grid; grid-template-columns: 1fr 1fr; gap: 1.2em; }
+.mk-shop-files li {
+  min-width: 0;
+  height: 10.5em;
+  padding: 1.1em 1.3em;
+  overflow: hidden;
+  border: 1px solid rgb(230 232 238 / 0.08);
+  border-radius: 1.2em;
+  background: var(--panel-3);
+  box-shadow: var(--paper-shadow);
+  opacity: clamp(0, var(--raw) * 4, 1);
+  transform: translateY(calc((1 - var(--t)) * 9em));
+}
+.mk-shop-files strong { font-weight: 500; font-size: 1.15em; }
+.mk-shop-files pre { margin-top: 0.7em; color: var(--muted-foreground); font-size: 0.95em; line-height: 1.6; }
+.mk-shop-files .is-database { display: flex; flex-direction: column; justify-content: space-between; background: var(--primary-strong); color: white; }
+.mk-shop-files .is-database svg { width: 2.4em; height: 2.4em; }
+.mk-shop-files .is-database span { font-size: 1.15em; line-height: 1.35; }
+
+@media (min-width: 1024px) {
+  .mk-pin { height: calc((var(--screens) + 1) * 100svh); }
+  .mk-how { grid-template-columns: 5fr 7fr; padding-top: 72px; }
+  .mk-shop { order: 0; font-size: clamp(12px, 1.95svh, 17px); }
+  .mk-shop-plate small { display: block; }
+}
+
+/* ── Scene: the answer key ──────────────────────────────────────────────── */
+
+.mk-key-picture { position: relative; font-size: clamp(9.5px, 1.45svh, 12.5px); }
+.mk-key-sheet { padding: 2.4em 2.6em 2em; border: 1px solid var(--border); border-radius: 1.4em; background: var(--panel); }
+.mk-key-title { display: flex; justify-content: space-between; align-items: baseline; gap: 1.5em; height: 3em; }
+.mk-key-title span:first-child { font-size: 1.1em; }
+.mk-key-title span:last-child { flex: none; color: var(--brand); }
+.mk-key-sheet li {
+  display: grid;
+  grid-template-columns: 6.2em 1fr 6.4em 1.8em;
+  align-items: center;
+  gap: 1.1em;
+  height: 3.3em;
+  border-top: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+}
+.mk-key-sheet li > span:nth-of-type(2) { font-family: var(--font-mono), monospace; text-align: right; font-variant-numeric: tabular-nums; opacity: var(--t); }
+.mk-key-sheet i { height: 1.3em; border-radius: 0.3em; background: var(--primary); transform-origin: left; transform: scaleX(calc(var(--of) * var(--t))); }
+
+/* The paper comes over the screen from the top, as out of a printer */
+.mk-key-picture { --print: clamp(0, (var(--p) - 0.5) / 0.17, 1); }
+.mk-key-sheet.is-printed {
+  position: absolute;
+  inset: 0;
+  border-color: transparent;
+  background: var(--foreground);
+  color: var(--background);
+  clip-path: inset(0 0 calc((1 - var(--print)) * 100%) 0 round 0.6em);
+}
+.mk-key-sheet.is-printed .mk-key-title span:first-child { font-family: var(--font-newsreader), Georgia, serif; font-style: italic; font-size: clamp(1.25em, 1.6vw, 1.55em); line-height: 1.05; }
+.mk-key-sheet.is-printed .mk-key-title span:last-child { color: color-mix(in srgb, var(--background) 62%, transparent); }
+.mk-key-sheet.is-printed i { height: 0.5em; background: color-mix(in srgb, var(--background) 26%, transparent); }
+.mk-key-sheet svg { width: 1.8em; height: 1.8em; }
+.mk-key-sheet svg path {
+  stroke: var(--primary-strong);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: calc(1 - var(--t));
+  opacity: clamp(0, var(--raw) * 50, 1);
+}
+/* The edge that prints */
+.mk-key-head {
+  position: absolute;
+  inset: 0 -1em;
+  opacity: calc(clamp(0, var(--print) * 40, 1) * clamp(0, (1 - var(--print)) * 40, 1));
+  transform: translateY(calc(var(--print) * 100%));
+}
+.mk-key-head::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; border-radius: 3px; background: var(--brand); box-shadow: 0 8px 24px 2px rgb(4 5 9 / 0.6); }
+
+@media (min-width: 1024px) {
+  .mk-key { grid-template-columns: 7fr 5fr; gap: 72px; padding-top: 72px; }
+  .mk-key-picture { font-size: clamp(12px, 1.85svh, 16.5px); }
+}
+
+/* ── Scene: the rehearsal ───────────────────────────────────────────────── */
+
+.mk-rehearsal {
+  /* The clock both lanes share. It has run out a little before the end, so
+     that the outcome can be read. */
+  --clock: clamp(0, (var(--p) - 0.04) / 0.86, 1);
+  display: grid;
+  align-content: center;
+  gap: clamp(18px, 4.2svh, 52px);
+  max-width: 1440px;
+  margin-inline: auto;
+  padding: 88px var(--gutter) 24px;
+}
+.mk-rehearsal-words { display: grid; gap: 12px 40px; }
+.mk-rehearsal-words p { line-height: 1.5; }
+.mk-lanes { display: grid; gap: clamp(14px, 3svh, 34px); }
+.mk-lane header { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+.mk-lane h3 { font-size: 17px; font-weight: 500; }
+.mk-lane header p { color: var(--muted-foreground); font-size: 15px; }
+.mk-lane-count {
+  --count: calc(var(--longest) * clamp(0, var(--clock) / var(--reached), 1));
+  counter-reset: wait var(--count);
+  margin-left: 6px;
+  color: var(--warn);
+  font-size: 22px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.is-calm .mk-lane-count { color: var(--success); }
+.mk-lane-count::after { content: counter(wait) " ms"; }
+
+.mk-lane-steps { position: relative; height: 30px; margin-top: 10px; }
+.mk-lane-steps li {
+  position: absolute;
+  inset-block: 0;
+  min-width: 3px;
+  border-right: 2px solid var(--background);
+  border-radius: 6px;
+  background: var(--panel-3);
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 30px;
+  overflow: hidden;
+  white-space: nowrap;
+  container-type: inline-size;
+}
+.mk-lane-steps li span:not(.sr-only) { padding-inline: 10px; }
+/* Better no label than half of one; it is still read out */
+@container (max-width: 122px) { .mk-lane-steps li span { opacity: 0; } }
+.mk-lane-steps [data-blocks] { background: color-mix(in srgb, var(--warn) 24%, var(--panel)); color: var(--foreground); }
+
+.mk-lane svg { display: block; width: 100%; height: clamp(60px, 10.5svh, 140px); margin-top: 8px; overflow: visible; }
+.mk-lane svg path { stroke: var(--muted-foreground); stroke-width: 3.5; stroke-linecap: round; }
+.mk-lane svg [data-waits] { stroke: var(--warn); stroke-width: 2.5; }
+/* Nothing right of now has happened yet. A little room for the round ends. */
+.mk-lane svg, .mk-lane-steps { clip-path: inset(-6px calc((1 - var(--clock)) * 100% - 4px) -6px -6px); }
+.mk-lanes-note { max-width: 92ch; color: var(--muted-foreground); font-size: 12.5px; line-height: 1.5; text-wrap: pretty; }
+
+@media (min-width: 1024px) {
+  .mk-rehearsal { padding-top: 88px; }
+  .mk-rehearsal-words { grid-template-columns: 7fr 5fr; align-items: end; }
+}
+
+/* Phones with the browser's bars showing, such as an iPhone */
+@media (max-width: 1023px) and (max-height: 740px) {
+  .mk-how, .mk-key, .mk-rehearsal { padding-top: 80px; padding-bottom: 10px; row-gap: 16px; }
+  .mk-words-rail, .mk-rehearsal-words p { display: none; }
+  .mk-words-steps { margin-top: 6px; }
+  .mk-words-steps h3 { font-size: 2.3rem; }
+  .mk-words-steps p { margin-top: 6px; font-size: 15px; line-height: 1.5; }
+}
+
+/* Nothing pinned: each picture as it ends up, and all the words */
+@media (prefers-reduced-motion: reduce), (scripting: none), (max-height: 600px) {
+  .mk-pin { height: auto; }
+  .mk-stage { position: static; height: auto; --p: var(--still, 1) !important; }
+  .mk-how, .mk-key, .mk-rehearsal { padding-block: var(--section); }
+  .mk-words-steps { gap: 36px; }
+  .mk-words-steps > li { grid-area: auto; opacity: 1; transform: none; }
+  .mk-words-steps h3 { font-size: 2rem; }
+  .mk-words-rail { display: none; }
+  [data-thread] { stroke-dasharray: none !important; }
+}
 
 /* ── Drawer ─────────────────────────────────────────────────────────────── */
 
@@ -296,4 +614,7 @@
 /* Reduced motion: globals.css ends every CSS animation at once, and Motion only fades */
 @media (prefers-reduced-motion: reduce) {
   .mk-print, .mk-print:hover { transform: none; }
+  /* Here, not in the components: the server can't know, and would send other styles */
+  [data-parallax] { transform: none !important; }
+  [data-threads] { clip-path: none !important; }
 }

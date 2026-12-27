@@ -4,6 +4,7 @@ const OUTPUTS = [
   { name: "SQL", text: "INSERT statements for PostgreSQL or MySQL, in an order the database accepts." },
   { name: "CSV", text: "One file for each table, ready for a spreadsheet or a COPY." },
   { name: "JSON", text: "Every table in one file, for fixtures and mock APIs." },
+  { name: "A recipe", text: "One small file for your repository. It gives every teammate, and every CI run, the same rows." },
   { name: "Your database", text: "Rows go straight into a connected database while you watch the progress." },
   { name: "A migration", text: "New tables as a file, or created for you. Tables you already have are changed in place, and keep their rows." },
 ];

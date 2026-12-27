@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { useReducedMotion, useScroll, useTransform } from "motion/react";
+import { useScroll, useTransform } from "motion/react";
 import * as m from "motion/react-m";
 import { SAMPLES } from "../lib/sample-data";
 
@@ -17,9 +17,8 @@ const customerX = (i: number): number => ((i + 0.5) / customers.length) * W;
 /** Every order of the sample shop, tied to its customer. The lines are the actual foreign keys. */
 export function Threads(): React.ReactElement {
   const ref = useRef<HTMLDivElement>(null);
-  const reduce = useReducedMotion();
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start 85%", "end 75%"] });
-  const clipPath = useTransform(scrollYProgress, [0, 1], reduce ? ["inset(0 0 0% 0)", "inset(0 0 0% 0)"] : ["inset(0 0 100% 0)", "inset(0 0 0% 0)"]);
+  const clipPath = useTransform(scrollYProgress, [0, 1], ["inset(0 0 100% 0)", "inset(0 0 0% 0)"]);
   const [name] = customers[shown];
 
   return (

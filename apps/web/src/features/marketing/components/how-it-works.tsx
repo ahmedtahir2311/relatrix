@@ -1,66 +1,94 @@
-"use client";
-
-import { useRef, useState } from "react";
-import { useMotionValueEvent, useReducedMotion, useScroll } from "motion/react";
-import * as m from "motion/react-m";
-import { cn } from "@/lib/utils";
-import { Reveal } from "./reveal";
+import type { CSSProperties } from "react";
+import { Database, KeyRound, Link2 } from "lucide-react";
+import { SAMPLES } from "../lib/sample-data";
+import { CUSTOMERS, ORDERS, money } from "../lib/shop";
+import { Pin } from "./pin";
+import { SceneWords, during } from "./scene-words";
+import type { PlateColumn } from "./table-plate";
 
 const STEPS = [
-  {
-    title: "Draw it",
-    text: "Add tables and columns on a canvas. Already have one? Import it from your database, or paste the CREATE TABLE statements.",
-  },
-  {
-    title: "Link it",
-    text: "Drag from one column to another to relate two tables. Relatrix checks the schema as you go and tells you what won’t work.",
-  },
-  {
-    title: "Fill it",
-    text: "Choose how many rows each table gets, up to 10,000. Orders come after sign-ups, totals add up, and a few customers buy the most.",
-  },
-  {
-    title: "Send it",
-    text: "Download SQL, CSV or JSON. Or connect a database, and Relatrix creates the tables and inserts the rows for you.",
-  },
+  { title: "Draw it", text: "Add tables and columns on a canvas. Already have one? Import it from your database, or paste the CREATE TABLE statements." },
+  { title: "Link it", text: "Drag from one column to another to relate two tables. Relatrix checks the schema as you go and tells you what won’t work." },
+  { title: "Fill it", text: "Choose how many rows each table gets, up to 10,000. Orders come after sign-ups, totals add up, and a few customers buy the most." },
+  { title: "Send it", text: "Download SQL, CSV or JSON. Or connect a database, and Relatrix creates the tables and inserts the rows for you." },
 ];
 
-export function HowItWorks(): React.ReactElement {
-  const list = useRef<HTMLOListElement>(null);
-  const reduce = useReducedMotion();
-  const [lit, setLit] = useState(1);
-  const { scrollYProgress } = useScroll({ target: list, offset: ["start 70%", "end 65%"] });
-  // Each step lights up as the line reaches its number
-  useMotionValueEvent(scrollYProgress, "change", (p) => setLit(1 + Math.min(STEPS.length - 1, Math.floor(p * STEPS.length + 0.02))));
-  const shown = reduce ? STEPS.length : lit;
+const { customers, orders } = SAMPLES[1];
+const SHOWN = 6;
+const shownOrders = orders.slice(0, SHOWN);
+/** The customers of those orders, so that every thread has both its ends in view. */
+const shownCustomers = [...new Set(shownOrders.map(([c]) => c))].sort((a, b) => a - b);
 
+/** One shop, drawn, linked, filled and sent while the page stands still. */
+export function HowItWorks(): React.ReactElement {
+  const [firstCustomer, firstTotal] = orders[0];
   return (
-    <section id="how" className="mx-auto grid max-w-[1440px] gap-x-10 gap-y-14 px-(--gutter) py-(--section) lg:grid-cols-12">
-      <div className="lg:col-span-5">
-        <Reveal className="lg:sticky lg:top-36">
-          <h2 className="mk-display max-w-[11ch] text-[clamp(2.4rem,4.6vw,4.25rem)]">
-            From a drawing <em>to a working database</em>
-          </h2>
-        </Reveal>
-      </div>
-      <div className="relative lg:col-span-6 lg:col-start-7">
-        <div aria-hidden="true" className="absolute top-6 bottom-24 left-[23px] w-0.5 bg-border">
-          <m.div className="h-full origin-top bg-primary" style={{ scaleY: reduce ? 1 : scrollYProgress }} />
+    <Pin id="how" screens={3} className="mk-how">
+      <SceneWords heading="From a drawing to a working database" steps={STEPS} />
+
+      <div
+        role="img"
+        aria-label={`Two tables, customers and orders. A link joins them, ${customers.length} customers and ${orders.length} orders fill in, and the result leaves as SQL, CSV, JSON or rows in a database.`}
+        className="mk-shop"
+      >
+        <div className="mk-shop-tables">
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="mk-shop-link" fill="none">
+            <path pathLength={1} d="M0 0 C 60 0, 40 100, 100 100" vectorEffect="non-scaling-stroke" style={during(0.27, 0.13)} />
+          </svg>
+          <Plate name="customers" color="#6366f1" columns={CUSTOMERS} total={customers.length} at={0} />
+          <Plate name="orders" color="#22c55e" columns={ORDERS} total={orders.length} at={0.1} />
+
+          <svg viewBox={`0 0 100 ${SHOWN}`} preserveAspectRatio="none" className="mk-shop-threads" fill="none">
+            {shownOrders.map(([c], i) => {
+              const from = shownCustomers.indexOf(c) + 0.5;
+              return <path key={i} pathLength={1} d={`M0 ${from} C 60 ${from}, 40 ${i + 0.5}, 100 ${i + 0.5}`} vectorEffect="non-scaling-stroke" style={during(0.53 + i * 0.03, 0.05)} />;
+            })}
+          </svg>
+          <ul className="mk-shop-rows">
+            {shownCustomers.map((c, i) => <li key={c} style={during(0.46 + i * 0.012, 0.05)}><span>{customers[c - 1][0]}</span></li>)}
+          </ul>
+          <ul className="mk-shop-rows is-orders">
+            {shownOrders.map(([, total], i) => (
+              <li key={i} style={during(0.51 + i * 0.03, 0.05)}><span>Order {i + 1}</span><span>{money(total)}</span></li>
+            ))}
+          </ul>
         </div>
-        <ol ref={list} className="relative space-y-14 lg:space-y-20">
-          {STEPS.map((s, i) => (
-            <li key={s.title} className={cn("flex gap-6 sm:gap-9", i < shown && "is-lit")}>
-              <span aria-hidden="true" className="mk-step-node grid size-12 shrink-0 place-items-center rounded-full bg-background text-lg tabular-nums">
-                {i + 1}
-              </span>
-              <Reveal>
-                <h3 className="mk-display text-[clamp(1.9rem,2.8vw,2.6rem)]">{s.title}</h3>
-                <p className="mt-3 max-w-[48ch] text-lg text-pretty text-muted-foreground">{s.text}</p>
-              </Reveal>
-            </li>
-          ))}
-        </ol>
+
+        <ul className="mk-shop-files">
+          <File name="shop.sql" at={0.78}>{`INSERT INTO "orders"\n("id", "customer_id", …)\nVALUES (1, ${firstCustomer}, …)`}</File>
+          <File name="orders.csv" at={0.82}>{`id,customer_id,total,…\n1,${firstCustomer},${money(firstTotal)},…\n2,${orders[1][0]},${money(orders[1][1])},…`}</File>
+          <File name="shop.json" at={0.86}>{`{ "orders": [\n  { "id": 1,\n    "customer_id": ${firstCustomer}, …`}</File>
+          <li style={during(0.9, 0.07)} className="is-database">
+            <Database aria-hidden="true" strokeWidth={1.4} />
+            <span>Or straight into your database</span>
+          </li>
+        </ul>
       </div>
-    </section>
+    </Pin>
+  );
+}
+
+/** A table whose columns arrive one by one. The numbers are ems, so the drawing scales as a whole. */
+function Plate({ name, color, columns, total, at }: { name: string; color: string; columns: PlateColumn[]; total: number; at: number }): React.ReactElement {
+  return (
+    <div translate="no" className={`mk-shop-plate is-${name}`} style={{ ...during(at, 0.04), "--color": color, "--total": total } as CSSProperties}>
+      <p>{name}<span className="mk-shop-count" /></p>
+      {columns.map((c, i) => (
+        <div key={c.name} style={during(at + 0.03 + i * 0.022, 0.05)} data-key={c.key}>
+          {c.key === "primary" ? <KeyRound aria-hidden="true" /> : <Link2 aria-hidden="true" />}
+          <span>{c.name}</span>
+          <small>{c.type}</small>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function File({ name, at, children }: { name: string; at: number; children: string }): React.ReactElement {
+  return (
+    <li translate="no" style={during(at, 0.07)}>
+      <strong>{name}</strong>
+      <pre>{children}</pre>
+    </li>
   );
 }
