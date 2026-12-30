@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useInView, useReducedMotion } from "motion/react";
+import { useInView } from "motion/react";
+import { useLessMotion } from "../lib/use-less-motion";
 import { FIRST_ROWS, TERMINAL } from "../lib/findings-data";
 import { Choice } from "./choice";
+import { useStep } from "./held-feature";
 
 const LINES = TERMINAL.flatMap(({ command, output }) => [{ text: command, typed: true }, ...output.map((text) => ({ text, typed: false }))]);
 const PLACES = [{ value: 0, label: "You" }, { value: 1, label: "Teammate" }, { value: 2, label: "CI" }];
@@ -12,10 +14,19 @@ const PROMPTS = ["~/shop $", "sam@studio:~/shop $", "runner:/work/shop $"];
 /** The command, wherever it runs: the prompt changes, the rows don't. */
 export function RecipeRun(): React.ReactElement {
   const ref = useRef<HTMLDivElement>(null);
-  const reduce = useReducedMotion();
+  const reduce = useLessMotion();
   const seen = useInView(ref, { once: true, amount: 0.4 });
   const [place, setPlace] = useState(0);
   const [shown, setShown] = useState(0);
+  const step = useStep();
+  const [reached, setReached] = useState<number | null>(null);
+  if (step !== reached) {
+    setReached(step);
+    if (step !== null && step !== place) {
+      setPlace(step);
+      setShown(0);
+    }
+  }
   const lines = reduce ? LINES.length : shown;
 
   useEffect(() => {

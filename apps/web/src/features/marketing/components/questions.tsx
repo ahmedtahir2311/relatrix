@@ -6,12 +6,15 @@ import { cn } from "@/lib/utils";
 import { Reveal } from "./reveal";
 
 const QUESTIONS: Array<{ q: string; a: string; more?: { href: string; label: string } }> = [
+  { q: "What does it cost?", a: "Nothing. Relatrix is open source under the MIT license, and every feature is in the repository. If it helps you, you can sponsor the work on GitHub.", more: { href: "/open-source", label: "What open source means here" } },
   { q: "Do I need a database to use it?", a: "No. You can draw a schema, generate data and download everything as files. Connect a database only if you want Relatrix to create the tables or insert the rows for you." },
   { q: "Can it change tables I already have?", a: "Yes. Relatrix compares your design with the database, lists every change and marks the ones that can fail or delete data. Nothing runs until you have seen the SQL, and it never drops a table that was not in your design.", more: { href: "/database-changes", label: "How changes work" } },
   { q: "PostgreSQL or MySQL?", a: "Both, for drawing, data, imports and changes. Rehearsals and the check on who can see whose rows are for PostgreSQL only, and queries are always timed on PostgreSQL.", more: { href: "/find-problems", label: "What gets tested" } },
   { q: "Is any of the data real?", a: "No. Names, emails and addresses are made up by a data generator. One could match a real person by chance, so don’t send email to the addresses." },
   { q: "Can I get the same data twice?", a: "Yes. Save it as a recipe, and the same file gives the same rows on any computer, on any day.", more: { href: "/teams", label: "Recipes for a team" } },
-  { q: "Is it finished?", a: "It’s an early version, 0.1. Everything on this page works today. The command that fills a database from a recipe is not on npm yet." },
+  { q: "Can I run it myself?", a: "Yes. You need Docker, Node and pnpm on your computer, or a server for your team. There is also a demo mode that runs in the browser alone.", more: { href: "/self-hosting", label: "How to run it" } },
+  { q: "Does it send my schema to an AI?", a: "Only when you ask. You add your own key from Anthropic or OpenAI, and it gets a description you typed, or the names and types of tables and columns. It never gets rows.", more: { href: "/coding-assistants", label: "What AI can and can’t do" } },
+  { q: "Is it finished?", a: "It’s an early version, 0.1. Everything on this page works today. The command that fills a database from a recipe is not on npm yet, so it runs from the repository." },
 ];
 
 export function Questions(): React.ReactElement {

@@ -219,7 +219,7 @@ Done December 2026. "Export" in the editor's menu, and `relatrix code`.
 | Language of generated data             | `done`                                                                                                |
 | CI on every pull request               | `done`; starts with the first push                                                                    |
 | Container images for both apps         | `done`, in `infra/docker/`                                                                            |
-| Public pages                           | `done`: home, schema designer, test data, security. Pricing, privacy and terms need content           |
+| Public pages                           | `done`: 13 pages, listed in `apps/web/src/app/sitemap.ts`. Privacy and terms need content             |
 | Hosting the web app                    | Netlify, set up in `apps/web/netlify.toml`; not deployed yet. See [deploying](../guides/deploying.md) |
 | Hosting the API                        | Open: needs a host that runs Docker, PostgreSQL and Redis                                             |
 | Error tracking                         | `done` with Sentry; needs a DSN for each app                                                          |

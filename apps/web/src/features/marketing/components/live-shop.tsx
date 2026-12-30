@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Pause, Play } from "lucide-react";
-import { useInView, useReducedMotion } from "motion/react";
+import { useInView } from "motion/react";
+import { useLessMotion } from "../lib/use-less-motion";
 import { LIVE } from "../lib/examples-data";
 
 const SHOWN = 7;
@@ -13,7 +14,7 @@ const time = (minute: number): string => `${String(7 + Math.floor(minute / 60)).
 /** A Friday of a live run, event by event. It waits while nobody looks, and can be paused. */
 export function LiveShop(): React.ReactElement {
   const ref = useRef<HTMLDivElement>(null);
-  const reduce = useReducedMotion();
+  const reduce = useLessMotion();
   const inView = useInView(ref, { amount: 0.3 });
   const [at, setAt] = useState(SHOWN);
   // Null until someone decides: then it plays, unless they ask for less motion

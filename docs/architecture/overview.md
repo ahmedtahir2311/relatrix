@@ -71,12 +71,12 @@ the public pages and has no API module.
 
 | Group | Pages | Notes |
 | --- | --- | --- |
-| `(marketing)` | `/`, `/schema-designer`, `/test-data`, `/database-changes`, `/find-problems`, `/examples`, `/teams`, `/security` | Static and indexed. Never calls the API. Reads the stored session only to offer the dashboard to someone signed in. |
+| `(marketing)` | `/`, `/features`, `/schema-designer`, `/import-export`, `/test-data`, `/database-changes`, `/find-problems`, `/coding-assistants`, `/examples`, `/teams`, `/open-source`, `/self-hosting`, `/security` | Static and indexed. Never calls the API. Reads the stored session only to offer the dashboard to someone signed in. |
 | `(product)` | `/dashboard`, the other app pages and the sign-in pages | Wrapped in `Providers`; not indexed. `(app)` inside it needs a session. |
 
 The sample rows and SQL on the public pages came from the real generator.
 If its output changes, make them again
-(`features/marketing/lib/`: `sample-data.ts`, `scene-data.ts`, `examples-data.ts`, `findings-data.ts`).
+(`features/marketing/lib/`: `sample-data.ts`, `scene-data.ts`, `examples-data.ts`, `findings-data.ts`, `code-data.ts`, `receipt.ts`).
 
 ## A request, end to end
 

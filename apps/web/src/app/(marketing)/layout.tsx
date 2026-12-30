@@ -13,7 +13,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
     <div className={`marketing ${newsreader.variable}`}>
       {/* Content that fades in on scroll starts hidden; without JavaScript, show it */}
       <noscript>
-        <style>{"[data-reveal],[data-threads]{opacity:1!important;transform:none!important;clip-path:none!important}.mk-answer{grid-template-rows:1fr!important;opacity:1!important;visibility:visible!important}"}</style>
+        <style>{"[data-reveal],[data-threads],[data-thread],[data-parallax]{opacity:1!important;transform:none!important;clip-path:none!important}.mk-answer{grid-template-rows:1fr!important;opacity:1!important;visibility:visible!important}"}</style>
       </noscript>
       <a
         href="#content"

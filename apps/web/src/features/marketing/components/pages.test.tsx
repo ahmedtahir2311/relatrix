@@ -1,12 +1,15 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EXAMPLES, LIVE } from "../lib/examples-data";
-import { CHANGES, CODE, DIFFICULT, QUERIES } from "../lib/findings-data";
+import { CHANGES, DIFFICULT, QUERIES } from "../lib/findings-data";
 import { SAMPLES } from "../lib/sample-data";
 import { ChangeList } from "./change-list";
-import { CodeFiles } from "./code-files";
+import { CodeTabs } from "./code-tabs";
 import { DifficultValues } from "./difficult-values";
 import { Examples } from "./examples";
+import { EXPORTS } from "../lib/code-data";
+import { HeldFeature, Step } from "./held-feature";
+import { KeyLimits } from "./key-limits";
 import { LiveShop } from "./live-shop";
 import { MotionProvider } from "./motion-provider";
 import { Outputs } from "./outputs";
@@ -172,10 +175,87 @@ it("recipe: prints line by line, and starts again on another computer", async ()
   expect(terminal).toHaveTextContent("runner:/work/shop $ relatrix seed relatrix.json");
 });
 
-it("code: switches between the two tools", () => {
-  show(<CodeFiles />);
-  expect(document.querySelector("pre")!.textContent).toBe(CODE.prisma.text);
-  fireEvent.click(screen.getByRole("radio", { name: "Drizzle" }));
-  expect(document.querySelector("pre")!.textContent).toBe(CODE.drizzle.text);
-  expect(screen.getByText("schema.ts")).toBeInTheDocument();
+it("code: shows one form at a time, with its file", () => {
+  show(<CodeTabs label="Format" items={EXPORTS} />);
+  for (const { name, file, text } of EXPORTS) {
+    fireEvent.click(button(name));
+    expect(document.querySelector("pre")!.textContent).toBe(text);
+    expect(screen.getByLabelText(`${name}: ${file}`)).toBeInTheDocument();
+  }
+});
+
+describe("a key's limits", () => {
+  const limit = (name: string) => screen.getByRole("switch", { name });
+  const offered = () => screen.getByText(/^The assistant is offered/).textContent;
+
+  it("offers only the tools that are allowed", () => {
+    show(<KeyLimits />);
+    expect(offered()).toContain("3 of 6");
+    fireEvent.click(limit("Propose changes"));
+    expect(offered()).toContain("2 of 6");
+    expect(screen.getByText("propose_change").parentElement).toHaveTextContent("Not offered");
+  });
+
+  it("can't fill a database without making data", () => {
+    show(<KeyLimits />);
+    fireEvent.click(limit("Fill the test database"));
+    expect(limit("Generate data")).toBeChecked();
+    expect(offered()).toContain("6 of 6");
+    fireEvent.click(limit("Generate data"));
+    expect(limit("Fill the test database")).not.toBeChecked();
+  });
+});
+
+describe("held features", () => {
+  /** The same thing with the scroll at another step. */
+  const at = (step: number | null, ui: React.ReactElement) => <MotionProvider><Step value={step}>{ui}</Step></MotionProvider>;
+
+  it("adds rows and then the index as the page scrolls, and back again", () => {
+    const { rerender } = render(at(0, <QueryGrowth />));
+    const slow = () => screen.getAllByRole("listitem")[0];
+    [...QUERIES[0].ms, QUERIES[0].withIndex].forEach((ms, step) => {
+      rerender(at(step, <QueryGrowth />));
+      expect(slow()).toHaveTextContent(`${ms} ms`);
+    });
+    rerender(at(1, <QueryGrowth />));
+    expect(slow()).toHaveTextContent(`${QUERIES[0].ms[1]} ms`);
+  });
+
+  it("leaves a choice alone until the next step", () => {
+    const { rerender } = render(at(0, <TenantWall />));
+    fireEvent.click(screen.getByRole("radio", { name: "With the fix" }));
+    rerender(at(0, <TenantWall />));
+    expect(screen.getByText("No way in")).toBeInTheDocument();
+    rerender(at(1, <TenantWall />));
+    rerender(at(0, <TenantWall />));
+    expect(screen.getByText(/^16 ways into/)).toBeInTheDocument();
+  });
+
+  it("starts from the beginning where the page holds still, and from the outcome where it doesn't", () => {
+    const query = (matches: boolean) => vi.stubGlobal("matchMedia", () => ({ matches, addEventListener() {}, removeEventListener() {} }));
+    const ui = <HeldFeature title="Growth" text="" steps={4}><QueryGrowth /></HeldFeature>;
+    query(true);
+    const { unmount } = show(ui);
+    expect(screen.getByText("On 5,000 rows")).toBeInTheDocument();
+    unmount();
+    query(false);
+    show(ui);
+    expect(screen.getByText("On 500,000 rows")).toBeInTheDocument();
+  });
+});
+
+it("live shop: the server and a browser that wants less motion draw the same at first", async () => {
+  const { renderToString } = await import("react-dom/server");
+  const { hydrateRoot } = await import("react-dom/client");
+  vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
+  const ui = <MotionProvider><LiveShop /></MotionProvider>;
+  const place = document.body.appendChild(document.createElement("div"));
+  place.innerHTML = renderToString(ui);
+  expect(place).toHaveTextContent("Pause");
+  const complaints = vi.fn();
+  const root = await act(async () => hydrateRoot(place, ui, { onRecoverableError: complaints }));
+  expect(complaints).not.toHaveBeenCalled();
+  expect(place).toHaveTextContent("Play");
+  act(() => root.unmount());
+  place.remove();
 });

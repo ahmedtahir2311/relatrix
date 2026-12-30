@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { SCHEMA_TEMPLATES, type SchemaTemplate } from "@relatrix/contracts";
 import { cn } from "@/lib/utils";
 import { EXAMPLES, type ExampleTable } from "../lib/examples-data";
+import { Reveal } from "./reveal";
 
 const NAMES = Object.keys(EXAMPLES) as SchemaTemplate[];
 const COLORS = ["#6366f1", "#22c55e", "#f59e0b", "#8b5cf6", "#06b6d4", "#ec4899"];
@@ -40,9 +41,9 @@ export function Examples(): React.ReactElement {
         ))}
       </div>
 
-      <div key={name} className="mk-value mt-10">
+      <div key={name} className="mt-10">
         <div role="group" aria-label={`Tables of ${SCHEMA_TEMPLATES[name].name}`} className="relative max-sm:hidden" style={{ height: height + 10 }}>
-          <svg viewBox={`0 0 100 ${height}`} preserveAspectRatio="none" fill="none" aria-hidden="true" className="absolute inset-0 h-full w-full overflow-visible" style={{ height }}>
+          <svg viewBox={`0 0 100 ${height}`} preserveAspectRatio="none" fill="none" aria-hidden="true" className="mk-example-links absolute inset-0 h-full w-full overflow-visible" style={{ height }}>
             {links.map(([child, parent]) => {
               const [from, to] = [tables.find((t) => t.name === parent)!, tables.find((t) => t.name === child)!];
               const [x1, y1, x2, y2] = [left(from) + width, middle(from), left(to), middle(to)];
@@ -51,7 +52,7 @@ export function Examples(): React.ReactElement {
             })}
           </svg>
           {tables.map((t, i) => (
-            <button key={t.name} type="button" aria-pressed={t.name === table} onClick={() => setTable(t.name)} translate="no" className={cn("mk-example-node absolute flex items-center gap-2.5 overflow-hidden rounded-xl border px-3.5 font-mono text-[13px]", t.name === table ? "border-foreground/70 bg-panel-3" : "border-border bg-panel")} style={{ left: `${left(t)}%`, width: `${width}%`, height: NODE, top: middle(t) - NODE / 2 }}>
+            <button key={t.name} type="button" aria-pressed={t.name === table} onClick={() => setTable(t.name)} translate="no" className={cn("mk-example-node mk-enter absolute flex items-center gap-2.5 overflow-hidden rounded-xl border px-3.5 font-mono text-[13px]", t.name === table ? "border-foreground/70 bg-panel-3" : "border-border bg-panel")} style={{ left: `${left(t)}%`, width: `${width}%`, height: NODE, top: middle(t) - NODE / 2, "--after": `${i * 60}ms` } as CSSProperties}>
               <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: COLORS[i % COLORS.length] }} />
               <span className="truncate">{t.name}</span>
             </button>
@@ -73,7 +74,7 @@ export function Examples(): React.ReactElement {
           </div>
         </div>
         <ul className="mt-8 grid gap-x-10 gap-y-3 sm:grid-cols-3" aria-label="What always holds">
-          {AGREES[name].map((a) => <li key={a} className="border-t border-border pt-4 text-lg text-pretty">{a}</li>)}
+          {AGREES[name].map((a, i) => <li key={a} className="border-t border-border pt-4 text-lg text-pretty"><Reveal order={i}>{a}</Reveal></li>)}
         </ul>
       </div>
     </section>

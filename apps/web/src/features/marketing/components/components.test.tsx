@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { beforeEach, describe, expect, it } from "vitest";
 import { useAuthStore } from "@/stores/auth.store";
 import { session } from "@/test/fixtures";
+import { PageOpening } from "./page-opening";
+import { SiteFooter } from "./site-footer";
 import { GROWTH } from "../lib/scene-data";
 import { SAMPLES } from "../lib/sample-data";
 import { AnswerKey } from "./answer-key";
@@ -41,7 +43,7 @@ describe("header", () => {
     const open = () => fireEvent.click(screen.getByRole("button", { name: "Open menu" }));
     open();
     const menu = screen.getByRole("dialog", { name: "Menu" });
-    expect(within(menu).getAllByRole("link").map((l) => l.textContent)).toEqual(["How it works", "Schema designer", "Test data", "Database changes", "Find problems", "Examples", "Teams", "Security", "Sign in"]);
+    expect(within(menu).getAllByRole("link").map((l) => l.textContent)).toEqual(["How it works", "All features", "Schema designer", "Import and export", "Test data", "Database changes", "Find problems", "Coding assistants", "Examples", "Teams", "Open source", "Run it yourself", "Security", "Sign in"]);
     fireEvent.keyDown(menu, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     open();
@@ -174,7 +176,8 @@ it("languages: marks the text with its language and direction", () => {
 
 it("questions: one answer open at a time", () => {
   show(<Questions />);
-  const [first, second] = screen.getAllByRole("button");
+  const first = screen.getByRole("button", { name: "What does it cost?" });
+  const second = screen.getByRole("button", { name: /change tables I already have/ });
   const isOpen = () => [first, second].map((b) => b.getAttribute("aria-expanded"));
   // The first is open from the start, to show what a question holds
   expect(isOpen()).toEqual(["true", "false"]);
@@ -183,4 +186,17 @@ it("questions: one answer open at a time", () => {
   expect(document.getElementById(second.getAttribute("aria-controls")!)).toHaveTextContent("compares your design with the database");
   fireEvent.click(second);
   expect(isOpen()).toEqual(["false", "false"]);
+});
+
+it("page opening: splits the heading into words, and still reads as one", () => {
+  show(<PageOpening title={<>Let it suggest. <em>You decide.</em></>} action={null}>Words</PageOpening>);
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Let it suggest. You decide.");
+  expect(document.querySelectorAll("h1 em .mk-word")).toHaveLength(2);
+  expect(screen.queryByRole("link")).toBeNull();
+});
+
+it("footer: links to the code and to sponsoring", () => {
+  show(<SiteFooter />);
+  expect(screen.getByRole("link", { name: "GitHub" })).toHaveAttribute("href", "https://github.com/ahmedtahir2311/relatrix");
+  expect(screen.getByRole("link", { name: "Sponsor" })).toHaveAttribute("href", "https://github.com/sponsors/ahmedtahir2311");
 });

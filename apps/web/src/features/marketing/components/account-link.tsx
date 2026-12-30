@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { IS_DEMO } from "@/lib/demo";
 import { useAuthStore } from "@/stores/auth.store";
 import { PillLink } from "./pill-link";
 
@@ -14,9 +15,7 @@ export function AccountLink({ size, className }: { size?: "sm" | "lg"; className
     if (!hydrated) hydrate();
   }, [hydrated, hydrate]);
 
-  return (
-    <PillLink href={user ? "/dashboard" : "/sign-up"} size={size} className={className}>
-      {user ? "Open dashboard" : "Create an account"}
-    </PillLink>
-  );
+  // In the demo there is no account to make: its sign-in page opens it with one click
+  const [href, label] = user ? ["/dashboard", "Open dashboard"] : IS_DEMO ? ["/sign-in", "Try the demo"] : ["/sign-up", "Create an account"];
+  return <PillLink href={href} size={size} className={className}>{label}</PillLink>;
 }

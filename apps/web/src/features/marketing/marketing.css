@@ -341,14 +341,10 @@
 .mk-shop-plate p span { flex: none; }
 .mk-shop-plate small { display: none; color: var(--muted-foreground); font-size: 0.88em; }
 
-.mk-shop-link path, .mk-shop-threads path {
-  stroke: var(--primary);
-  stroke-width: 2;
-  stroke-dasharray: 1;
-  stroke-dashoffset: calc(1 - var(--t));
-  /* A line of no length would still show a dot */
-  opacity: clamp(0, var(--raw) * 50, 1);
-}
+.mk-shop-link path, .mk-shop-threads path { stroke: var(--primary); stroke-width: 2; }
+/* Uncovered from the left. Dashes would be measured wrongly: the drawing is
+   stretched to its place, and its strokes are not. */
+.mk-shop-link, .mk-shop-threads { clip-path: inset(-6px calc((1 - var(--t)) * 100%) -6px 0); }
 .mk-shop svg.mk-shop-link, .mk-shop svg.mk-shop-threads { position: absolute; left: var(--plate); width: calc(100% - 2 * var(--plate)); overflow: visible; }
 /* From the middle of customers.id to the middle of orders.customer_id */
 .mk-shop-link { top: 4.4em; height: calc(var(--offset) + 2.8em); }
@@ -534,7 +530,6 @@
   .mk-words-steps > li { grid-area: auto; opacity: 1; transform: none; }
   .mk-words-steps h3 { font-size: 2rem; }
   .mk-words-rail { display: none; }
-  [data-thread] { stroke-dasharray: none !important; }
 }
 
 /* ── Drawer ─────────────────────────────────────────────────────────────── */
@@ -668,7 +663,7 @@
 @media (prefers-reduced-motion: reduce) {
   .mk-print, .mk-print:hover { transform: none; }
   /* Here, not in the components: the server can't know, and would send other styles */
-  [data-parallax] { transform: none !important; }
-  [data-threads] { clip-path: none !important; }
+  [data-parallax] { transform: none !important; opacity: 1 !important; }
+  [data-threads], [data-thread] { clip-path: none !important; }
   .is-running .mk-spark { animation: none; }
 }

@@ -10,6 +10,11 @@ import DatabaseChangesPage, { metadata as databaseChanges } from "./database-cha
 import ExamplesPage, { metadata as examples } from "./examples/page";
 import FindProblemsPage, { metadata as findProblems } from "./find-problems/page";
 import SchemaDesignerPage, { metadata as schemaDesigner } from "./schema-designer/page";
+import CodingAssistantsPage, { metadata as codingAssistants } from "./coding-assistants/page";
+import FeaturesPage, { metadata as features } from "./features/page";
+import ImportExportPage, { metadata as importExport } from "./import-export/page";
+import OpenSourcePage, { metadata as openSource } from "./open-source/page";
+import SelfHostingPage, { metadata as selfHosting } from "./self-hosting/page";
 import SecurityPage, { metadata as security } from "./security/page";
 import TeamsPage, { metadata as teams } from "./teams/page";
 import TestDataPage, { metadata as testData } from "./test-data/page";
@@ -18,12 +23,17 @@ vi.mock("next/font/google", () => ({ Newsreader: () => ({ variable: "font-newsre
 
 const PAGES = [
   { path: "/", Page: HomePage, metadata: home },
+  { path: "/features", Page: FeaturesPage, metadata: features },
   { path: "/schema-designer", Page: SchemaDesignerPage, metadata: schemaDesigner },
+  { path: "/import-export", Page: ImportExportPage, metadata: importExport },
   { path: "/test-data", Page: TestDataPage, metadata: testData },
   { path: "/database-changes", Page: DatabaseChangesPage, metadata: databaseChanges },
   { path: "/find-problems", Page: FindProblemsPage, metadata: findProblems },
+  { path: "/coding-assistants", Page: CodingAssistantsPage, metadata: codingAssistants },
   { path: "/examples", Page: ExamplesPage, metadata: examples },
   { path: "/teams", Page: TeamsPage, metadata: teams },
+  { path: "/open-source", Page: OpenSourcePage, metadata: openSource },
+  { path: "/self-hosting", Page: SelfHostingPage, metadata: selfHosting },
   { path: "/security", Page: SecurityPage, metadata: security },
 ];
 
@@ -46,6 +56,12 @@ describe("public pages", () => {
     const known = routes();
     for (const link of document.querySelectorAll("a")) {
       const [target, anchor] = link.getAttribute("href")!.split("#");
+      if (target.startsWith("https://github.com/")) {
+        // A file of the repository has to be in it
+        const file = target.split("/blob/main/")[1];
+        if (file) expect(existsSync(path.resolve(__dirname, "../../../../..", file)), file).toBe(true);
+        continue;
+      }
       if (target) expect(known).toContain(target);
       // The home page is the only one with sections to jump to
       if (anchor && (url === "/" || !target)) expect(document.getElementById(anchor)).not.toBeNull();
@@ -62,6 +78,12 @@ describe("public pages", () => {
     render(<MarketingLayout><p /></MarketingLayout>);
     const linked = [...document.querySelectorAll("a")].map((a) => a.getAttribute("href"));
     for (const { path: url } of PAGES) expect(linked).toContain(url);
+  });
+
+  it("say things only once: no two share a title or a description", () => {
+    for (const field of ["title", "description"] as const) {
+      expect(new Set(PAGES.map((p) => JSON.stringify(p.metadata[field]))).size).toBe(PAGES.length);
+    }
   });
 
   it("are in the sitemap, and nothing private is", () => {

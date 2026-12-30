@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { INDEX, QUERIES, QUERY_SIZES } from "../lib/findings-data";
 import { Choice } from "./choice";
+import { useStep } from "./held-feature";
 
 const OPTIONS = QUERY_SIZES.map((s, i) => ({ value: i, label: `${s.scale}×` }));
 const slowest = Math.max(...QUERIES.flatMap((q) => q.ms));
@@ -11,6 +12,16 @@ const slowest = Math.max(...QUERIES.flatMap((q) => q.ms));
 export function QueryGrowth(): React.ReactElement {
   const [size, setSize] = useState(2);
   const [indexed, setIndexed] = useState(false);
+  // While the page is held, scrolling adds the rows, and then the index
+  const step = useStep();
+  const [reached, setReached] = useState<number | null>(null);
+  if (step !== reached) {
+    setReached(step);
+    if (step !== null) {
+      setSize(Math.min(step, QUERY_SIZES.length - 1));
+      setIndexed(step >= QUERY_SIZES.length);
+    }
+  }
   // It was only measured where it matters: on the most rows
   const withIndex = indexed && size === QUERY_SIZES.length - 1;
   return (

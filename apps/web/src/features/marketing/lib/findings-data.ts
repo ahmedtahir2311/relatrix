@@ -58,35 +58,3 @@ export const FIRST_ROWS = [
   ["3", "Skyla Altenwerth", "Oberbrunnerstead"],
   ["4", "Ayla Terry", "Lake Pat"],
 ];
-
-/** Part of the files for the orders table of the same shop. */
-export const CODE = {
-  prisma: {
-    file: "prisma/schema.prisma",
-    text: `model Orders {
-  id Int @id @default(autoincrement())
-  customer_id Int
-  status String @db.VarChar(255)
-  total Decimal @db.Decimal(10, 2)
-  placed_at DateTime @default(now()) @db.Timestamptz(6)
-  …
-  customer Customers @relation("link1", fields: [customer_id], …)
-  orderItems OrderItems[] @relation("link2")
-
-  @@map("orders")
-}`,
-  },
-  drizzle: {
-    file: "schema.ts",
-    text: `export const orders = pgTable('orders', {
-  id: serial('id').primaryKey(),
-  customerId: integer('customer_id').notNull()
-    .references((): AnyPgColumn => customers.id, { onDelete: 'restrict' }),
-  status: varchar('status', { length: 255 }).notNull(),
-  total: numeric('total', { precision: 10, scale: 2 }).notNull(),
-  placedAt: timestamp('placed_at', { withTimezone: true })
-    .notNull().default(sql\`now()\`),
-  …
-});`,
-  },
-} as const;

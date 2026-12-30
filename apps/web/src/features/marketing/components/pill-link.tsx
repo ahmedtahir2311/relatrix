@@ -18,7 +18,7 @@ export function PillLink({ href, children, size = "lg", className }: {
       )}
     >
       {children}
-      <ArrowRight className="mk-pill-arrow size-4" aria-hidden="true" />
+      <ArrowRight className={cn("mk-pill-arrow size-4", size === "sm" && "max-[400px]:hidden")} aria-hidden="true" />
     </SiteLink>
   );
 }

@@ -5,6 +5,7 @@ import { Check, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ACTIONS, TENANTS } from "../lib/findings-data";
 import { Choice } from "./choice";
+import { useStep } from "./held-feature";
 
 const OPTIONS = [{ value: 0, label: "As it was" }, { value: 1, label: "With the fix" }];
 const LABELS: Record<(typeof ACTIONS)[number], string> = { read: "Read", add: "Add", change: "Change", delete: "Delete", "give away": "Move" };
@@ -12,6 +13,12 @@ const LABELS: Record<(typeof ACTIONS)[number], string> = { read: "Read", add: "A
 /** What one customer of an app could do with the rows of another, before and after. */
 export function TenantWall(): React.ReactElement {
   const [fixed, setFixed] = useState(0);
+  const step = useStep();
+  const [reached, setReached] = useState<number | null>(null);
+  if (step !== reached) {
+    setReached(step);
+    if (step !== null) setFixed(step);
+  }
   const leaks = fixed ? 0 : TENANTS.reduce((n, t) => n + t.leaks.length, 0);
   return (
     <div className="mk-card px-4 py-6 sm:p-9">

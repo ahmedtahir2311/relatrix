@@ -12,19 +12,24 @@ import { SiteLink } from "./site-link";
 
 const LINKS = [
   { href: "/#how", label: "How it works" },
+  { href: "/features", label: "Features" },
   { href: "/examples", label: "Examples" },
-  { href: "/teams", label: "Teams" },
-  { href: "/security", label: "Security" },
+  { href: "/open-source", label: "Open source" },
 ];
 /** The phone's menu has room for everything. */
 const MENU = [
   { href: "/#how", label: "How it works" },
+  { href: "/features", label: "All features" },
   { href: "/schema-designer", label: "Schema designer" },
+  { href: "/import-export", label: "Import and export" },
   { href: "/test-data", label: "Test data" },
   { href: "/database-changes", label: "Database changes" },
   { href: "/find-problems", label: "Find problems" },
+  { href: "/coding-assistants", label: "Coding assistants" },
   { href: "/examples", label: "Examples" },
   { href: "/teams", label: "Teams" },
+  { href: "/open-source", label: "Open source" },
+  { href: "/self-hosting", label: "Run it yourself" },
   { href: "/security", label: "Security" },
 ];
 
@@ -80,7 +85,7 @@ export function SiteHeader(): React.ReactElement {
                     </div>
                     <nav aria-label="Menu" className="mt-4 flex min-h-0 flex-col overflow-y-auto">
                       {[...MENU, ...(signedIn ? [] : [{ href: "/sign-in", label: "Sign in" }])].map((l) => (
-                        <SiteLink key={l.href} href={l.href} onClick={() => setOpen(false)} className="flex min-h-13 items-center rounded-2xl px-1 text-xl active:bg-panel-3">
+                        <SiteLink key={l.href} href={l.href} onClick={() => setOpen(false)} className="flex min-h-12 shrink-0 items-center rounded-2xl px-1 text-lg active:bg-panel-3">
                           {l.label}
                         </SiteLink>
                       ))}
