@@ -44,12 +44,18 @@ describe("header", () => {
     expect(screen.queryByRole("link", { name: "Open source" })).not.toBeInTheDocument();
   });
 
+  it("links to the code with an icon that has a name", () => {
+    show(<SiteHeader />);
+    expect(screen.getByRole("link", { name: "Relatrix on GitHub" })).toHaveAttribute("href", "https://github.com/ahmedtahir2311/relatrix");
+  });
+
   it("opens a menu on phones that closes with Escape or a choice", async () => {
     show(<SiteHeader />);
     const open = () => fireEvent.click(screen.getByRole("button", { name: "Open menu" }));
     open();
     const menu = screen.getByRole("dialog", { name: "Menu" });
-    expect(within(menu).getAllByRole("link").map((l) => l.textContent)).toEqual(["How it works", "All features", "Schema designer", "Import and export", "Test data", "Database changes", "Find problems", "Coding assistants", "Examples", "Teams", "npm package", "Run it yourself", "Security", "Sign in"]);
+    expect(within(menu).getAllByRole("link").map((l) => l.textContent)).toEqual(["How it works", "All features", "Schema designer", "Import and export", "Test data", "Database changes", "Find problems", "Coding assistants", "Examples", "Teams", "npm package", "Run it yourself", "Security", "Sign in", "GitHub"]);
+    expect(within(menu).getByRole("link", { name: "GitHub" })).toHaveAttribute("href", "https://github.com/ahmedtahir2311/relatrix");
     fireEvent.keyDown(menu, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     open();

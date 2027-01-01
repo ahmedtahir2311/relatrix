@@ -6,8 +6,10 @@ import Link from "next/link";
 import { Menu, X } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { useAuthStore } from "@/stores/auth.store";
+import { REPO_URL } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { AccountLink } from "./account-link";
+import { GitHubMark } from "./github-mark";
 import { SiteLink } from "./site-link";
 
 const LINKS = [
@@ -57,14 +59,18 @@ export function SiteHeader(): React.ReactElement {
               <Image src="/brand/relatrix-mark.svg" alt="" width={28} height={28} loading="eager" />
               <span translate="no" className="text-[17px] font-semibold tracking-tight">Relatrix</span>
             </Link>
-            <nav aria-label="Site" className="hidden items-center gap-8 md:flex">
+            <nav aria-label="Site" className="hidden items-center gap-6 whitespace-nowrap md:flex lg:gap-8">
+              {/* A tablet has no room for the first, which is a part of the home page */}
               {LINKS.map((l) => (
-                <Link key={l.href} href={l.href} className="mk-underline py-2 text-[15px] text-foreground/85">{l.label}</Link>
+                <Link key={l.href} href={l.href} className={cn("mk-underline py-2 text-[15px] text-foreground/85", l.href === "/#how" && "max-lg:hidden")}>{l.label}</Link>
               ))}
             </nav>
             <div className="flex items-center gap-1.5 md:gap-5">
+              <SiteLink href={REPO_URL} aria-label="Relatrix on GitHub" title="Relatrix on GitHub" className="-mr-2.5 hidden size-11 place-items-center rounded-full text-foreground/85 transition-colors hover:text-foreground md:grid">
+                <GitHubMark className="size-5" />
+              </SiteLink>
               {!signedIn && (
-                <SiteLink href="/sign-in" className="mk-underline hidden py-2 text-[15px] text-foreground/85 md:block">Sign in</SiteLink>
+                <SiteLink href="/sign-in" className="mk-underline hidden py-2 text-[15px] whitespace-nowrap text-foreground/85 md:block">Sign in</SiteLink>
               )}
               <AccountLink size="sm" />
               <Dialog.Root open={open} onOpenChange={setOpen}>
@@ -89,6 +95,10 @@ export function SiteHeader(): React.ReactElement {
                           {l.label}
                         </SiteLink>
                       ))}
+                      <SiteLink href={REPO_URL} onClick={() => setOpen(false)} className="flex min-h-12 shrink-0 items-center gap-3 rounded-2xl px-1 text-lg active:bg-panel-3">
+                        <GitHubMark className="size-5" />
+                        GitHub
+                      </SiteLink>
                     </nav>
                   </Dialog.Content>
                 </Dialog.Portal>
