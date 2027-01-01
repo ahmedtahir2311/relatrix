@@ -19,7 +19,7 @@ function open() {
   server.use(handler);
   renderUi(<CreateSchemaDialog />);
   click(/new schema/i);
-  fireEvent.click(screen.getByRole("radio", { name: /from your code/i }));
+  fireEvent.click(screen.getByRole("button", { name: /from your code/i }));
   return calls;
 }
 const input = () => screen.getByLabelText(/choose files|\.prisma|\.ts/i);

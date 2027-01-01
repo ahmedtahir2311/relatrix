@@ -1,6 +1,8 @@
 // Real output of the engine (packages/engine), saved so that the public pages
-// need no API: the four ready-made designs with 60 rows a table, seed 42, made
+// need no API: a few tables of each ready-made design with 60 rows a table, seed 42, made
 // for 27 December 2026, and a stretch of a live shop.
+
+import type { SchemaTemplate } from "@relatrix/contracts";
 
 export interface ExampleTable {
   name: string;
@@ -18,206 +20,233 @@ export interface Example {
   links: Array<[string, string]>;
 }
 
-export const EXAMPLES: Record<"shop" | "saas" | "clinic" | "school", Example> = {
-  shop: {
+export const EXAMPLES: Record<SchemaTemplate, Example> = {
+  erp: {
     tables: [
       {
-        name: "customers", x: 0, y: 0, columns: ["id","full_name","city","created_at"],
+        name: "vendors", x: 0, y: 0, columns: ["id","company_name","country","rating"],
         rows: [
-          ["37","Nels Nader","Lake Haleigh","20 Jun, 03:36"],
-          ["38","Roy Murazik","Earnestinefield","23 Jun, 20:55"],
-          ["39","Nikita Crist","Lolaville","25 Jun, 00:20"],
-          ["40","Skyla Altenwerth","Oberbrunnerstead","7 Jul, 10:02"],
+          ["37","Dickens, Schmitt and Padberg","Czechia","2"],
+          ["38","Franecki and Sons","Ethiopia","4"],
+          ["39","Lesch and Sons","Burkina Faso","2"],
+          ["40","Towne-Mills, Franecki and Lynch","Greenland","5"],
         ],
       },
       {
-        name: "products", x: 0, y: 1, columns: ["id","product_name","price","stock"],
+        name: "products", x: 0, y: 1, columns: ["id","product_name","list_price","standard_cost"],
         rows: [
-          ["37","Oriental Aluminum Mouse","77.99","79"],
-          ["38","Recycled Rubber Keyboard","998.35","43"],
-          ["39","Oriental Rubber Bike","27.10","28"],
-          ["40","Intelligent Concrete Towels","134.35","50"],
+          ["37","Sleek Ceramic Gloves","79.00","11.00"],
+          ["38","Licensed Cotton Towels","29.00","4.20"],
+          ["39","Fresh Bronze Salad","129.00","4.20"],
+          ["40","Fresh Aluminum Chicken","79.00","13.40"],
+        ],
+      },
+      {
+        name: "vendor_products", x: 1, y: 1, columns: ["id","vendor_id","product_id","price","lead_time_days"],
+        rows: [
+          ["37","42","29","8.90","7"],
+          ["38","17","46","8.90","7"],
+          ["39","43","9","6.50","30"],
+          ["40","44","50","6.50","3"],
+        ],
+      },
+      {
+        name: "purchase_orders", x: 1, y: 0, columns: ["id","vendor_id","status","total","placed_at"],
+        rows: [
+          ["37","29","placed","18.48","26 Dec, 17:49"],
+          ["38","6","placed","24.20","26 Dec, 18:42"],
+          ["39","6","placed","24.20","26 Dec, 18:57"],
+          ["40","29","placed","4.62","26 Dec, 19:05"],
+        ],
+      },
+      {
+        name: "vendor_bills", x: 2, y: 0, columns: ["id","purchase_order_id","vendor_id","total","amount_paid","status"],
+        rows: [
+          ["37","31","6","24.20","0.00","open"],
+          ["38","36","29","4.62","0.00","open"],
+          ["39","28","6","48.40","48.40","paid"],
+          ["40","31","6","121.00","121.00","paid"],
+        ],
+      },
+      {
+        name: "purchase_order_lines", x: 2, y: 1, columns: ["purchase_order_id","vendor_product_id","quantity","unit_price","line_total"],
+        rows: [
+          ["37","19","4","4.20","16.80"],
+          ["38","10","2","11.00","22.00"],
+          ["39","10","2","11.00","22.00"],
+          ["40","19","1","4.20","4.20"],
+        ],
+      },
+    ],
+    links: [["vendor_products","vendors"],["vendor_products","products"],["purchase_orders","vendors"],["purchase_order_lines","purchase_orders"],["purchase_order_lines","vendor_products"],["vendor_bills","purchase_orders"]],
+  },
+  crm: {
+    tables: [
+      {
+        name: "customers", x: 0, y: 0, columns: ["id","full_name","order_count","lifetime_value","average_order_value"],
+        rows: [
+          ["13","Bailey Towne","17","1532.82","90.17"],
+          ["20","Grayson Schaden","3","120.76","40.25"],
+          ["27","Dr. Avis Morar","2","119.91","59.96"],
+          ["35","Bertram Hudson","9","1495.22","166.14"],
+        ],
+      },
+      {
+        name: "product_variants", x: 0, y: 1, columns: ["id","sku","size","price"],
+        rows: [
+          ["37","O0GBN86V","XL","119.00"],
+          ["38","MZ4ATBWZ","M","119.00"],
+          ["39","YAJTGZLW","S","14.90"],
+          ["40","UZZPBK76","XL","29.00"],
         ],
       },
       {
         name: "orders", x: 1, y: 0, columns: ["id","customer_id","status","total","placed_at"],
         rows: [
-          ["37","15","delivered","392.61","11 Nov, 03:00"],
-          ["38","50","delivered","198.80","13 Nov, 04:30"],
-          ["39","55","delivered","1029.80","13 Nov, 11:44"],
-          ["40","55","delivered","2044.61","17 Nov, 04:48"],
+          ["37","24","packed","433.99","26 Dec, 13:05"],
+          ["38","6","paid","163.90","26 Dec, 15:01"],
+          ["39","35","pending","67.41","26 Dec, 15:14"],
+          ["40","13","pending","58.41","26 Dec, 15:30"],
         ],
       },
       {
-        name: "order_items", x: 2, y: 1, columns: ["order_id","product_id","quantity","unit_price","line_total"],
+        name: "loyalty_accounts", x: 1, y: 1, columns: ["id","customer_id","points_balance","joined_at"],
         rows: [
-          ["37","16","2","176.19","352.38"],
-          ["38","16","1","176.19","176.19"],
-          ["39","9","1","927.10","927.10"],
-          ["40","9","2","927.10","1854.20"],
+          ["37","40","320","20 Sep, 18:02"],
+          ["38","49","130","27 Sep, 06:26"],
+          ["39","14","200","2 Oct, 13:08"],
+          ["40","47","60","9 Oct, 19:46"],
         ],
       },
       {
-        name: "payments", x: 2, y: 0, columns: ["id","order_id","amount","method","paid_at"],
+        name: "payments", x: 2, y: 0, columns: ["order_id","gateway","amount","paid_at"],
         rows: [
-          ["37","25","1024.80","card","7 Dec, 18:12"],
-          ["38","48","3064.42","bank_transfer","9 Dec, 17:57"],
-          ["39","17","1554.01","card","11 Dec, 16:30"],
-          ["40","47","257.37","card","12 Dec, 10:42"],
+          ["39","cash_on_delivery","67.41","26 Dec, 17:51"],
+          ["23","stripe","127.80","26 Dec, 17:55"],
+          ["43","jazzcash","73.79","26 Dec, 18:05"],
+          ["31","paypal","193.05","26 Dec, 18:13"],
+        ],
+      },
+      {
+        name: "order_items", x: 2, y: 1, columns: ["order_id","variant_id","quantity","unit_price","line_total"],
+        rows: [
+          ["37","32","10","39.00","390.00"],
+          ["38","42","10","14.90","149.00"],
+          ["39","22","2","29.00","58.00"],
+          ["40","34","1","59.00","59.00"],
         ],
       },
     ],
-    links: [["orders","customers"],["order_items","orders"],["order_items","products"],["payments","orders"]],
+    links: [["orders","customers"],["loyalty_accounts","customers"],["payments","orders"],["order_items","orders"],["order_items","product_variants"]],
+  },
+  wms: {
+    tables: [
+      {
+        name: "locations", x: 0, y: 0, columns: ["id","warehouse_id","barcode","kind"],
+        rows: [
+          ["37","47","RDSQPTWR","pallet"],
+          ["38","52","7SYD1I1Y","shelf"],
+          ["39","53","KMZ5TXCH","dock"],
+          ["40","54","WW1H3TIZ","shelf"],
+        ],
+      },
+      {
+        name: "products", x: 0, y: 1, columns: ["id","product_name","sku","price"],
+        rows: [
+          ["37","Gorgeous Cotton Pizza","7PFMXHAS","39.00"],
+          ["38","Frozen Bamboo Soap","XZTETQTR","59.00"],
+          ["39","Recycled Plastic Bike","FTNBII5O","39.00"],
+          ["40","Gorgeous Metal Car","H3HO4R5P","39.00"],
+        ],
+      },
+      {
+        name: "lots_batches", x: 1, y: 1, columns: ["id","product_id","lot_number","expires_on"],
+        rows: [
+          ["37","45","84258789","17 Nov 2026"],
+          ["38","44","07374070","19 Nov 2026"],
+          ["39","57","85772842","11 Nov 2026"],
+          ["40","55","85236800","28 Dec 2026"],
+        ],
+      },
+      {
+        name: "inventory_balances", x: 2, y: 0, columns: ["id","location_id","product_id","lot_id","on_hand"],
+        rows: [
+          ["37","13","30","48","70"],
+          ["38","5","56","53","64"],
+          ["39","28","56","53","219"],
+          ["40","35","56","53","99"],
+        ],
+      },
+      {
+        name: "inventory_transactions", x: 3, y: 0, columns: ["balance_id","product_id","change","reason","recorded_at"],
+        rows: [
+          ["14","33","200","receipt","21 Nov, 11:19"],
+          ["14","33","48","receipt","29 Nov, 00:25"],
+          ["11","40","80","receipt","29 Nov, 18:26"],
+          ["2","33","200","receipt","2 Dec, 02:22"],
+        ],
+      },
+    ],
+    links: [["lots_batches","products"],["inventory_balances","locations"],["inventory_balances","lots_batches"],["inventory_transactions","inventory_balances"]],
   },
   saas: {
     tables: [
       {
-        name: "workspaces", x: 0, y: 0, columns: ["id","company_name","created_at"],
+        name: "tenants", x: 0, y: 0, columns: ["id","name","status","created_at"],
         rows: [
-          ["d006cf29…","Osinski LLC","4 Apr, 11:26"],
-          ["881db1b8…","Strosin - Wyman","22 Apr, 21:34"],
-          ["2f8f6487…","Muller, Christiansen and Dietrich","13 May, 02:08"],
-          ["9b220ba7…","Kuhn, Bartell and Douglas","23 May, 14:49"],
+          ["66151cf1…","Towne LLC","active","2 Apr, 06:34"],
+          ["0a0409a1…","Jones Inc","active","9 Apr, 15:43"],
+          ["badb6a44…","Hahn LLC","suspended","18 May, 15:15"],
+          ["e1eb14b1…","Parisian, Wiegand and Welch","active","26 May, 03:32"],
         ],
       },
       {
-        name: "members", x: 1, y: 0, columns: ["workspace_id","full_name","role","joined_at"],
+        name: "plans", x: 0, y: 1, columns: ["id","name","price_cents","billing_interval"],
         rows: [
-          ["fa2a5a12…","Rubie Larkin","member","10 Sep, 22:45"],
-          ["f16fdd42…","Pearl Brekke II","admin","19 Sep, 06:46"],
-          ["69a05a8d…","Caesar Donnelly","owner","29 Sep, 18:33"],
-          ["fc4f99bc…","Isobel Lakin","member","2 Oct, 05:12"],
+          ["37","Enterprise","49900","month"],
+          ["38","Business","14900","month"],
+          ["39","Business","14900","month"],
+          ["40","Pro","4900","year"],
         ],
       },
       {
-        name: "plans", x: 0, y: 1, columns: ["id","code","price","seats"],
+        name: "subscriptions", x: 1, y: 0, columns: ["id","tenant_id","plan_id","status","started_at"],
         rows: [
-          ["37","enterprise","242.79","191"],
-          ["38","enterprise","712.05","52"],
-          ["39","team","593.95","197"],
-          ["40","free","0.00","193"],
+          ["efbee4f4…","232ea279…","58","active","9 Dec, 02:06"],
+          ["72162ec9…","e4c7dbca…","21","active","9 Dec, 08:42"],
+          ["eec525b5…","521f5c4a…","58","active","10 Dec, 06:23"],
+          ["b1646a38…","e4c7dbca…","52","cancelled","13 Dec, 17:17"],
         ],
       },
       {
-        name: "subscriptions", x: 1, y: 1, columns: ["id","workspace_id","plan_id","started_at"],
+        name: "invoices", x: 2, y: 0, columns: ["id","tenant_id","subscription_id","total","amount_paid","status"],
         rows: [
-          ["a4997d47…","f16fdd42…","50","25 Oct, 12:27"],
-          ["84a1a402…","fc4f99bc…","9","28 Oct, 23:56"],
-          ["e8ad20e5…","f16fdd42…","30","29 Oct, 18:13"],
-          ["7dc636d3…","28ebbb54…","56","29 Oct, 21:09"],
+          ["8ca41a35…","e4c7dbca…","f35dca80…","29.70","29.70","paid"],
+          ["896a38b5…","e4c7dbca…","10b4e87c…","11.00","0.00","open"],
+          ["9c59e69c…","372276e5…","d02f74ee…","9.90","9.90","paid"],
+          ["459cb0ce…","e4c7dbca…","e8cca3b1…","26.40","26.40","paid"],
         ],
       },
       {
-        name: "invoices", x: 2, y: 0, columns: ["id","subscription_id","total","issued_at","due_date"],
+        name: "invoice_lines", x: 3, y: 0, columns: ["invoice_id","description","quantity","unit_price","line_total"],
         rows: [
-          ["f0727dfa…","475e556d…","729.19","5 Dec, 10:15","3 Feb 2027"],
-          ["0b713199…","59d11d3a…","601.75","5 Dec, 15:36","4 Feb 2027"],
-          ["57482f1e…","4ee3916b…","2109.75","5 Dec, 19:11","20 Dec 2026"],
-          ["9ce90215…","a7a09c85…","1189.45","7 Dec, 08:00","23 Dec 2026"],
+          ["8ca41a35…","API calls","3","9.00","27.00"],
+          ["896a38b5…","Seats","2","5.00","10.00"],
+          ["9c59e69c…","Seats","1","9.00","9.00"],
+          ["459cb0ce…","Extra storage","2","12.00","24.00"],
         ],
       },
       {
-        name: "invoice_lines", x: 3, y: 0, columns: ["invoice_id","description","quantity","line_total"],
+        name: "payments", x: 3, y: 1, columns: ["invoice_id","amount","paid_at"],
         rows: [
-          ["f0727dfa…","Priority support","1","729.19"],
-          ["0b713199…","Seats","1","601.75"],
-          ["57482f1e…","API calls","3","2109.75"],
-          ["9ce90215…","API calls","5","1189.45"],
+          ["96fb3688…","4.95","24 Dec, 06:40"],
+          ["96fb3688…","4.95","24 Dec, 16:32"],
+          ["c02980ec…","10.45","24 Dec, 17:16"],
+          ["f5fcfe34…","53.90","24 Dec, 23:22"],
         ],
       },
     ],
-    links: [["members","workspaces"],["subscriptions","workspaces"],["subscriptions","plans"],["invoices","subscriptions"],["invoice_lines","invoices"]],
-  },
-  clinic: {
-    tables: [
-      {
-        name: "patients", x: 0, y: 0, columns: ["id","full_name","birth_date","registered_at"],
-        rows: [
-          ["37","Gabe Gutkowski","5 Nov 1978","9 Apr, 19:09"],
-          ["38","Miss Karianne Batz","22 Oct 1947","12 May, 18:47"],
-          ["39","Ms. Pinkie Jerde-Hilpert","11 Jul 2004","31 May, 16:58"],
-          ["40","Oswaldo Kris","12 Nov 1997","13 Jun, 14:50"],
-        ],
-      },
-      {
-        name: "doctors", x: 0, y: 1, columns: ["id","full_name","specialty"],
-        rows: [
-          ["37","Ona Gerlach","Cardiology"],
-          ["38","Jewel Lind","General practice"],
-          ["39","Gerald Lesch","Paediatrics"],
-          ["40","Ms. Lorena Tillman","Dermatology"],
-        ],
-      },
-      {
-        name: "appointments", x: 1, y: 0, columns: ["id","patient_id","reason","started_at","ended_at"],
-        rows: [
-          ["37","41","Follow-up","13 Oct, 10:36","13 Oct, 11:39"],
-          ["38","52","New symptoms","24 Oct, 22:37","24 Oct, 23:04"],
-          ["39","45","Vaccination","26 Oct, 13:05","26 Oct, 13:24"],
-          ["40","19","New symptoms","3 Nov, 07:37","3 Nov, 08:36"],
-        ],
-      },
-      {
-        name: "prescriptions", x: 2, y: 0, columns: ["appointment_id","medicine","dose","issued_at","expires_on"],
-        rows: [
-          ["35","Ibuprofen","Three times a day","27 Sep, 09:11","27 Oct 2026"],
-          ["37","Ibuprofen","When needed","13 Oct, 11:28","12 Dec 2026"],
-          ["41","Paracetamol","Twice a day","8 Nov, 23:28","8 Dec 2026"],
-          ["43","Salbutamol","Three times a day","17 Nov, 06:43","16 Jan 2027"],
-        ],
-      },
-    ],
-    links: [["appointments","patients"],["appointments","doctors"],["prescriptions","appointments"]],
-  },
-  school: {
-    tables: [
-      {
-        name: "teachers", x: 0, y: 0, columns: ["id","full_name","hired_at"],
-        rows: [
-          ["37","Loren Bogisich","5 Jun 2026"],
-          ["38","Nannie Buckridge","6 Jun 2026"],
-          ["39","Luciano Bradtke","19 Jun 2026"],
-          ["40","Belle Medhurst","7 Jul 2026"],
-        ],
-      },
-      {
-        name: "students", x: 1, y: 1, columns: ["id","full_name","registered_at"],
-        rows: [
-          ["37","Breana Hackett","20 Jun 2026"],
-          ["38","Dr. Merl Schultz","21 Jun 2026"],
-          ["39","Domingo Kuphal","28 Jun 2026"],
-          ["40","Heath Runolfsson","1 Jul 2026"],
-        ],
-      },
-      {
-        name: "courses", x: 1, y: 0, columns: ["id","teacher_id","subject","room"],
-        rows: [
-          ["37","37","Geography","B202"],
-          ["38","38","Biology","A102"],
-          ["39","39","Mathematics","B202"],
-          ["40","40","Biology","A102"],
-        ],
-      },
-      {
-        name: "enrollments", x: 2, y: 0, columns: ["student_id","course_id","enrolled_at"],
-        rows: [
-          ["60","36","23 Dec, 14:18"],
-          ["59","27","23 Dec, 14:32"],
-          ["52","57","23 Dec, 14:54"],
-          ["60","29","23 Dec, 19:02"],
-        ],
-      },
-      {
-        name: "grades", x: 2, y: 1, columns: ["student_id","course_id","score","graded_at"],
-        rows: [
-          ["57","28","4","2 Dec, 14:31"],
-          ["57","48","5","3 Dec, 02:31"],
-          ["57","20","3","3 Dec, 12:15"],
-          ["10","33","4","3 Dec, 17:58"],
-        ],
-      },
-    ],
-    links: [["courses","teachers"],["enrollments","students"],["enrollments","courses"],["grades","students"],["grades","courses"]],
+    links: [["subscriptions","tenants"],["subscriptions","plans"],["invoices","subscriptions"],["invoice_lines","invoices"],["payments","invoices"]],
   },
 };
 

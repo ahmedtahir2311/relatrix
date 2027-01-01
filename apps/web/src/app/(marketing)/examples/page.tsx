@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Closing, Examples, FactList, PageOpening, Receipt } from "@/features/marketing";
 
 export const metadata: Metadata = {
-  title: "Example databases: shop, SaaS, clinic and school",
+  title: "Example databases: ERP, CRM, warehouse and SaaS",
   description: "Four ready-made database designs with test data that adds up. Look through the tables and rows here, then start from one.",
   alternates: { canonical: "/examples" },
 };

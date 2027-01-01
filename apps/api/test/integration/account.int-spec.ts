@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import type { GenerationJob } from '@relatrix/contracts';
+import { buildSample, type GenerationJob } from '@relatrix/contracts';
 import { DrizzleService } from '../../src/database/drizzle.service';
 import { FileStore } from '../../src/integrations/files/file-store';
 import { exportKey } from '../../src/modules/generation/generation.queue';
@@ -85,7 +85,7 @@ describe('deleting an account', () => {
 
   it('ends a job that is going, which leaves no file', async () => {
     const user = await t.newUser();
-    const schema = (await user.post('/schemas', { name: 'saas', template: 'saas' }).expect(201)).body.data;
+    const schema = (await user.post('/schemas', { name: 'saas', design: buildSample('saas') }).expect(201)).body.data;
     const { id } = (await user.post('/generation/start', { schemaId: schema.id, batchSize: 20_000 }).expect(201)).body.data;
     for (let i = 0; i < 200; i++) {
       if ((await user.get(`/generation/jobs/${id}`)).body.data.status === 'running') break;

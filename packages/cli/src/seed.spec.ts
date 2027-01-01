@@ -1,8 +1,8 @@
-import { buildTemplate, type RecipeInput } from '@relatrix/contracts';
+import { buildSample, type RecipeInput } from '@relatrix/contracts';
 import * as database from './database';
 import { seed } from './index';
 
-const recipe: RecipeInput = { relatrix: 1, design: { name: 'shop', ...buildTemplate('shop') }, seed: 1, today: '2026-06-15', rows: { customers: 5 } };
+const recipe: RecipeInput = { relatrix: 1, design: { name: 'shop', ...buildSample('shop') }, seed: 1, today: '2026-06-15', rows: { customers: 5 } };
 
 describe('seed()', () => {
   const ran: string[] = [];

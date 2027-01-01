@@ -1,9 +1,9 @@
-import { buildTemplate } from '@relatrix/contracts';
+import { buildSample } from '@relatrix/contracts';
 import type { Design } from '../types';
 import { generate } from './run';
 
 let n = 0;
-const design = buildTemplate('shop', () => `id${n++}`) as unknown as Design;
+const design = buildSample('shop', () => `id${n++}`) as unknown as Design;
 const rows = Object.fromEntries(design.tables.map((t) => [t.id, 20]));
 
 describe('rows for a database that has some', () => {

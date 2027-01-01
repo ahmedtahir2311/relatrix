@@ -4,7 +4,7 @@ import { memo } from "react";
 import { EdgeLabelRenderer, getBezierPath, type EdgeProps } from "reactflow";
 import { X } from "lucide-react";
 import { useUpdateRelationship } from "../hooks/use-schemas";
-import { RELATIONSHIP_LABELS } from "../lib/constants";
+import { MAX_CHILDREN, RELATIONSHIP_LABELS } from "../lib/constants";
 import type {
   Relationship,
   RelationshipType,
@@ -53,7 +53,7 @@ function RelationshipEdgeImpl(props: EdgeProps<RelationshipEdgeData>): React.Rea
               </select>
               {rel.relationshipType !== "ONE_TO_ONE" && (
                 <span className="text-muted-foreground tabular-nums" title="Children per parent">
-                  {rel.minCardinality}–{rel.maxCardinality}
+                  {rel.minCardinality}–{rel.maxCardinality >= MAX_CHILDREN ? "any" : rel.maxCardinality}
                 </span>
               )}
               <button

@@ -1,4 +1,4 @@
-import { SCHEMA_TEMPLATES, buildTemplate, type SchemaTemplate } from '@relatrix/contracts';
+import { SCHEMA_TEMPLATES, buildSample, buildTemplate, type SampleDesign, type SchemaTemplate } from '@relatrix/contracts';
 import type { ColumnDef, RelationshipDef, TableDef } from '../types';
 import { FakerEngine, formatSQL, topologicalSort, type GeneratedData } from './engine';
 import { planRowCounts } from './parents';
@@ -19,9 +19,10 @@ function generate(tables: TableDef[], relationships: RelationshipDef[], counts: 
   return { rows: Object.fromEntries(tables.map((t) => [t.name, data.get(t.id)!])) as Record<string, Row[]>, warnings: plan.warnings, sorted, data };
 }
 
-function template(name: SchemaTemplate, counts: Record<string, number>, options?: { seed?: number; realistic?: boolean }) {
+function template(name: SampleDesign, counts: Record<string, number>, options?: { seed?: number; realistic?: boolean }) {
   let n = 0;
-  const { tables, relationships } = buildTemplate(name, () => `id${n++}`);
+  const newId = (): string => `id${n++}`;
+  const { tables, relationships } = buildSample(name, newId);
   return generate(tables as TableDef[], relationships as RelationshipDef[], counts, options);
 }
 
@@ -115,7 +116,9 @@ describe('an online shop', () => {
 
 describe.each(Object.keys(SCHEMA_TEMPLATES) as SchemaTemplate[])('the %s template', (name) => {
   it.each([1, 2, 3])('gives rows a database accepts (seed %i)', (seed) => {
-    const { rows, sorted, data } = template(name, {}, { seed });
+    let n = 0;
+    const { tables, relationships } = buildTemplate(name, () => `id${n++}`);
+    const { rows, sorted, data } = generate(tables as TableDef[], relationships as RelationshipDef[], {}, { seed });
     const defs = Object.fromEntries(sorted.map((t) => [t.name, t]));
     for (const [table, list] of Object.entries(rows)) {
       expect(list.length).toBeGreaterThan(0);

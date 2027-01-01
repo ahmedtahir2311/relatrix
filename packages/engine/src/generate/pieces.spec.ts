@@ -1,4 +1,4 @@
-import { buildTemplate, MANY_CHILDREN, recipeSchema, type Recipe } from '@relatrix/contracts';
+import { buildSample, MANY_CHILDREN, recipeSchema, type Recipe } from '@relatrix/contracts';
 import { recipeRows, runRecipe } from '../recipe';
 import { csvPieces, jsonPieces } from './engine';
 import { limitsOf } from './parents';
@@ -6,7 +6,7 @@ import { limitsOf } from './parents';
 function shop(rows: Recipe['rows']): Recipe {
   let n = 0;
   const id = (): string => `3f1c2a4e-8b7d-4c3a-9e1f-${String(n++).padStart(12, '0')}`;
-  return recipeSchema.parse({ relatrix: 1, design: { name: 'shop', ...buildTemplate('shop', id) }, rows, seed: 5, today: '2026-06-15' });
+  return recipeSchema.parse({ relatrix: 1, design: { name: 'shop', ...buildSample('shop', id) }, rows, seed: 5, today: '2026-06-15' });
 }
 
 const countRows = (sql: string): number => sql.split('\n').filter((l) => l.startsWith('  (')).length;

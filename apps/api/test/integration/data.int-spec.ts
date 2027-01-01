@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import type { Fact, GenerationJob, GenerationReport, Recipe, Schema, SchemaTemplate } from '@relatrix/contracts';
+import { buildSample, type Fact, type GenerationJob, type GenerationReport, type Recipe, type SampleDesign, type Schema } from '@relatrix/contracts';
 import { startApp, type TestApp, type TestUser } from './support/app';
 import { mysqlConnection, mysqlUrl, queryMysql, resetMysql } from './support/mysql';
 import { queryTarget, resetTarget, targetConnection } from './support/target-db';
@@ -24,9 +24,9 @@ describe.each(DATABASES)('facts and difficult data in $dialect', ({ dialect, con
   });
   afterAll(() => t.app.close());
 
-  async function create(template: SchemaTemplate) {
+  async function create(sample: SampleDesign) {
     await reset();
-    const schema = (await user.post('/schemas', { name: template, template }).expect(201)).body.data as Schema;
+    const schema = (await user.post('/schemas', { name: sample, design: buildSample(sample) }).expect(201)).body.data as Schema;
     await user.post('/migration/jobs', { schemaId: schema.id, format: 'DIRECT_APPLY', connectionId }).expect(201);
     const id = (path: string): string => {
       const table = schema.tables.find((x) => x.name === path.split('.')[0])!;
@@ -46,7 +46,7 @@ describe.each(DATABASES)('facts and difficult data in $dialect', ({ dialect, con
   }
   const rowsFor = (schema: Schema, counts: Record<string, number>) => Object.fromEntries(schema.tables.map((x) => [x.id, counts[x.name] ?? 100]));
 
-  const FACTS: Array<[string, SchemaTemplate, (id: (p: string) => string) => Fact[], Record<string, number>]> = [
+  const FACTS: Array<[string, SampleDesign, (id: (p: string) => string) => Fact[], Record<string, number>]> = [
     ['growth, best seller, share and a payment entered twice', 'shop', (id) => [
       { type: 'growth', tableId: id('orders'), amountColumnId: id('orders.total'), percent: 8, months: 12 },
       { type: 'top', linkColumnId: id('order_items.product_id'), percent: 30 },
@@ -76,7 +76,7 @@ describe.each(DATABASES)('facts and difficult data in $dialect', ({ dialect, con
     expect(job.rowsGenerated).toBe(total);
   });
 
-  it.each<SchemaTemplate>(['shop', 'saas', 'clinic', 'school'])('takes difficult rows, and refuses broken ones: %s', async (template) => {
+  it.each<SampleDesign>(['shop', 'saas', 'clinic', 'school'])('takes difficult rows, and refuses broken ones: %s', async (template) => {
     const { schema } = await create(template);
     const { report } = await seed(schema, { difficult: 25, batchSize: 100 });
     expect(report.difficultTotal).toBeGreaterThan(50);
@@ -110,7 +110,7 @@ describe('recipes', () => {
     t = await startApp();
     owner = await t.newUser();
     teammate = await t.newUser();
-    const s = (await owner.post('/schemas', { name: 'shop', template: 'shop' }).expect(201)).body.data as Schema;
+    const s = (await owner.post('/schemas', { name: 'shop', design: buildSample('shop') }).expect(201)).body.data as Schema;
     recipe = {
       relatrix: 1, version: s.version, design: s as never, rows: { customers: 10, products: 10, orders: 20, order_items: 30, payments: 20 },
       seed: 4, today: '2026-06-15', locale: 'en', realistic: true, difficult: 0,

@@ -6,16 +6,16 @@ import { startLabRunSchema } from './lab';
 import { recipeSchema } from './recipes';
 import { compareSchemaSchema, updateDatabaseSchema } from './migration';
 import { createSchemaSchema, replaceSchemaSchema } from './schemas';
-import { SCHEMA_TEMPLATES, buildTemplate, type SchemaTemplate } from './templates';
+import { MAX_PROVIDER_LENGTH } from './schemas';
+import { SCHEMA_TEMPLATES, buildTemplate, templateModules, type SchemaTemplate } from './templates';
 
 describe.each(Object.keys(SCHEMA_TEMPLATES) as SchemaTemplate[])('template %s', (name) => {
   const design = buildTemplate(name);
 
   it('is a design the API accepts', () => {
     const saved = replaceSchemaSchema.parse({ name, ...design });
-    expect(saved.tables.length).toBeGreaterThan(3);
-    // The editor and the API both limit it to 100
-    for (const c of saved.tables.flatMap((t) => t.columns)) expect(c.fakerProvider?.length ?? 0).toBeLessThanOrEqual(100);
+    expect(saved.tables.length).toBeGreaterThanOrEqual(30);
+    for (const c of saved.tables.flatMap((t) => t.columns)) expect(c.fakerProvider?.length ?? 0).toBeLessThanOrEqual(MAX_PROVIDER_LENGTH);
     for (const t of saved.tables) expect(t.columns.some((c) => c.isPrimaryKey)).toBe(true);
   });
 
@@ -31,13 +31,27 @@ describe.each(Object.keys(SCHEMA_TEMPLATES) as SchemaTemplate[])('template %s', 
     }
   });
 
+  it('says which module each table is in, once', () => {
+    expect(templateModules(name).flatMap((m) => m.tables)).toEqual(design.tables.map((t) => t.name));
+  });
+
+  it('puts no table on top of another', () => {
+    const height = (t: (typeof design.tables)[number]): number => 110 + t.columns.length * 34;
+    for (const [i, a] of design.tables.entries()) {
+      for (const b of design.tables.slice(i + 1)) {
+        const apart = Math.abs(a.positionX! - b.positionX!) >= 340 || a.positionY! + height(a) <= b.positionY! || b.positionY! + height(b) <= a.positionY!;
+        expect([a.name, b.name, apart]).toEqual([a.name, b.name, true]);
+      }
+    }
+  });
+
   it('gives new IDs each time', () => {
     expect(buildTemplate(name).tables[0].id).not.toBe(design.tables[0].id);
   });
 });
 
 it('a new schema can name a template, but only one that exists', () => {
-  expect(createSchemaSchema.parse({ name: 'x', template: 'shop' }).template).toBe('shop');
+  expect(createSchemaSchema.parse({ name: 'x', template: 'erp' }).template).toBe('erp');
   expect(createSchemaSchema.safeParse({ name: 'x', template: 'bank' }).success).toBe(false);
 });
 

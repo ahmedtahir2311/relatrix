@@ -1,7 +1,7 @@
 import type { AddressInfo } from 'net';
 import type { Job } from 'bullmq';
 import { strFromU8, unzipSync } from 'fflate';
-import type { GenerationJob } from '@relatrix/contracts';
+import { buildSample, type GenerationJob } from '@relatrix/contracts';
 import { FileStore } from '../../src/integrations/files/file-store';
 import { DrizzleService } from '../../src/database/drizzle.service';
 import { GenerationProcessor } from '../../src/modules/generation/generation.processor';
@@ -61,7 +61,7 @@ describe('jobs', () => {
     });
 
     it('refuses more rows than one job can make, for all tables together', async () => {
-      const saas = (await user.post('/schemas', { name: 'saas', template: 'saas' }).expect(201)).body.data;
+      const saas = (await user.post('/schemas', { name: 'saas', design: buildSample('saas') }).expect(201)).body.data;
       const { body } = await user.post('/generation/start', { schemaId: saas.id, batchSize: 100_000, realistic: false }).expect(400);
       expect(body.error.message).toBe('That is 600,000 rows. One job can make 500,000 for all tables together, so ask for fewer.');
     });

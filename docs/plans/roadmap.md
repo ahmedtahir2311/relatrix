@@ -82,7 +82,7 @@ Done December 2026.
 - [x] Totals that add up: an order's total is the sum of its lines
 - [x] Uneven spread: a few customers place most of the orders
 - [x] Respect the minimum and maximum children set on a relationship
-- [x] Ready-made scenarios: online shop, SaaS, clinic, school
+- [x] Ready-made scenarios: ERP, global retail CRM, warehouse management, multi-tenant SaaS
 
 It recognises columns by English names (`placed_at`, `unit_price`), so other
 names get plain values. "Suggest" (U3) can choose fitting data for those.

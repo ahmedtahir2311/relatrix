@@ -169,6 +169,11 @@ export class FactPlan {
 
   // ── While rows are made ────────────────────────────────────────────────────
 
+  /** Whether a fact is about who these rows belong to, so that nothing else may move them. */
+  decidesLink(columnId: string): boolean {
+    return this.facts.some((f) => 'linkColumnId' in f && f.linkColumnId === columnId);
+  }
+
   /** Gives one parent exactly its share of the children, and everyone else fewer. */
   favourOne(faker: Faker, linkColumnId: string, picks: number[], parents: number, { min, max }: Limits): void {
     const fact = this.facts.find((f): f is FactOf<'top'> => f.type === 'top' && f.linkColumnId === linkColumnId);

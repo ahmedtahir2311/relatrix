@@ -1,4 +1,4 @@
-import { buildTemplate, type Fact, type SchemaTemplate } from '@relatrix/contracts';
+import { buildSample, type Fact, type SampleDesign } from '@relatrix/contracts';
 import type { Design } from '../types';
 import { FactError } from './facts';
 import { generate, planGeneration } from './run';
@@ -8,9 +8,9 @@ import { generate, planGeneration } from './run';
 type Row = Record<string, unknown>;
 const TODAY = new Date('2026-06-15T00:00:00Z');
 
-function template(name: SchemaTemplate) {
+function template(name: SampleDesign) {
   let n = 0;
-  const design = buildTemplate(name, () => `id${n++}`) as unknown as Design;
+  const design = buildSample(name, () => `id${n++}`) as unknown as Design;
   const id = (path: string): string => {
     const [t, c] = path.split('.');
     const table = design.tables.find((x) => x.name === t)!;
@@ -18,7 +18,7 @@ function template(name: SchemaTemplate) {
   };
   return { design, id };
 }
-function run(name: SchemaTemplate, facts: (id: (path: string) => string) => Fact[], rows: Record<string, number>, seed = 1) {
+function run(name: SampleDesign, facts: (id: (path: string) => string) => Fact[], rows: Record<string, number>, seed = 1) {
   const { design, id } = template(name);
   const options = { seed, today: TODAY, facts: facts(id), rows: Object.fromEntries(design.tables.map((t) => [t.id, rows[t.name] ?? 100])) };
   const { data, report } = generate(design, options);
@@ -137,11 +137,11 @@ describe('the other facts', () => {
 });
 
 describe('facts that cannot be', () => {
-  const refuse = (name: SchemaTemplate, facts: (id: (p: string) => string) => Fact[], rows: Record<string, number> = {}) => () => {
+  const refuse = (name: SampleDesign, facts: (id: (p: string) => string) => Fact[], rows: Record<string, number> = {}) => () => {
     const { design, id } = template(name);
     planGeneration(design, { facts: facts(id), today: TODAY, rows: Object.fromEntries(design.tables.map((t) => [t.id, rows[t.name] ?? 100])) });
   };
-  it.each<[string, SchemaTemplate, (id: (p: string) => string) => Fact[], RegExp, Record<string, number>?]>([
+  it.each<[string, SampleDesign, (id: (p: string) => string) => Fact[], RegExp, Record<string, number>?]>([
     ['too few rows for the months', 'shop', growth(8, 24), /at least 24 rows/, { orders: 10, customers: 10, order_items: 10, payments: 10 }],
     ['an amount worked out from others', 'shop', (id) => [{ type: 'growth', tableId: id('payments'), amountColumnId: id('payments.amount'), percent: 5, months: 3 }], /worked out from other columns/],
     ['a table without dates', 'shop', (id) => [{ type: 'missing_day', tableId: id('products') }], /no date column/],

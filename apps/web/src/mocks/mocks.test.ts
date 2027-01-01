@@ -10,7 +10,7 @@ import { useAuthStore } from "@/stores/auth.store";
 import { startServer } from "@/test/server";
 import { Blob as NodeBlob } from "node:buffer";
 import { unzipSync } from "fflate";
-import type { StartGenerationRequest } from "@relatrix/contracts";
+import { buildSample, type StartGenerationRequest } from "@relatrix/contracts";
 import { DEMO_STORAGE_KEY } from "@/lib/demo";
 import { forgetMockDb, getMockDb, PASSWORDS, saveMockDb } from "./db";
 import { resultOf } from "./generation";
@@ -64,7 +64,7 @@ describe("mock API", () => {
   });
 
   it("keeps versions, compares with them and with a database, and goes back", async () => {
-    const { data: schema } = await schemas.createSchema({ name: "evolving", template: "shop" });
+    const { data: schema } = await schemas.createSchema({ name: "evolving", design: buildSample("shop") });
     expect(schema.tables.map((t) => t.name)).toContain("order_items");
     const { data: version } = await schemas.saveVersion(schema.id, { label: "First" });
     const connectionId = getMockDb().connections[0].id;
@@ -102,7 +102,7 @@ describe("mock API", () => {
 describe("the demo's store", () => {
   it("is still there on the next visit, without passwords", async () => {
     await auth.signUp({ name: "Test Person", email: "kept@example.com", password: "my-real-password" });
-    const { data: schema } = await schemas.createSchema({ name: "kept", template: "shop" });
+    const { data: schema } = await schemas.createSchema({ name: "kept", design: buildSample("shop") });
     await integrations.saveAi({ provider: "openai", apiKey: "sk-0123456789-0123456789" });
     saveMockDb();
     const stored = localStorage.getItem(DEMO_STORAGE_KEY)!;
@@ -151,7 +151,7 @@ describe("generating in the demo", () => {
     };
     return { events, stop, play };
   }
-  const shop = async () => (await schemas.createSchema({ name: "my_shop", template: "shop" })).data;
+  const shop = async () => (await schemas.createSchema({ name: "my_shop", design: buildSample("shop") })).data;
   const start = async (extra: Partial<StartGenerationRequest> = {}) => {
     const schema = await shop();
     const tableRowCounts = Object.fromEntries(schema.tables.map((t) => [t.id, 30]));

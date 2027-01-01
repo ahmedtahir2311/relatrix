@@ -1,12 +1,12 @@
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildTemplate } from '@relatrix/contracts';
+import { buildSample } from '@relatrix/contracts';
 import { main, type Io } from './main';
 
 const folder = mkdtempSync(join(tmpdir(), 'relatrix-'));
 const recipe = join(folder, 'relatrix.json');
-const design = { name: 'shop', ...buildTemplate('shop') };
+const design = { name: 'shop', ...buildSample('shop') };
 const payments = design.tables.find((t) => t.name === 'payments')!.id;
 writeFileSync(recipe, JSON.stringify({
   relatrix: 1, design, seed: 1, today: '2026-06-15', facts: [{ type: 'duplicate', tableId: payments, count: 1 }],

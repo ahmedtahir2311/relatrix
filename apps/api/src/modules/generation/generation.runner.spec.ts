@@ -2,14 +2,14 @@ import { mkdtempSync, readFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { strFromU8, unzipSync } from 'fflate';
-import { buildTemplate } from '@relatrix/contracts';
+import { buildSample } from '@relatrix/contracts';
 import { FactError, type Design } from '@relatrix/engine';
 import { env } from '../../config/env';
 import { GenerationRunner } from './generation.runner';
 import type { Work, WorkResult, WorkStep } from './generation.work';
 
 let ids = 0;
-const shop = buildTemplate('shop', () => `id${++ids}`) as Design;
+const shop = buildSample('shop', () => `id${++ids}`) as Design;
 const work = (rows: number, extra: Partial<Work> = {}): Work => ({
   design: shop,
   options: { rows: Object.fromEntries(shop.tables.map((t) => [t.id, rows])), seed: 1, today: new Date('2026-01-01') },

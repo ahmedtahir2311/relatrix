@@ -1,11 +1,11 @@
-import { buildTemplate, type LiveRhythm } from '@relatrix/contracts';
+import { buildSample, type LiveRhythm } from '@relatrix/contracts';
 import type { Design } from '../types';
 import { paceOf, timeline, type TimelineOptions } from './timeline';
 
 const START = new Date('2026-06-01T00:00:00Z');
 const END = new Date('2026-06-29T00:00:00Z');
 let n = 0;
-const design = buildTemplate('shop', () => `id${n++}`) as unknown as Design;
+const design = buildSample('shop', () => `id${n++}`) as unknown as Design;
 const id = (name: string) => design.tables.find((t) => t.name === name)!.id;
 const tell = (extra: Partial<TimelineOptions> = {}, dialect: 'postgresql' | 'mysql' = 'postgresql') =>
   timeline(design, {

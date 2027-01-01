@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -21,6 +22,7 @@ import { focusFirstError } from "@/lib/focus-first-error";
 import { DescribeDatabase } from "@/features/assistant";
 import type { ImportedDesign } from "../lib/import";
 import { FromFiles } from "./from-files";
+import { TemplatePicker } from "./template-picker";
 import { useCreateSchema } from "../hooks/use-schemas";
 import { cn } from "@/lib/utils";
 import { SCHEMA_TEMPLATES, createSchemaSchema, type SchemaDraft, type SchemaTemplate } from "@relatrix/contracts";
@@ -31,10 +33,13 @@ type Start = SchemaTemplate | "empty" | "describe" | "files";
 
 const STARTS: Array<{ id: Start; name: string; description: string }> = [
   { id: "empty", name: "Empty", description: "Draw it yourself" },
-  { id: "describe", name: "Describe it", description: "An AI drafts the tables from your words" },
-  { id: "files", name: "From your code", description: "A Prisma, Drizzle or SQL file" },
-  ...Object.entries(SCHEMA_TEMPLATES).map(([id, t]) => ({ id: id as Start, ...t })),
+  { id: "describe", name: "Describe it to AI", description: "It drafts the tables from your words" },
 ];
+
+/** The section that holds a way to start, if it is in one. */
+type Section = "templates" | "files" | "";
+
+const templateOf = (start: Start): SchemaTemplate | null => (start in SCHEMA_TEMPLATES ? (start as SchemaTemplate) : null);
 
 interface Props {
   /** Also open with the N key. Set it on one dialog per page. */
@@ -54,6 +59,7 @@ export function CreateSchemaDialog({ shortcut = false, trigger, open: openProp, 
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [start, setStart] = useState<Start>("empty");
+  const [section, setSection] = useState<Section>("");
   const [draft, setDraft] = useState<SchemaDraft | null>(null);
   const [imported, setImported] = useState<ImportedDesign | null>(null);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -64,7 +70,22 @@ export function CreateSchemaDialog({ shortcut = false, trigger, open: openProp, 
   const clearError = (field: keyof FieldErrors) =>
     setErrors((prev) => { const n = { ...prev }; delete n[field]; return n; });
 
-  const reset = () => { setName(""); setDescription(""); setStart("empty"); setDraft(null); setImported(null); setErrors({}); };
+  const reset = () => { setName(""); setDescription(""); setStart("empty"); setSection(""); setDraft(null); setImported(null); setErrors({}); };
+
+  const template = templateOf(start);
+
+  const onTemplate = (next: SchemaTemplate): void => {
+    setStart(next);
+    if (!name || (template && name === SCHEMA_TEMPLATES[template].schemaName)) { setName(SCHEMA_TEMPLATES[next].schemaName); clearError("name"); }
+    if (!description || (template && description === SCHEMA_TEMPLATES[template].description)) setDescription(SCHEMA_TEMPLATES[next].description);
+  };
+
+  /** Files have nothing to pick in their section, so opening it picks them. Closing it goes back. */
+  const onSection = (next: Section): void => {
+    setSection(next);
+    if (next === "files") setStart("files");
+    else if (start === "files") setStart("empty");
+  };
 
   /** Fills in what the user left empty. */
   const onDraft = (next: SchemaDraft): void => {
@@ -84,7 +105,7 @@ export function CreateSchemaDialog({ shortcut = false, trigger, open: openProp, 
     const result = createSchemaSchema.safeParse({
       name,
       description,
-      template: start === "empty" || start === "describe" || start === "files" ? undefined : start,
+      template: template ?? undefined,
       design: start === "describe" ? draft?.design : start === "files" ? imported?.design : undefined,
     });
     if (!result.success) {
@@ -128,7 +149,7 @@ export function CreateSchemaDialog({ shortcut = false, trigger, open: openProp, 
         <DialogHeader>
           <DialogTitle>New schema</DialogTitle>
           <DialogDescription className="sr-only">
-            Create a new database schema, empty, from a description, from your code or from a ready-made design.
+            Create a new database schema, empty, from a description, from a template or from your code.
           </DialogDescription>
         </DialogHeader>
 
@@ -140,7 +161,7 @@ export function CreateSchemaDialog({ shortcut = false, trigger, open: openProp, 
               spellCheck={false}
               value={name}
               onChange={(e) => { setName(e.target.value); clearError("name"); }}
-              placeholder="ecommerce_v1"
+              placeholder="my_database"
               className="font-mono"
               autoFocus
             />
@@ -159,13 +180,13 @@ export function CreateSchemaDialog({ shortcut = false, trigger, open: openProp, 
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {STARTS.map((s) => (
                 <label
-                  key={s.name}
+                  key={s.id}
                   className={cn(
                     "cursor-pointer rounded-md border p-3 transition-colors has-focus-visible:ring-2 has-focus-visible:ring-ring/50",
                     start === s.id ? "border-primary bg-primary/10" : "border-border bg-panel-2 hover:bg-panel-3",
                   )}
                 >
-                  <input type="radio" name="template" className="sr-only" checked={start === s.id} onChange={() => setStart(s.id)} />
+                  <input type="radio" name="start" className="sr-only" checked={start === s.id} onChange={() => { setStart(s.id); setSection(""); }} />
                   <span className="block text-[13px] font-medium">{s.name}</span>
                   <span className="block text-xs text-pretty text-muted-foreground">{s.description}</span>
                 </label>
@@ -175,9 +196,33 @@ export function CreateSchemaDialog({ shortcut = false, trigger, open: openProp, 
 
           {start === "describe" && <div><DescribeDatabase draft={draft} onDraft={onDraft} /></div>}
 
-          {start === "files" && <FromFiles imported={imported} onImported={onImported} />}
+          <Accordion type="single" collapsible value={section} onValueChange={(v) => onSection(v as Section)} className="overflow-hidden rounded-md border border-border">
+            <AccordionItem value="templates">
+              <AccordionTrigger className="px-3 py-2.5">
+                <span className="min-w-0">
+                  <span className="block text-[13px] font-medium">Import from a template</span>
+                  <span className="block truncate text-xs text-muted-foreground">{template ? SCHEMA_TEMPLATES[template].name : Object.values(SCHEMA_TEMPLATES).map((t) => t.name).join(", ")}</span>
+                </span>
+              </AccordionTrigger>
+              <AccordionContent className="px-3 pt-1 pb-3">
+                <TemplatePicker selected={template} onSelect={onTemplate} />
+              </AccordionContent>
+            </AccordionItem>
+            <AccordionItem value="files">
+              <AccordionTrigger className="px-3 py-2.5">
+                <span className="min-w-0">
+                  <span className="block text-[13px] font-medium">Import from your code</span>
+                  <span className="block truncate text-xs text-muted-foreground">A Prisma, Drizzle or SQL file</span>
+                </span>
+              </AccordionTrigger>
+              <AccordionContent className="px-3 pt-1 pb-3">
+                <FromFiles imported={imported} onImported={onImported} />
+              </AccordionContent>
+            </AccordionItem>
+          </Accordion>
 
-          <DialogFooter>
+          {/* In sight however long the list above it gets */}
+          <DialogFooter className="sticky -bottom-4 z-10 bg-panel-2">
             <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
             <Button type="submit" disabled={create.isPending || (start === "describe" && !draft) || (start === "files" && !imported)}>
               {create.isPending ? "Creating…" : "Create schema"}

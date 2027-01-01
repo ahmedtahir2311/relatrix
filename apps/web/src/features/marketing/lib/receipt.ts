@@ -1,4 +1,4 @@
-// Order 28 of the ready-made shop with 12 customers, 10 products, 48 orders,
+// Order 28 of the sample shop with 12 customers, 10 products, 48 orders,
 // 120 order lines and 50 payments: seed 42, made for 27 December 2026.
 // lib.test.ts makes it again and compares.
 

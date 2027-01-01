@@ -14,7 +14,7 @@ const GROUPS = [
     rows: [
       { href: "/schema-designer", title: "Draw or type", text: "A canvas and SQL for the same design, checked as you work. Undo, versions to go back to, and a layout in one click." },
       { href: "/import-export", title: "Import and export", text: "In from Prisma, Drizzle, SQL or a live database. Out to nine formats, from SQL to Laravel and Mermaid." },
-      { href: "/examples", title: "Ready-made designs", text: "A shop, a SaaS, a clinic and a school, with data that already makes sense." },
+      { href: "/examples", title: "Ready-made designs", text: "An ERP, a retail CRM, a warehouse and a SaaS, with data that already makes sense." },
       { href: "/coding-assistants", title: "Help from an AI", text: "Draft tables from a sentence, or let your coding assistant propose changes that you accept." },
     ],
   },
