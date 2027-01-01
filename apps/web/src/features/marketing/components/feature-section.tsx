@@ -22,7 +22,7 @@ export function FeatureHeading({ title, text }: { title: React.ReactNode; text: 
 }
 
 /** Short facts, one to a line, for what needs no picture. */
-export function FactList({ title, facts }: { title?: React.ReactNode; facts: Array<{ title: string; text: string }> }): React.ReactElement {
+export function FactList({ title, facts }: { title?: React.ReactNode; facts: Array<{ title: string; text: React.ReactNode }> }): React.ReactElement {
   return (
     <section className="mx-auto max-w-[1440px] px-(--gutter) py-(--section)">
       {title && <Reveal className="mb-10 lg:mb-14"><h2 className="mk-display max-w-[17ch] text-[clamp(2.4rem,4.6vw,4.25rem)]">{title}</h2></Reveal>}

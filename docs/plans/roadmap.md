@@ -55,6 +55,12 @@ Size compares them with each other: S, M or L.
 | U24 | **Designing together**                 | Invite people to a design, as a viewer or an editor, and comment on a table                                          | U11       | L    | `idea` |
 | U25 | **A small, safe copy of real data**    | A few customers with everything that belongs to them, and personal details replaced                                  | U21, U22  | L    | `idea` |
 
+### Later: datasets
+
+U26 to U34 are for data scientists, AI teams and people with data warehouses:
+far more rows, patterns to find, and answers to check against. Each has a file
+of its own in [datasets](datasets/README.md). All are `idea`.
+
 ### U1. Schemas that keep evolving
 
 Done December 2026. How it works: [decision 0006](../decisions/0006-updating-databases.md).
@@ -174,7 +180,7 @@ access key: [decision 0007](../decisions/0007-engine-package.md).
 - [x] A link that opens the same schema and data for a teammate
 - [x] Types and seed files for Prisma and Drizzle
 
-To do before others can use the command: publish it on npm. The Prisma files are
+To do before others can install the command by name: publish it on npm. The Prisma files are
 for Prisma 6; version 7 moved the database address out of the schema.
 
 ### U11. Relatrix for AI assistants
@@ -205,7 +211,8 @@ Done December 2026, not published. `await seed("shop.recipe.json", { url })`.
 
 - [x] Works in Vitest, Jest and anything else that runs Node
 - [x] Gives back the rows, so a test can use them
-- [ ] Publish the command and this on npm
+- [x] `pnpm package` makes one package, `relatrix`, tested in an empty project
+- [ ] Publish it on npm
 
 ### U14. Import from Prisma, Drizzle and SQL files
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { ON_NPM } from "@/lib/site";
 import Link from "next/link";
 import { useId, useState } from "react";
 import { cn } from "@/lib/utils";
@@ -14,7 +15,7 @@ const QUESTIONS: Array<{ q: string; a: string; more?: { href: string; label: str
   { q: "Can I get the same data twice?", a: "Yes. Save it as a recipe, and the same file gives the same rows on any computer, on any day.", more: { href: "/teams", label: "Recipes for a team" } },
   { q: "Can I run it myself?", a: "Yes. You need Docker, Node and pnpm on your computer, or a server for your team. There is also a demo mode that runs in the browser alone.", more: { href: "/self-hosting", label: "How to run it" } },
   { q: "Does it send my schema to an AI?", a: "Only when you ask. You add your own key from Anthropic or OpenAI, and it gets a description you typed, or the names and types of tables and columns. It never gets rows.", more: { href: "/coding-assistants", label: "What AI can and can’t do" } },
-  { q: "Is it finished?", a: "This is version 1. Everything on this page works today. The command that fills a database from a recipe is not on npm yet, so it runs from the repository." },
+  { q: "Is it finished?", a: `This is version 1. Everything on this page works today.${ON_NPM ? "" : " The relatrix package is not on npm yet, so you make it from the repository."}`, more: { href: "/npm-package", label: "How to use the package" } },
 ];
 
 export function Questions(): React.ReactElement {

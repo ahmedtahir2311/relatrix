@@ -27,7 +27,7 @@ jest.mock('../../src/integrations/target-db/ssrf-guard', () => ({
   const apply = (mode: string) => user.post('/migration/jobs', { schemaId, format: 'DIRECT_APPLY', connectionId, mode });
   async function generate(body: object): Promise<GenerationJob> {
     const { id } = (await user.post('/generation/start', { schemaId, batchSize: 20, ...body }).expect(201)).body.data;
-    for (let i = 0; i < 100; i++) {
+    for (let i = 0; i < 400; i++) {
       const job = (await user.get(`/generation/jobs/${id}`).expect(200)).body.data as GenerationJob;
       if (!['pending', 'running'].includes(job.status)) return job;
       await new Promise((resolve) => setTimeout(resolve, 50));

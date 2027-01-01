@@ -6,7 +6,7 @@ pnpm workspaces + Turborepo. Run commands from the repo root; see CONTRIBUTING.m
 - `apps/api`: NestJS API (Drizzle, PostgreSQL, Redis, BullMQ, Socket.io).
 - `packages/contracts` (`@relatrix/contracts`): what the API and the web app agree on. Request schemas (Zod), response types, the response envelope and the WebSocket events.
 - `packages/engine` (`@relatrix/engine`): turns a design into rows, SQL and code. It opens no connections and reads no environment. The generator's rules and their tests live here, not in the API.
-- `packages/cli` (`@relatrix/cli`): the `relatrix` command, which fills a database from a recipe (`pnpm relatrix --help`), and `seed()` for tests.
+- `packages/cli` (`@relatrix/cli`): the `relatrix` command, which fills a database from a recipe (`pnpm relatrix --help`), and `seed()` for tests. `pnpm package` makes the npm package `relatrix` from it: read `docs/decisions/0014-npm-package.md` first.
 - `packages/action`: the same as a GitHub Action. Its bundle is built, not committed. See `docs/guides/seeding-in-ci.md`.
 - `design/`: brand sources (SVG). `pnpm design:export` renders them and copies the icons into `apps/web`; edit the sources, never the copies.
 - `infra/`: `compose/dev.yml` (local Postgres, Redis and the sandbox) and `scripts/`.

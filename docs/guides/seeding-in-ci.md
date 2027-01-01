@@ -3,8 +3,9 @@
 A recipe file gives the same rows on every computer. Make one with "Save as a
 recipe" in the Generate panel, and keep it with your code.
 
-> The action and the package are not published yet. Until then they work only
-> inside this repository. See [Publishing](#publishing).
+> The action is not published yet, and works only inside this repository. The
+> package is not on npm yet, but you can make it and install the file. See
+> [Publishing](#publishing).
 
 ## In a GitHub workflow
 
@@ -26,20 +27,9 @@ recipe" in the Generate panel, and keep it with your code.
 In a job that runs in a container, the database's host is the service's name and
 not `localhost`, so `replace` needs `allow-remote` there.
 
-## In a test
+## In a test, or without the action
 
-```ts
-import { seed } from '@relatrix/cli';
-
-beforeAll(async () => {
-  const { customers } = await seed('shop.recipe.json', { url: testDb, replace: true });
-});
-```
-
-It works in Vitest, Jest and anything else that runs Node. It gives back the rows
-of each table, by its name. Without `replace`, tables that are filled already make
-it fail and nothing is added. `allowRemote: true` allows `replace` for a database
-on another computer.
+Use the `relatrix` package: [using the package in your code](using-the-package.md).
 
 ## Publishing
 
@@ -48,5 +38,15 @@ The action: put `packages/action/action.yml` and the built
 and tag it `v1`. `pnpm --filter @relatrix/action... build` makes the file, which
 needs nothing beside it.
 
-The package: remove `"private": true` from `packages/contracts`, `engine` and
-`cli`, then run `pnpm publish` in each, in that order.
+The package:
+
+1. Set the version in `packages/cli/package.json`. npm takes each version once.
+2. Run `pnpm package`. It makes `packages/cli/build`, which is all that goes to npm.
+3. Run `npm login`, then `npm publish` in `packages/cli/build`.
+4. After the first time, set `ON_NPM` in `apps/web/src/lib/site.ts` to `true`, and
+   take "not on npm yet" out of [the guide](using-the-package.md) and the READMEs.
+
+The integration tests install that folder in an empty project and use it there.
+A new version of Faker, or a change to the generator, can change the rows a recipe
+gives. That needs a new major version. Why it is built this way:
+[decision 0014](../decisions/0014-npm-package.md).

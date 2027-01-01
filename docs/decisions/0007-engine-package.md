@@ -25,4 +25,4 @@ needs nothing but the file.
   the recipe. Changing how values are made changes what old recipes give:
   say so in the release.
 - The API's own tests no longer cover the generator. They are in the package.
-- The command is not on npm yet. Until then it runs from this repository.
+- On npm the engine is inside the `relatrix` package: see [0014](0014-npm-package.md).

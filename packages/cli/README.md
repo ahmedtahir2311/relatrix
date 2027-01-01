@@ -1,32 +1,17 @@
 # @relatrix/cli
 
-Fills a PostgreSQL or MySQL database from a Relatrix recipe. It needs no account
-and no API. The same recipe gives the same rows on every computer.
+The `relatrix` command, and `seed()` for tests. They fill a PostgreSQL or MySQL
+database from a recipe, without an account or the API.
 
-> Not published to npm yet. Inside this repository, run `pnpm relatrix` after `pnpm build`.
+- How to use it: [using the package in your code](../../docs/guides/using-the-package.md).
+- Inside this repository: `pnpm build` once, then `pnpm relatrix --help`.
 
-## The command
+## The npm package
 
-```bash
-relatrix seed shop.recipe.json --url postgresql://postgres:password@localhost:5432/shop_dev
-```
+On npm this is `relatrix`. It is not published yet. `pnpm package` makes it in
+`packages/cli/build`, from `src`, `npm/README.md` and `scripts/package.mjs`. Don't
+edit that folder: it is made again each time.
 
-| Command | What it does |
-| --- | --- |
-| `seed` | Creates the tables that are missing, and fills them. `--replace` drops the recipe's tables first, with everything in them |
-| `check` | Runs the recipe's answer key against a database that was filled from it |
-| `sql` | Writes the tables and rows as one SQL file |
-| `code` | Writes the tables as models or a diagram: `--format prisma`, `drizzle`, `typeorm`, `sqlalchemy`, `django`, `laravel`, `dbml` or `mermaid` |
-
-`relatrix --help` lists the options. Without `--url` it uses `DATABASE_URL`.
-Dropping tables on another computer needs `--yes`.
-
-## In a test
-
-```ts
-import { seed } from '@relatrix/cli';
-
-const { customers } = await seed('shop.recipe.json', { url: testDb, replace: true });
-```
-
-More: [seeding in tests and CI](../../docs/guides/seeding-in-ci.md).
+What `src/index.ts` exports is the package's public API. `test/package.int.spec.ts`
+installs it in an empty project and uses it there. To publish it, see
+[Publishing](../../docs/guides/seeding-in-ci.md#publishing).

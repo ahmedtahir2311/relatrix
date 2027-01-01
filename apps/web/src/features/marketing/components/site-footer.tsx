@@ -4,7 +4,7 @@ import { SiteLink } from "./site-link";
 
 const GROUPS = [
   { title: "Build", links: [{ href: "/schema-designer", label: "Schema designer" }, { href: "/import-export", label: "Import and export" }, { href: "/database-changes", label: "Database changes" }, { href: "/coding-assistants", label: "Coding assistants" }] },
-  { title: "Test", links: [{ href: "/test-data", label: "Test data" }, { href: "/find-problems", label: "Find problems" }, { href: "/teams", label: "Teams and CI" }, { href: "/examples", label: "Examples" }] },
+  { title: "Test", links: [{ href: "/test-data", label: "Test data" }, { href: "/find-problems", label: "Find problems" }, { href: "/teams", label: "Teams and CI" }, { href: "/npm-package", label: "npm package" }, { href: "/examples", label: "Examples" }] },
   { title: "Relatrix", links: [{ href: "/features", label: "All features" }, { href: "/self-hosting", label: "Run it yourself" }, { href: "/security", label: "Security" }, { href: "/sign-in", label: "Sign in" }, { href: "/sign-up", label: "Create an account" }] },
   { title: "Take part", links: [{ href: REPO_URL, label: "GitHub" }, { href: CONTRIBUTING_URL, label: "Contribute" }, { href: `${REPO_URL}/issues`, label: "Report a problem" }] },
 ];

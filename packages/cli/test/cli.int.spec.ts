@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { buildTemplate } from '@relatrix/contracts';
 import { connect, type Database } from '../src/database';
 import { main } from '../src/main';
-import { seed } from '../src/seed';
+import { seed } from '../src/index';
 
 // Needs a PostgreSQL, and TEST_MYSQL_URL for MySQL. It makes databases of its
 // own: the API's and the action's suites run at the same time, in theirs.

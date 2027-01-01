@@ -15,6 +15,7 @@ import FeaturesPage, { metadata as features } from "./features/page";
 import ImportExportPage, { metadata as importExport } from "./import-export/page";
 import SelfHostingPage, { metadata as selfHosting } from "./self-hosting/page";
 import SecurityPage, { metadata as security } from "./security/page";
+import NpmPackagePage, { metadata as npmPackage } from "./npm-package/page";
 import TeamsPage, { metadata as teams } from "./teams/page";
 import TestDataPage, { metadata as testData } from "./test-data/page";
 
@@ -31,6 +32,7 @@ const PAGES = [
   { path: "/coding-assistants", Page: CodingAssistantsPage, metadata: codingAssistants },
   { path: "/examples", Page: ExamplesPage, metadata: examples },
   { path: "/teams", Page: TeamsPage, metadata: teams },
+  { path: "/npm-package", Page: NpmPackagePage, metadata: npmPackage },
   { path: "/self-hosting", Page: SelfHostingPage, metadata: selfHosting },
   { path: "/security", Page: SecurityPage, metadata: security },
 ];

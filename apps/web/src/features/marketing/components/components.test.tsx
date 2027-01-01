@@ -49,7 +49,7 @@ describe("header", () => {
     const open = () => fireEvent.click(screen.getByRole("button", { name: "Open menu" }));
     open();
     const menu = screen.getByRole("dialog", { name: "Menu" });
-    expect(within(menu).getAllByRole("link").map((l) => l.textContent)).toEqual(["How it works", "All features", "Schema designer", "Import and export", "Test data", "Database changes", "Find problems", "Coding assistants", "Examples", "Teams", "Run it yourself", "Security", "Sign in"]);
+    expect(within(menu).getAllByRole("link").map((l) => l.textContent)).toEqual(["How it works", "All features", "Schema designer", "Import and export", "Test data", "Database changes", "Find problems", "Coding assistants", "Examples", "Teams", "npm package", "Run it yourself", "Security", "Sign in"]);
     fireEvent.keyDown(menu, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     open();

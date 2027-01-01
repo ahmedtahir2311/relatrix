@@ -101,10 +101,10 @@ pnpm build     # once
 pnpm relatrix seed shop.recipe.json --url postgresql://postgres:password@localhost:5432/shop_dev
 ```
 
-There is also a `seed()` function for tests, and a GitHub Action. Neither is
-published yet, so for now they work inside this repository. See
-[packages/cli](packages/cli/README.md) and
-[seeding in CI](docs/guides/seeding-in-ci.md).
+To use it in another project, in tests or in CI, there is the `relatrix` package.
+It is not on npm yet, but `pnpm package` makes a file you can install. See
+[using the package in your code](docs/guides/using-the-package.md). There is also a
+[GitHub Action](docs/guides/seeding-in-ci.md), which is not published either.
 
 ## What is in this repository
 

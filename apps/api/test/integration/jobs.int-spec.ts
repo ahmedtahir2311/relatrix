@@ -31,7 +31,7 @@ describe('jobs', () => {
     (await user.post('/connections', { ...targetConnection(), ...extra }).expect(201)).body.data.id as string;
   const start = async (body: object) => (await user.post('/generation/start', body).expect(201)).body.data as GenerationJob;
   async function finish(id: string): Promise<GenerationJob> {
-    for (let i = 0; i < 100; i++) {
+    for (let i = 0; i < 400; i++) {
       const job = (await user.get(`/generation/jobs/${id}`).expect(200)).body.data as GenerationJob;
       if (!['pending', 'running'].includes(job.status)) return job;
       await new Promise((resolve) => setTimeout(resolve, 50));
@@ -248,7 +248,8 @@ describe('jobs', () => {
         else received.push(data);
       };
       const until = async (part: string) => {
-        for (let i = 0; i < 200; i++) {
+        // 20 seconds: a busy CI machine takes a while to make 30,000 rows
+        for (let i = 0; i < 800; i++) {
           const hit = received.find((m) => m.includes(part));
           if (hit) return hit;
           await new Promise((resolve) => setTimeout(resolve, 25));

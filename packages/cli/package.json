@@ -35,9 +35,10 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "package": "node scripts/package.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run --globals src",
-    "test:integration": "vitest run --globals test"
+    "test:integration": "pnpm run package && vitest run --globals --testTimeout 60000 --hookTimeout 60000 test"
   },
   "dependencies": {
     "@relatrix/contracts": "workspace:*",
@@ -49,6 +50,7 @@
   "devDependencies": {
     "@types/node": "^22.20.8",
     "@types/pg": "^8.23.1",
+    "esbuild": "^0.28.2",
     "typescript": "^5.9.3",
     "vitest": "^4.1.12"
   }

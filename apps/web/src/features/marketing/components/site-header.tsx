@@ -28,6 +28,7 @@ const MENU = [
   { href: "/coding-assistants", label: "Coding assistants" },
   { href: "/examples", label: "Examples" },
   { href: "/teams", label: "Teams" },
+  { href: "/npm-package", label: "npm package" },
   { href: "/self-hosting", label: "Run it yourself" },
   { href: "/security", label: "Security" },
 ];

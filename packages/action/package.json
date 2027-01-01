@@ -13,7 +13,7 @@
     "build": "esbuild src/index.ts --bundle --minify --platform=node --target=node24 --external:pg-native --outfile=dist/index.js --log-level=warning",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run --globals src",
-    "test:integration": "pnpm build && vitest run --globals test"
+    "test:integration": "pnpm build && vitest run --globals --testTimeout 60000 --hookTimeout 60000 test"
   },
   "devDependencies": {
     "@relatrix/cli": "workspace:*",

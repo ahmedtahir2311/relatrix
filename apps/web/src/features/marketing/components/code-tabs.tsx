@@ -16,7 +16,7 @@ export function CodeTabs({ label, items }: { label: string; items: Array<{ name:
         </div>
         <p translate="no" className="font-mono text-[13px] text-muted-foreground">{file}</p>
       </div>
-      <pre key={active} translate="no" tabIndex={0} aria-label={`${name}: ${file}`} style={{ height: Math.min(440, lines * 28 + 72) }} className="mk-value overflow-auto p-6 font-mono text-[13px] leading-7 text-foreground/85 -outline-offset-4!">{text}</pre>
+      <pre key={active} translate="no" tabIndex={0} aria-label={`${name}: ${file}`} style={{ height: Math.min(500, lines * 28 + 72) }} className="mk-value overflow-auto p-6 font-mono text-[13px] leading-7 text-foreground/85 -outline-offset-4!">{text}</pre>
     </div>
   );
 }
