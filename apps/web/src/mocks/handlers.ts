@@ -222,6 +222,7 @@ export const handlers = [
     if (!found) return fail("UNAUTHENTICATED", "Session not found", 401);
     const body = (await request.json()) as UpdateProfileRequest;
     if (body.email && body.email.toLowerCase() !== found.email.toLowerCase()) {
+      if (!body.currentPassword || !isPasswordOf(found, body.currentPassword)) return fail("BAD_REQUEST", "This is not your password", 400);
       if (getMockDb().users.some((u) => u.id !== found.id && u.email.toLowerCase() === body.email!.toLowerCase())) {
         return fail("EMAIL_TAKEN", "An account with that email already exists", 409);
       }

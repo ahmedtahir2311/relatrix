@@ -31,7 +31,7 @@ const passwordSchema = z
     path: ["confirmPassword"],
   });
 
-type ProfileErrors = Partial<Record<"name" | "email", string>>;
+type ProfileErrors = Partial<Record<"name" | "email" | "password", string>>;
 type PasswordErrors = Partial<Record<"currentPassword" | "newPassword" | "confirmPassword", string>>;
 
 export default function AccountSettingsPage(): React.ReactElement {
@@ -40,6 +40,7 @@ export default function AccountSettingsPage(): React.ReactElement {
 
   const [name, setName] = useState(user?.name ?? "");
   const [email, setEmail] = useState(user?.email ?? "");
+  const [emailPassword, setEmailPassword] = useState("");
   const [profileErrors, setProfileErrors] = useState<ProfileErrors>({});
 
   const [currentPassword, setCurrentPassword] = useState("");
@@ -60,6 +61,7 @@ export default function AccountSettingsPage(): React.ReactElement {
     if (user) { setName(user.name); setEmail(user.email); }
   }
 
+  const isNewEmail = Boolean(user) && email !== user?.email;
   const profileDirty = user && (name !== user.name || email !== user.email);
   const initials = initialsOf(user?.name);
 
@@ -82,14 +84,20 @@ export default function AccountSettingsPage(): React.ReactElement {
       focusFirstError(form);
       return;
     }
+    if (isNewEmail && !emailPassword) {
+      setProfileErrors({ password: "Enter your password to change your email" });
+      focusFirstError(form);
+      return;
+    }
     setProfileErrors({});
     try {
       // Only what changed: sending the address they have takes back a change that waits
       const updated = await updateProfile.mutateAsync({
         ...(name !== user?.name && { name: result.data.name }),
-        ...(email !== user?.email && { email: result.data.email }),
+        ...(isNewEmail && { email: result.data.email, currentPassword: emailPassword }),
       });
-      if (email !== user?.email && updated.pendingEmail) {
+      setEmailPassword("");
+      if (isNewEmail && updated.pendingEmail) {
         // The form shows the address that counts until then
         setEmail(updated.email);
         toast.success("Check your email", { description: `To change your address, open the link we sent to ${updated.pendingEmail}.` });
@@ -97,7 +105,8 @@ export default function AccountSettingsPage(): React.ReactElement {
     } catch (err) {
       const message = (err as { message?: string })?.message ?? "Could not update profile";
       const lc = message.toLowerCase();
-      if (lc.includes("email")) setProfileErrors({ email: message });
+      if (lc.includes("password")) setProfileErrors({ password: message });
+      else if (lc.includes("email")) setProfileErrors({ email: message });
       else if (lc.includes("name")) setProfileErrors({ name: message });
       else toast.error("Could not update profile", { description: message });
     }
@@ -179,6 +188,16 @@ export default function AccountSettingsPage(): React.ReactElement {
                 />
               </Field>
             </div>
+            {isNewEmail && (
+              <Field label="Your password" hint="Needed to change your email, as password resets go there." error={profileErrors.password}>
+                <Input
+                  type="password"
+                  autoComplete="current-password"
+                  value={emailPassword}
+                  onChange={(e) => { setEmailPassword(e.target.value); clearProfileError("password"); }}
+                />
+              </Field>
+            )}
 
             <div className="flex justify-end">
               <Button type="submit" disabled={!profileDirty || updateProfile.isPending} className="gap-2">

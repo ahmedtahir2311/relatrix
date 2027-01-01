@@ -4,6 +4,12 @@ What changed for people who use Relatrix, newest first. Versions follow
 [semantic versioning](https://semver.org). A change to the rows that a recipe
 gives is a new major version.
 
+## 1.1.0
+
+- The `relatrix` npm package is under the MIT license. Version 1.0.0 on npm stays
+  under Apache 2.0. A recipe gives the same rows as before.
+- Changing your email address asks for your password.
+
 ## 1.0.0
 
 The first release.

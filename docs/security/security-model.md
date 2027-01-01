@@ -47,9 +47,9 @@ Code: `apps/api/src/modules/auth`, `apps/api/src/common/auth`.
 | Reset emails | Sent in the background, and a failure is only logged, so the answer doesn't show whether the account exists. The token is never logged outside development. |
 | Reset tokens | 32 random bytes, stored as SHA-256, valid 60 minutes, claimed atomically so each works once. `forgot-password` answers the same for known and unknown emails. |
 | Confirming an email | The link holds a JWT of type `confirm-email`, valid 24 hours, for one user and one address. It opens no session, and stops working when that address is neither the user's nor the one they want to change to. It is sent through the server's own mail server, never the user's, who could read it there. The page confirms on a click, as mail programs open links to check them. |
-| Changing the email | The old address counts, for signing in and for password resets, until the new one is confirmed. |
+| Changing the email | Needs the password, as password resets go to that address and a stolen session must not be able to redirect them. The old address counts, for signing in and for password resets, until the new one is confirmed. |
 | Deleting the account | `POST /account/delete` needs the password. See [Deleting an account](#deleting-an-account). |
-| Rate limits | `@Throttle` per route (`common/security/throttler.config.ts`): sign-up 10, sign-in 5, forgot-password 3, reset-password 5, change-password 5, confirm-email 10, sending it again 3, profile changes 10, deleting the account 5, refresh 30, credentials reveal 10 per minute per IP. An IPv6 /64 counts as one address. Counted in Redis (`tl:<key>`), so all API processes share the limits. While Redis can't be reached, each process counts on its own. |
+| Rate limits | `@Throttle` per route (`common/security/throttler.config.ts`): sign-up 10, sign-in 5, forgot-password 3, reset-password 5, change-password 5, confirm-email 10, sending it again 3, profile changes 5, deleting the account 5, refresh 30, credentials reveal 10 per minute per IP. An IPv6 /64 counts as one address. Counted in Redis (`tl:<key>`), so all API processes share the limits. While Redis can't be reached, each process counts on its own. |
 
 Until they confirm their address, users can't use routes marked
 `@ConfirmedEmail()`: saving or testing a connection, connecting a service,

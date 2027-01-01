@@ -183,6 +183,10 @@ export class AuthService {
 
     const email = dto.email?.toLowerCase();
     const isNewEmail = email !== undefined && email !== user.email;
+    // 400, not 401: that would tell the web app that the session ended
+    if (isNewEmail && !(await bcrypt.compare(dto.currentPassword ?? '', user.passwordHash))) {
+      throw new BadRequestException(dto.currentPassword ? 'This is not your password' : 'Enter your password to change your email');
+    }
     if (isNewEmail && (await this.users.findByEmail(email))) {
       throw new ConflictException('This email is already taken');
     }

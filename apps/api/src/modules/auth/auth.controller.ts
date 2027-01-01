@@ -137,9 +137,9 @@ export class AuthController {
     return { ok: true };
   }
 
-  // A new email gets a link sent to it, so few a minute
+  // A new email takes the password, and gets a link sent to it, so few a minute
   @Patch('me')
-  @Throttle({ auth: { ttl: 60_000, limit: 10 } })
+  @Throttle({ auth: { ttl: 60_000, limit: 5 } })
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Update the current user profile' })
   async updateMe(

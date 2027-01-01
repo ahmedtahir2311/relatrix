@@ -32,6 +32,7 @@ describe("mock API", () => {
 
   it("deletes an account by starting over", async () => {
     await auth.signIn({ email: "demo@relatrix.dev", password: "demo1234" }).then((r) => useAuthStore.getState().setSession(r.data));
+    await expect(auth.updateProfile({ email: "x@example.com", currentPassword: "nope" })).rejects.toMatchObject({ message: "This is not your password" });
     await schemas.createSchema({ name: "mine_alone" });
     await expect(auth.deleteAccount({ password: "nope" })).rejects.toMatchObject({ message: "This is not your password" });
     await auth.deleteAccount({ password: "demo1234" });

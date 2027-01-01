@@ -55,7 +55,7 @@ export class McpService {
 
   /** A server for one request, with only the tools this key may use. */
   build(key: AccessKeyRow): McpServer {
-    const server = new McpServer({ name: 'relatrix', title: 'Relatrix', version: '1.0.0' }, { instructions: INSTRUCTIONS, maxToolInputElements: 5_000 });
+    const server = new McpServer({ name: 'relatrix', title: 'Relatrix', version: '1.1.0' }, { instructions: INSTRUCTIONS, maxToolInputElements: 5_000 });
     const reads = { readOnlyHint: true, openWorldHint: false };
     const adds = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
 

@@ -76,6 +76,8 @@ export const updateProfileSchema = z
     name: nameSchema.optional(),
     /** A server that sends email keeps the old address until the new one is confirmed. */
     email: emailSchema.optional(),
+    /** Needed for another email: password resets go there. */
+    currentPassword: z.string().optional(),
     // http(s) only: the URL is rendered by other clients, so javascript: and
     // data: URLs must not get in.
     avatarUrl: z
@@ -84,7 +86,7 @@ export const updateProfileSchema = z
       .optional()
       .nullable(),
   })
-  .refine((data) => Object.values(data).some((v) => v !== undefined), {
+  .refine(({ name, email, avatarUrl }) => [name, email, avatarUrl].some((v) => v !== undefined), {
     error: 'At least one field must be provided',
   });
 export type UpdateProfileRequest = z.input<typeof updateProfileSchema>;

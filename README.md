@@ -42,7 +42,7 @@ updating real databases safely. You run it yourself.
 - Let coding assistants propose changes over MCP, within limits you set. Nothing changes until you accept.
 - Draft a schema from a sentence, with your own AI key.
 
-This is version 1.0. If something breaks, please [report it](https://github.com/ahmedtahir2311/relatrix/issues).
+This is version 1.1. If something breaks, please [report it](https://github.com/ahmedtahir2311/relatrix/issues).
 
 ## Look around without a backend
 

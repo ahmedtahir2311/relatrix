@@ -173,6 +173,7 @@ describe("account page", () => {
     click("Save changes");
     expect(await screen.findByText("Enter a valid email address")).toBeInTheDocument();
     type("Email", "bob@example.com");
+    type("Your password", "right");
     click("Save changes");
     expect(await screen.findByText("An account with this email already exists")).toBeInTheDocument();
   });
@@ -205,10 +206,26 @@ describe("account page", () => {
     expect(screen.getByLabelText("Current password")).toBeInvalid();
   });
 
+  it("asks for the password before it changes the email", async () => {
+    const calls = api(() => fail(400, "BAD_REQUEST", "This is not your password"));
+    renderUi(<AccountPage />);
+    expect(screen.queryByLabelText("Your password")).toBeNull();
+    type("Email", "new@example.com");
+    click("Save changes");
+    expect(await screen.findByText("Enter your password to change your email")).toBeInTheDocument();
+    expect(calls).toHaveLength(0);
+    type("Your password", "wrong");
+    click("Save changes");
+    expect(await screen.findByText("This is not your password")).toBeInTheDocument();
+    expect(screen.getByLabelText("Your password")).toBeInvalid();
+    expect(calls[0].body).toEqual({ email: "new@example.com", currentPassword: "wrong" });
+  });
+
   it("keeps showing the address that counts while a new one waits", async () => {
     api(() => ok({ ...session().user, pendingEmail: "new@example.com" }));
     renderUi(<AccountPage />);
     type("Email", "new@example.com");
+    type("Your password", "right");
     click("Save changes");
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Check your email", { description: expect.stringContaining("new@example.com") }));
     expect(screen.getByLabelText("Email")).toHaveValue("ada@example.com");

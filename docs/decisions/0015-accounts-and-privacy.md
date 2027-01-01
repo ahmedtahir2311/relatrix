@@ -17,7 +17,8 @@ account. Relatrix also runs on people's own servers, often without a mail server
 - **The link holds a signed token and no row is stored.** It names the user and
   the address, so it stops counting once that address does.
 - **A new address takes effect once it is confirmed.** A typing mistake
-  can't cut anyone off from their account.
+  can't cut anyone off from their account. It also takes the password, so that a
+  stolen session can't move the account.
 - **Deleting is at once and for good**, after the password. All or nothing:
   files first, then the user's row, and the database deletes the rest.
 - **The privacy policy describes the software.** Whoever hosts it adds their

@@ -128,7 +128,7 @@ describe('AuthService', () => {
     const { service, users } = setup();
     users.findByEmail.mockResolvedValue(null);
     (users as unknown as { update: jest.Mock }).update = jest.fn().mockRejectedValue(error);
-    const err = await service.updateMe('u1', { email: 'new@example.com' }).catch((e) => e);
+    const err = await service.updateMe('u1', { email: 'new@example.com', currentPassword: PASSWORD }).catch((e) => e);
     expect(err.status).toBe(status);
   });
 
@@ -253,13 +253,22 @@ describe('AuthService', () => {
       expect(users.update).toHaveBeenLastCalledWith('u1', { pendingEmail: null });
       expect(email.sendConfirmation).not.toHaveBeenCalled();
       users.findByEmail.mockResolvedValue({ ...user, id: 'u2' });
-      await expect(service.updateMe('u1', { email: 'bob@example.com' })).rejects.toMatchObject({ status: 409 });
+      await expect(service.updateMe('u1', { email: 'bob@example.com', currentPassword: PASSWORD })).rejects.toMatchObject({ status: 409 });
+    });
+
+    it.each([[undefined, 'Enter your password'], ['nope', 'not your password']])('needs the password for another email: %s', async (currentPassword, message) => {
+      const { service, users, email } = setup();
+      await expect(service.updateMe('u1', { email: 'new@example.com', currentPassword })).rejects.toMatchObject({ status: 400, message: expect.stringContaining(message) });
+      // Nor does it tell whether that address has an account
+      expect(users.findByEmail).not.toHaveBeenCalled();
+      expect(users.update).not.toHaveBeenCalled();
+      expect(email.sendConfirmation).not.toHaveBeenCalled();
     });
 
     it('keeps the old email until the new one is confirmed', async () => {
       const { service, users, email } = setup();
       users.findByEmail.mockResolvedValue(null);
-      await service.updateMe('u1', { email: 'New@Example.com' });
+      await service.updateMe('u1', { email: 'New@Example.com', currentPassword: PASSWORD });
       expect(users.update).toHaveBeenLastCalledWith('u1', { pendingEmail: 'new@example.com' });
       expect(email.sendConfirmation).toHaveBeenCalledWith('new@example.com', expect.any(String), 'Ada', false);
     });
@@ -268,7 +277,7 @@ describe('AuthService', () => {
       const { service, users, email } = setup();
       email.canSend = false;
       users.findByEmail.mockResolvedValue(null);
-      await service.updateMe('u1', { email: 'new@example.com' });
+      await service.updateMe('u1', { email: 'new@example.com', currentPassword: PASSWORD });
       expect(users.update).toHaveBeenLastCalledWith('u1', { email: 'new@example.com', emailVerifiedAt: null, pendingEmail: null });
       expect(email.sendConfirmation).not.toHaveBeenCalled();
     });

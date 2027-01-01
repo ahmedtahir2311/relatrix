@@ -104,19 +104,19 @@ describe('auth', () => {
       expect((await user.get('/auth/me')).body.data).toMatchObject({ name: 'Ada Lovelace', avatarUrl: null, email: user.email });
     });
 
-    it.each([{}, { avatarUrl: 'javascript:alert(1)' }, { email: 'nope' }])('refuses %j', async (body) => {
+    it.each([{}, { avatarUrl: 'javascript:alert(1)' }, { email: 'nope' }, { currentPassword: PASSWORD }])('refuses %j', async (body) => {
       await (await t.newUser()).patch('/auth/me', body).expect(400);
     });
 
     it("refuses another user's email", async () => {
       const [a, b] = [await t.newUser(), await t.newUser()];
-      await a.patch('/auth/me', { email: b.email }).expect(409);
+      await a.patch('/auth/me', { email: b.email, currentPassword: PASSWORD }).expect(409);
     });
 
     it('can still sign in after changing to an email with capitals', async () => {
       const user = await t.newUser();
       const email = `Ada.${uniqueEmail()}`;
-      await user.patch('/auth/me', { email }).expect(200);
+      await user.patch('/auth/me', { email, currentPassword: PASSWORD }).expect(200);
       await t.confirm(email.toLowerCase()).expect(200);
       await signIn(email).expect(200);
     });
@@ -160,7 +160,7 @@ describe('auth', () => {
     it('changes an address once the new one is confirmed', async () => {
       const user = await t.newUser();
       const next = uniqueEmail();
-      const { body } = await user.patch('/auth/me', { email: next }).expect(200);
+      const { body } = await user.patch('/auth/me', { email: next, currentPassword: PASSWORD }).expect(200);
       expect(body.data).toMatchObject({ email: user.email, pendingEmail: next, mustConfirmEmail: false });
       await signIn(next).expect(401);
       await t.confirm(next).expect(200);
@@ -171,16 +171,24 @@ describe('auth', () => {
       await t.confirm(user.email).expect(400);
     });
 
+    it('needs the password for it', async () => {
+      const user = await t.newUser();
+      const next = uniqueEmail();
+      await user.patch('/auth/me', { email: next }).expect(400);
+      await user.patch('/auth/me', { email: next, currentPassword: 'nope' }).expect(400);
+      expect((await user.get('/auth/me')).body.data).toMatchObject({ email: user.email, pendingEmail: null });
+    });
+
     it('takes a change back, and gives an address to whoever confirms it first', async () => {
       const [a, b] = [await t.newUser(), await t.newUser()];
       const [dropped, wanted] = [uniqueEmail(), uniqueEmail()];
-      await a.patch('/auth/me', { email: dropped }).expect(200);
+      await a.patch('/auth/me', { email: dropped, currentPassword: PASSWORD }).expect(200);
       await a.patch('/auth/me', { email: a.email }).expect(200);
       await t.confirm(dropped).expect(400);
 
-      await a.patch('/auth/me', { email: wanted }).expect(200);
+      await a.patch('/auth/me', { email: wanted, currentPassword: PASSWORD }).expect(200);
       const first = t.confirmToken(wanted);
-      await b.patch('/auth/me', { email: wanted }).expect(200);
+      await b.patch('/auth/me', { email: wanted, currentPassword: PASSWORD }).expect(200);
       await t.confirm(wanted).expect(200);
       await t.call('post', '/auth/confirm-email', { body: { token: first } }).expect(409);
       expect((await a.get('/auth/me')).body.data.email).toBe(a.email);

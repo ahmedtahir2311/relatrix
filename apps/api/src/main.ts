@@ -63,7 +63,7 @@ async function bootstrap() {
     const config = new DocumentBuilder()
       .setTitle('Relatrix API')
       .setDescription('Production-level backend for the Relatrix schema designer')
-      .setVersion('1.0')
+      .setVersion('1.1')
       .addBearerAuth({ type: 'http', scheme: 'bearer', bearerFormat: 'JWT' }, 'access-token')
       .build();
 
