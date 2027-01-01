@@ -15,7 +15,7 @@ export function DemoNotice(): React.ReactElement {
   return (
     <aside aria-label="Demo" className="flex shrink-0 items-center justify-center gap-x-3 border-b border-border bg-panel-3 px-4 py-2 text-xs">
       <p className="text-pretty">
-        <strong className="font-semibold">Demo.</strong> Databases, AI and the Lab are simulated.
+        <strong className="font-semibold">Demo.</strong> Databases, AI, email and the Lab are simulated.
         <span className="max-md:hidden"> Your changes stay in this browser. Don’t enter real passwords.</span>
       </p>
       <button type="button" onClick={() => setAsking(true)} className="shrink-0 font-medium text-brand underline-offset-4 hover:underline">

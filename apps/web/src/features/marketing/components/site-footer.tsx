@@ -18,7 +18,7 @@ export function SiteFooter(): React.ReactElement {
         </p>
       </Reveal>
       <div className="mx-(--gutter) grid grid-cols-2 gap-x-8 gap-y-10 border-t border-border py-12 sm:grid-cols-4 lg:grid-cols-5">
-        <p className="text-sm text-muted-foreground max-lg:order-last max-lg:col-span-full">v0.1, preview build. MIT license.</p>
+        <p className="text-sm text-muted-foreground max-lg:order-last max-lg:col-span-full">v0.1, preview build. Apache 2.0 license.</p>
         {GROUPS.map((g) => (
           <nav key={g.title} aria-label={g.title}>
             <h2 className="text-sm text-muted-foreground">{g.title}</h2>

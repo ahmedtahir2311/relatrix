@@ -109,6 +109,17 @@ Code: `apps/api/src/modules/integrations`. Why:
   port, user, password, database and `sslmode` of its address are read: the
   driver would open files on our server for some other options.
 - It is refused when it holds other databases, or is Relatrix's own server.
+- Connecting a mail server needs the account's password, because password reset
+  links go through it and a stolen session must not be able to redirect them.
+  It is saved once it has taken a test email to the account's address. It needs
+  TLS with a valid certificate. If it fails later, the server's own is used.
+- A Sentry DSN must be `https`, and redirects are not followed. It gets failed
+  generations and Lab runs, server errors on that user's requests and crashes
+  in their browser (20 a minute at most), with the text the app showed them.
+  Never our stack traces or log lines. What a database said can quote a value,
+  which the form says before they connect it.
+- Mail servers and Sentry hosts go through the SSRF guard on every use, and are
+  dialled at the address it checked. Their own answers are not shown.
 - Local addresses are allowed only when `NODE_ENV` is set to `development`.
   Set it to `production` on every server that others can reach.
 
@@ -195,7 +206,8 @@ Code: `common/error-tracking.ts` (API), `lib/error-tracking.ts` (web).
 - An error's message and stack trace are sent. Never put a user's data or a
   secret in an error message.
 - Errors from users' own databases can quote their rows. Throw them as
-  `ExpectedError`, which is never reported.
+  `ExpectedError`, which never reaches this Sentry. A user's own project gets
+  it: see [What users connect](#what-users-connect).
 
 ## Web app
 

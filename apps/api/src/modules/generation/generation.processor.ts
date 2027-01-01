@@ -5,7 +5,7 @@ import { Logger } from '@nestjs/common';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Job } from 'bullmq';
 import { and, eq, ne } from 'drizzle-orm';
-import { ExpectedError, reportError } from '../../common/error-tracking';
+import { ExpectedError, reportError, reportToUser } from '../../common/error-tracking';
 import { DrizzleService } from '../../database/drizzle.service';
 import { generationJobs } from '../../database/schema';
 import type { GenerationExportInfo, GenerationReport, RefusalCheck } from '@relatrix/contracts';
@@ -154,6 +154,7 @@ export class GenerationProcessor extends WorkerHost {
       this.logger.error(`Job ${jobId} failed: ${message}`);
       // A fact that can't be true is for the user to change
       if (!(err instanceof FactError)) reportError(err);
+      reportToUser(userId, { type: 'Generation failed', message, where: 'generation' });
       await this.patchJob(jobId, {
         status: 'failed',
         errorInfo: { code: 'GENERATION_ERROR', message },

@@ -7,8 +7,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { saveAiIntegrationSchema, saveSandboxIntegrationSchema, type AiProvider } from "@relatrix/contracts";
-import { useSaveAi, useSaveSandbox } from "../hooks/use-integrations";
+import { saveAiIntegrationSchema, saveEmailIntegrationSchema, saveErrorsIntegrationSchema, saveSandboxIntegrationSchema, type AiProvider } from "@relatrix/contracts";
+import { useSaveAi, useSaveEmail, useSaveErrors, useSaveSandbox } from "../hooks/use-integrations";
 import { AI_PROVIDER_LABELS } from "../lib/providers";
 
 interface Props {
@@ -92,6 +92,106 @@ export function ConnectSandboxDialog({ onClose }: Props): React.ReactElement {
           <li>let this user do everything (a superuser). Most hosted databases don’t allow that, so ask a developer to start one for you.</li>
         </ul>
       </div>
+    </ConnectDialog>
+  );
+}
+
+const NO_MAIL_SERVER = { host: "", port: "587", username: "", password: "", from: "", accountPassword: "" };
+type MailField = keyof typeof NO_MAIL_SERVER;
+
+export function ConnectEmailDialog({ onClose }: Props): React.ReactElement {
+  const [values, setValues] = useState(NO_MAIL_SERVER);
+  const [errors, setErrors] = useState<Partial<Record<MailField, string>>>({});
+  const save = useSaveEmail();
+
+  const field = (name: MailField) => ({
+    name: `smtp-${name}`,
+    value: values[name],
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+      setValues((v) => ({ ...v, [name]: e.target.value }));
+      setErrors({});
+    },
+  });
+
+  const onSubmit = async (): Promise<void> => {
+    const parsed = saveEmailIntegrationSchema.safeParse(values);
+    if (!parsed.success) {
+      // The first thing wrong with each field
+      return setErrors(Object.fromEntries([...parsed.error.issues].reverse().map((i) => [i.path[0], i.message])));
+    }
+    try {
+      await save.mutateAsync(parsed.data);
+      toast.success("Email connected", { description: "We sent you a test email through it." });
+      onClose();
+    } catch (err) {
+      const { message, code } = err as Error & { code?: string };
+      setErrors(code === "FORBIDDEN" ? { accountPassword: message } : { host: message });
+    }
+  };
+
+  return (
+    <ConnectDialog
+      title="Connect your email"
+      description="If you forget your password, the reset link is sent through this mail server. Relatrix sends you a test email, then stores the password encrypted."
+      pending={save.isPending}
+      onSubmit={onSubmit}
+      onClose={onClose}
+    >
+      <div className="grid gap-4 sm:grid-cols-[1fr_6rem]">
+        <Field label="Mail server" info="mailServer" error={errors.host}>
+          <Input {...field("host")} autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="smtp.example.com" autoFocus />
+        </Field>
+        <Field label="Port" error={errors.port}>
+          <Input {...field("port")} inputMode="numeric" autoComplete="off" />
+        </Field>
+      </div>
+      <Field label="User name" error={errors.username} hint="Often your whole email address.">
+        <Input {...field("username")} autoComplete="off" autoCapitalize="none" spellCheck={false} />
+      </Field>
+      <Field label="Mail password" error={errors.password}>
+        <Input {...field("password")} type="password" autoComplete="new-password" />
+      </Field>
+      <Field label="Send from" error={errors.from}>
+        <Input {...field("from")} type="email" autoComplete="off" placeholder="you@example.com" />
+      </Field>
+      <Field label="Your Relatrix password" error={errors.accountPassword} hint="To make sure it’s you, because reset links will go this way.">
+        <Input {...field("accountPassword")} type="password" autoComplete="current-password" />
+      </Field>
+    </ConnectDialog>
+  );
+}
+
+export function ConnectErrorsDialog({ onClose }: Props): React.ReactElement {
+  const [dsn, setDsn] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const save = useSaveErrors();
+
+  const onSubmit = async (): Promise<void> => {
+    const parsed = saveErrorsIntegrationSchema.safeParse({ dsn });
+    if (!parsed.success) return setError(parsed.error.issues[0].message);
+    try {
+      await save.mutateAsync(parsed.data);
+      toast.success("Error reports connected", { description: "A test event is in your Sentry project." });
+      onClose();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
+  return (
+    <ConnectDialog
+      title="Connect error reports"
+      description="Relatrix sends a test event to your Sentry project, then stores its address encrypted."
+      pending={save.isPending}
+      onSubmit={onSubmit}
+      onClose={onClose}
+    >
+      <Field label="DSN" info="dsn" error={error}>
+        <Input name="sentry-dsn" autoComplete="off" autoCapitalize="none" spellCheck={false} value={dsn} placeholder="https://key@o0.ingest.sentry.io/0" onChange={(e) => { setDsn(e.target.value); setError(null); }} className="font-mono" autoFocus />
+      </Field>
+      <p className="text-xs text-pretty text-muted-foreground">
+        Sentry gets the same messages you see in Relatrix. When your own database refuses something, its message can quote a value from your data.
+      </p>
     </ConnectDialog>
   );
 }

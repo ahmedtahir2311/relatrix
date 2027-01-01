@@ -11,7 +11,7 @@ it("deletes the changes only after a yes", async () => {
   vi.stubGlobal("location", { ...window.location, assign });
   localStorage.setItem(DEMO_STORAGE_KEY, "{}");
   renderUi(<DemoNotice />);
-  expect(screen.getByRole("complementary", { name: "Demo" })).toHaveTextContent("Databases, AI and the Lab are simulated");
+  expect(screen.getByRole("complementary", { name: "Demo" })).toHaveTextContent("Databases, AI, email and the Lab are simulated");
 
   fireEvent.click(screen.getByRole("button", { name: "Start over" }));
   await screen.findByRole("alertdialog");

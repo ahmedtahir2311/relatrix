@@ -4,7 +4,7 @@ import { SceneWords, during } from "./scene-words";
 
 const STEPS = [
   { title: "Nothing held back", text: "The app you see, the server behind it and the generator inside it are all in one repository. There is no paid edition." },
-  { title: "Yours to change", text: "It is under the MIT license. Use it at work, change it, and sell what you build with it. Keep the license text with the code." },
+  { title: "Yours to change", text: "It is under the Apache 2.0 license. Use it at work, change it, and sell what you build with it. Keep the license text with the code." },
 ];
 
 const LAYERS = [

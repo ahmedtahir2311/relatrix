@@ -10,7 +10,7 @@ It needs the API, unless you turn on the demo mode, which answers from sample
 data in the browser (`src/mocks`):
 
 ```bash
-NEXT_PUBLIC_ENABLE_MOCKS=true NEXT_PUBLIC_API_URL=/api pnpm dev:web
+NEXT_PUBLIC_ENABLE_MOCKS=true pnpm dev:web
 ```
 
 [`.env.example`](.env.example) explains the settings. They are compiled into the

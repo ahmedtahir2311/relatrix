@@ -21,7 +21,7 @@ browser ──HTTP──▶ apps/web (Next.js 16)
 
 | Part | Where | What it does |
 | --- | --- | --- |
-| Web app | `apps/web` | The UI. Talks to the API over HTTP and, for generation progress, Socket.IO. With `NEXT_PUBLIC_ENABLE_MOCKS=true` it is the demo: an API in the browser (`src/mocks`, MSW) that makes rows with the real engine and keeps changes in `localStorage`. |
+| Web app | `apps/web` | The UI. Talks to the API over HTTP and, for generation progress, Socket.IO. With `NEXT_PUBLIC_ENABLE_MOCKS=true` it is the demo: API calls are answered inside the page (`src/mocks`, on MSW handlers) and never sent. It makes rows with the real engine and keeps changes in `localStorage`. |
 | API | `apps/api` | One NestJS process (a modular monolith): REST under `/api`, a Socket.IO namespace, and the BullMQ worker. Swagger at `/api/docs` in development and staging. |
 | Contracts | `packages/contracts` | Request schemas (Zod), response types, the response envelope and the WebSocket events. Both apps import it, so they can't disagree about the API. |
 | Engine | `packages/engine` | Turns a design into rows, SQL, answer keys, timelines, and models or diagrams as text. Opens no connections. Used by the API and the command. |
@@ -45,7 +45,7 @@ service and presenter, and an `index.ts` that is its only public entry.
 | `migration` | Builds `CREATE TABLE` SQL from a schema and either returns it as a file or applies it to a saved connection. Compares a schema with a database or a kept version, and updates the database with `ALTER` statements. Runs inside the request. |
 | `recipes` | Recipes shared by link, and Prisma and Drizzle files. |
 | `lab` | Background runs with a report: migration rehearsals, query tests and tenant checks in a throwaway database, and live data in a user's own. Two BullMQ queues. |
-| `integrations` | What a user connects: an AI key and a server for throwaway databases, encrypted. |
+| `integrations` | What a user connects: an AI key, a server for throwaway databases, a mail server and a Sentry project, encrypted. |
 | `assistant` | Asks the user's AI service for a draft of a schema, or for what one is missing. Saves nothing. |
 | `access-keys` | Keys for programs, what each may do, and the log of what it did. `AccessKeyGuard` opens the routes for programs. |
 | `proposals` | Changes that assistants suggest, until the user accepts or refuses them. |
@@ -53,7 +53,7 @@ service and presenter, and an `index.ts` that is its only public entry.
 | `health` | `GET /api/health`: database and Redis status. Public. |
 
 Shared code sits beside the modules: `common/` (auth guard, crypto, filters,
-pipes), `integrations/` (users' databases, the sandbox, AI services, files, email), `database/` (Drizzle
+pipes), `integrations/` (users' databases, the sandbox, AI services, files, email, users' Sentry projects), `database/` (Drizzle
 schema and migrations), `redis/`, `config/` (environment, validated at
 startup). The import rules between them are in [AGENTS.md](../../AGENTS.md)
 and enforced by `pnpm lint`.

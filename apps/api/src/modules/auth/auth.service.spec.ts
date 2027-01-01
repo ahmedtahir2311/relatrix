@@ -2,6 +2,7 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { createHash } from 'crypto';
 import type { DrizzleService } from '../../database/drizzle.service';
+import type { IntegrationsService } from '../integrations';
 import type { EmailService } from '../../integrations/email/email.service';
 import type { RedisService } from '../../redis/redis.service';
 import type { User as UserRow } from '../../database/schema';
@@ -51,6 +52,7 @@ function setup(dbResults?: unknown[]) {
     blacklistToken: jest.fn(),
   };
   const email = { sendWelcome: jest.fn(), sendPasswordReset: jest.fn() };
+  const integrations = { mailServer: jest.fn().mockResolvedValue(undefined) };
   const jwt = new JwtService({ secret: env.JWT_SECRET, signOptions: { expiresIn: '15m' } });
   const db = fakeDb(dbResults);
   const service = new AuthService(
@@ -58,9 +60,10 @@ function setup(dbResults?: unknown[]) {
     db as unknown as DrizzleService,
     redis as unknown as RedisService,
     email as unknown as EmailService,
+    integrations as unknown as IntegrationsService,
     jwt,
   );
-  return { service, users, redis, email, jwt, db };
+  return { service, users, redis, integrations, email, jwt, db };
 }
 
 const refreshToken = (jwt: JwtService, claims: object = {}) =>
@@ -250,6 +253,19 @@ describe('AuthService', () => {
   });
 
   describe('forgotPassword', () => {
+    it('sends through the mail server the user connected, and without it when it cannot be used', async () => {
+      const own = { host: 'smtp.test' };
+      const { service, email, integrations } = setup();
+      integrations.mailServer.mockResolvedValueOnce(own);
+      await service.forgotPassword({ email: user.email });
+      await new Promise(setImmediate);
+      expect(email.sendPasswordReset).toHaveBeenLastCalledWith(user.email, expect.any(String), own);
+      integrations.mailServer.mockRejectedValueOnce(new Error('Could not resolve host'));
+      await service.forgotPassword({ email: user.email });
+      await new Promise(setImmediate);
+      expect(email.sendPasswordReset).toHaveBeenLastCalledWith(user.email, expect.any(String), undefined);
+    });
+
     it('stays silent about an unknown email', async () => {
       const { service, users, email, db } = setup();
       users.findByEmail.mockResolvedValue(null);
@@ -262,6 +278,7 @@ describe('AuthService', () => {
       const { service, email, db } = setup();
       const before = Date.now();
       await service.forgotPassword({ email: user.email });
+      await new Promise(setImmediate);
       const raw: string = email.sendPasswordReset.mock.calls[0][1];
       const [stored] = db.calls.find(([m]) => m === 'values')![1] as [{ tokenHash: string; expiresAt: Date }];
 

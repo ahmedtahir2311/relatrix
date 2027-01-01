@@ -1,6 +1,8 @@
 import type { Integrations, LabRun } from '@relatrix/contracts';
 import { env } from '../../src/config/env';
 import { DrizzleService } from '../../src/database/drizzle.service';
+import { EmailService } from '../../src/integrations/email/email.service';
+import * as sentry from '../../src/integrations/errors/sentry-project';
 import { resolvePublicAddress } from '../../src/integrations/target-db/ssrf-guard';
 import { startApp, type TestApp, type TestUser } from './support/app';
 import { queryTarget, resetTarget } from './support/target-db';
@@ -42,7 +44,7 @@ describe('integrations', () => {
   const refusal = async (url: string, status = 400) => (await user.put('/integrations/sandbox', { url }).expect(status)).body.error.message as string;
 
   it('starts empty, and says what the server has without saying to what', async () => {
-    expect(await list()).toEqual({ ai: null, sandbox: null, server: { sandbox: true, email: false, errorTracking: false } });
+    expect(await list()).toEqual({ ai: null, sandbox: null, email: null, errors: null, server: { sandbox: true, email: false, errorTracking: false } });
   });
 
   it('needs a session', async () => {
@@ -87,7 +89,80 @@ describe('integrations', () => {
     await user.delete('/integrations/ai').expect(200);
     expect((await list()).ai).toBeNull();
     await user.delete('/integrations/ai').expect(404);
-    await user.delete('/integrations/email').expect(400);
+    await user.delete('/integrations/other').expect(400);
+  });
+
+  describe('email', () => {
+    const MAIL = { host: 'smtp.example.com', port: 587, username: 'me', password: 'mail-secret-1', from: 'me@example.com' };
+    let sendTest: jest.SpyInstance;
+    beforeEach(() => {
+      sendTest = jest.spyOn(t.app.get(EmailService), 'sendTest').mockReset().mockResolvedValue();
+    });
+    afterEach(() => jest.restoreAllMocks());
+
+    it('needs the account password, then sends a test to the account and saves it encrypted', async () => {
+      await user.put('/integrations/email', { ...MAIL, accountPassword: 'not-it' }).expect(403);
+      expect(sendTest).not.toHaveBeenCalled();
+      const res = await user.put('/integrations/email', { ...MAIL, accountPassword: user.password }).expect(200);
+      expect(sendTest).toHaveBeenCalledWith(user.email, expect.objectContaining({ host: MAIL.host, address: '127.0.0.1' }));
+      expect(res.body.data.email).toEqual({ host: MAIL.host, port: 587, username: 'me', from: MAIL.from, savedAt: expect.any(String) });
+      const { rows } = await t.app.get(DrizzleService).db.execute('SELECT * FROM integrations');
+      expect(JSON.stringify([res.body, rows])).not.toContain(MAIL.password);
+    });
+
+    it('is what a password reset goes through', async () => {
+      await user.put('/integrations/email', { ...MAIL, accountPassword: user.password }).expect(200);
+      const reset = jest.spyOn(t.app.get(EmailService), 'sendPasswordReset').mockResolvedValue();
+      await t.call('post', '/auth/forgot-password', { body: { email: user.email } });
+      await new Promise((r) => setTimeout(r, 200));
+      expect(reset).toHaveBeenCalledWith(user.email, expect.any(String), expect.objectContaining({ host: MAIL.host, password: MAIL.password }));
+    });
+
+    it('refuses our own network', async () => {
+      (resolvePublicAddress as jest.Mock).mockImplementation(realGuard);
+      await user.put('/integrations/email', { ...MAIL, host: 'localhost', accountPassword: user.password }).expect(400);
+      expect(sendTest).not.toHaveBeenCalled();
+      expect((await list()).email).toBeNull();
+    });
+  });
+
+  describe('error reports', () => {
+    const DSN = 'https://abcdef0123@o1.ingest.sentry.io/42';
+    const crash = { name: 'TypeError', message: 'x is not a function', page: '/schemas' };
+    let send: jest.SpyInstance;
+    beforeEach(() => {
+      jest.spyOn(sentry, 'checkSentry').mockResolvedValue();
+      send = jest.spyOn(sentry, 'sendToSentry').mockResolvedValue(200);
+    });
+    afterEach(() => jest.restoreAllMocks());
+    const settle = () => new Promise((r) => setTimeout(r, 200));
+
+    it('saves a DSN without giving it back, and passes crashes on for this user only', async () => {
+      const res = await user.put('/integrations/errors', { dsn: DSN }).expect(200);
+      expect(res.body.data.errors).toEqual({ host: 'o1.ingest.sentry.io', projectId: '42', savedAt: expect.any(String) });
+      expect(JSON.stringify(res.body)).not.toContain('abcdef0123');
+      await user.post('/integrations/errors/reports', crash).expect(202);
+      const other = await t.newUser();
+      await other.post('/integrations/errors/reports', crash).expect(202);
+      await settle();
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(send).toHaveBeenCalledWith(DSN, expect.objectContaining({ type: 'TypeError', where: '/schemas' }));
+    });
+
+    it('hears of a run that failed', async () => {
+      await user.put('/integrations/errors', { dsn: DSN }).expect(200);
+      const schema = (await user.post('/schemas', { name: 'shop', template: 'shop' }).expect(201)).body.data;
+      env.SANDBOX_DATABASE_URL = SANDBOX.replace(':password@', ':wrong@');
+      await user.post('/lab/runs', { kind: 'queries', schemaId: schema.id, queries: ['SELECT 1'], rowsPerTable: 100 }).expect(201);
+      for (let i = 0; i < 50 && !send.mock.calls.length; i++) await settle();
+      expect(send).toHaveBeenCalledWith(DSN, expect.objectContaining({ type: 'Lab run failed', where: 'lab queries' }));
+    });
+
+    it('refuses what is not a DSN, and a page with a query', async () => {
+      await user.put('/integrations/errors', { dsn: 'http://k@127.0.0.1/1' }).expect(400);
+      await user.post('/integrations/errors/reports', { ...crash, page: '/reset-password?token=x' }).expect(400);
+      await t.call('post', '/integrations/errors/reports', { body: crash }).expect(401);
+    });
   });
 
   describe('a test database', () => {

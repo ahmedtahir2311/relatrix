@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/ahmedtahir2311/relatrix/actions/workflows/ci.yml"><img src="https://github.com/ahmedtahir2311/relatrix/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue.svg" alt="Apache 2.0 license"></a>
   <a href="https://github.com/sponsors/ahmedtahir2311"><img src="https://img.shields.io/badge/sponsor-%E2%9D%A4-db61a2.svg" alt="Sponsor"></a>
 </p>
 
@@ -53,7 +53,7 @@ API, database or Docker. You need Node 24+ and pnpm 11.
 git clone https://github.com/ahmedtahir2311/relatrix.git
 cd relatrix
 pnpm install
-NEXT_PUBLIC_ENABLE_MOCKS=true NEXT_PUBLIC_API_URL=/api pnpm dev:web
+NEXT_PUBLIC_ENABLE_MOCKS=true pnpm dev:web
 ```
 
 Open <http://localhost:3000> and sign in as `demo@relatrix.dev` with the password
@@ -142,5 +142,6 @@ Can't sponsor? A star, a bug report or telling a colleague helps too.
 
 ## License
 
-[MIT](LICENSE). Use it, change it and sell what you build with it, as long as
-the license text stays with the code.
+[Apache 2.0](LICENSE). Use it, change it and sell what you build with it. When
+you pass the code on, keep the license and the [NOTICE](NOTICE) with it, and say
+which files you changed. It also covers the contributors' patents.

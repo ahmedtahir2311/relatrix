@@ -4,7 +4,7 @@ import { REPO_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Open source database design and test data",
-  description: "Relatrix is open source under the MIT license: the app, the server and the generator. Run it, change it, help build it, or sponsor the work.",
+  description: "Relatrix is open source under the Apache 2.0 license: the app, the server and the generator. Run it, change it, help build it, or sponsor the work.",
   alternates: { canonical: "/open-source" },
 };
 

@@ -24,7 +24,7 @@ export const uniqueEmail = () => `user${++counter}.${Date.now()}@example.com`;
 
 /** The app as main.ts sets it up, with outgoing email captured. */
 export async function startApp() {
-  const email = { sendWelcome: jest.fn(), sendPasswordReset: jest.fn() };
+  const email = { sendWelcome: jest.fn(), sendPasswordReset: jest.fn(), sendTest: jest.fn() };
   const module = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(EmailService)
     .useValue(email)
@@ -52,6 +52,7 @@ export async function startApp() {
     return {
       session,
       email: address,
+      password: PASSWORD,
       get: as('get'),
       post: as('post'),
       put: as('put'),

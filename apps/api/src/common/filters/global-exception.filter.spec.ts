@@ -11,7 +11,7 @@ import {
 import { reportError } from '../error-tracking';
 import { GlobalExceptionFilter } from './global-exception.filter';
 
-jest.mock('../error-tracking', () => ({ reportError: jest.fn() }));
+jest.mock('../error-tracking', () => ({ reportError: jest.fn(), reportToUser: jest.fn() }));
 
 function run(exception: unknown) {
   const json = jest.fn();

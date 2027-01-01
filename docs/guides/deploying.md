@@ -21,7 +21,7 @@ Relatrix without an API, see [Only the demo](#only-the-demo).
    | `JWT_SECRET`, `ENCRYPTION_KEY` | New ones, from `pnpm secrets:gen`. Keep `ENCRYPTION_KEY`: saved connection passwords can't be read without it |
    | `CORS_ORIGINS` | The web app's address, such as `https://relatrix.example.com` |
    | `WEB_APP_URL` | The same address; links in emails use it |
-   | `SMTP_URL`, `EMAIL_FROM` | Your mail server |
+   | `SMTP_URL`, `EMAIL_FROM` | Optional: a mail server for everyone. Users can connect their own under Integrations; without either, a forgotten password can't be reset |
    | `S3_BUCKET`, or `FILES_DIR` | Where generated files go; the API doesn't start without one of them. See below |
    | `GENERATION_MEMORY_MB` | Optional: the most memory one generation may use, 2048 by default. The largest job needs about 800 MB. Give the container more than this |
    | `SANDBOX_DATABASE_URL` | Optional: a second PostgreSQL server (15 or later), as superuser, for the Lab. Users' SQL runs on it, so keep nothing else there and give it no way into your network. Without it, only live data works in the Lab |
@@ -83,7 +83,9 @@ variable and deploy again to turn a demo into the real app.
 
 ## 3. Error tracking
 
-Optional. Without a DSN nothing is sent.
+Optional. Users can connect a Sentry project of their own under Integrations, and
+need nothing from you for it. This is for faults of the server and the web app
+themselves. Without a DSN nothing is sent.
 
 1. In Sentry, create one project for the API (NestJS) and one for the web app
    (Next.js).

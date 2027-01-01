@@ -11,7 +11,7 @@ export function OpenSourceNote(): React.ReactElement {
       <Reveal className="lg:col-span-6">
         <h2 className="mk-display max-w-[13ch] text-[clamp(2.4rem,4.6vw,4.25rem)]">Free, <em>and yours to run</em></h2>
         <p className="mt-5 max-w-[50ch] text-lg text-pretty text-muted-foreground">
-          Relatrix is open source under the MIT license. Every feature is in the repository. Run it on your own computer or server, and read how it works.
+          Relatrix is open source under the Apache 2.0 license. Every feature is in the repository. Run it on your own computer or server, and read how it works.
         </p>
         <p className="mt-7 flex flex-wrap gap-x-8 gap-y-2 text-lg">
           <SiteLink href="/open-source" className="mk-underline mk-link py-2">Why it is open</SiteLink>

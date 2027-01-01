@@ -18,11 +18,8 @@ setGenerationTransport(
 let mocksStarted: Promise<void> | null = null;
 
 async function startMocks(): Promise<void> {
-  const { worker } = await import("@/mocks/browser");
-  await worker.start({
-    onUnhandledRequest: "bypass",
-    serviceWorker: { url: "/mockServiceWorker.js" },
-  });
+  const { answerInPage } = await import("@/mocks/in-page");
+  answerInPage();
 }
 
 export function Providers({
@@ -36,7 +33,7 @@ export function Providers({
   useEffect(() => {
     if (!IS_DEMO) return;
     let cancelled = false;
-    // Once per page: StrictMode runs effects twice and MSW refuses a second start
+    // Once per page: StrictMode runs effects twice
     mocksStarted ??= startMocks();
     void mocksStarted.then(
       () => !cancelled && setReady(true),
@@ -63,13 +60,13 @@ export function Providers({
   );
 }
 
-/** Some browsers refuse service workers in private windows, and the demo is nothing without one. */
+/** The sample data is a file of its own, which can fail to load. */
 function DemoFailed(): React.ReactElement {
   return (
     <div className='flex h-dvh w-full flex-col items-center justify-center gap-2 bg-background px-6 text-center'>
-      <h1 className='text-lg font-semibold'>The demo can’t start here</h1>
+      <h1 className='text-lg font-semibold'>The demo didn’t start</h1>
       <p className='max-w-sm text-sm text-pretty text-muted-foreground'>
-        It needs a browser feature that private windows often switch off. Open it in a normal window, or in another browser.
+        Its sample data didn’t load. Check your connection, then reload the page.
       </p>
     </div>
   );

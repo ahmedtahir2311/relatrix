@@ -6,7 +6,7 @@ import {
   HttpStatus,
   Logger,
 } from '@nestjs/common';
-import { reportError } from '../error-tracking';
+import { reportError, reportToUser } from '../error-tracking';
 import type { ApiError, ApiErrorCode, ApiErrorResponse } from '@relatrix/contracts';
 import { Request, Response } from 'express';
 
@@ -27,6 +27,9 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         exception instanceof Error ? exception.stack : String(exception),
       );
       reportError(exception);
+      const userId = (req.user as { id?: string } | undefined)?.id;
+      // The route, not the address, which can name what they work on
+      if (userId) reportToUser(userId, { type: body.code, message: body.message, where: `${req.method} ${(req.route as { path?: string } | undefined)?.path ?? 'unknown'}` });
     }
 
     const payload: ApiErrorResponse = { success: false, error: body };

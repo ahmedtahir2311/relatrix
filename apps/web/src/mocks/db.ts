@@ -73,7 +73,7 @@ function fresh(): MockDb {
     migrations: [],
     versions: [],
     users: [{ id: "user_001", email: DEMO_LOGIN.email, name: "Demo User", avatarUrl: null, createdAt: "2026-01-15T10:00:00Z" }],
-    integrations: { ai: null, sandbox: null, server: { sandbox: true, email: false, errorTracking: false } },
+    integrations: { ai: null, sandbox: null, email: null, errors: null, server: { sandbox: true, email: false, errorTracking: false } },
     accessKeys: [],
     accessLog: [],
     answered: [],

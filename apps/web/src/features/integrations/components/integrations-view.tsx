@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { FlaskConical, Sparkles, type LucideIcon } from "lucide-react";
+import { Bug, FlaskConical, Mail, Sparkles, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -12,9 +12,16 @@ import { cn, formatRelative } from "@/lib/utils";
 import type { IntegrationKind, Integrations } from "@relatrix/contracts";
 import { useIntegrations, useRemoveIntegration } from "../hooks/use-integrations";
 import { AI_PROVIDER_LABELS } from "../lib/providers";
-import { ConnectAiDialog, ConnectSandboxDialog } from "./connect-dialogs";
+import { ConnectAiDialog, ConnectEmailDialog, ConnectErrorsDialog, ConnectSandboxDialog } from "./connect-dialogs";
 
-const NAMES: Record<IntegrationKind, string> = { ai: "AI", sandbox: "Test database" };
+const NAMES: Record<IntegrationKind, string> = { ai: "AI", sandbox: "Test database", email: "Email", errors: "Error reports" };
+
+const DISCONNECT: Record<IntegrationKind, { title: string; description: string }> = {
+  ai: { title: "Disconnect the AI service?", description: "Relatrix forgets the key. To stop it from working at all, delete it on the service’s website too." },
+  sandbox: { title: "Disconnect the test database?", description: "Relatrix forgets its address and password. The server itself isn’t touched." },
+  email: { title: "Disconnect your email?", description: "Relatrix forgets the mail server and its password." },
+  errors: { title: "Disconnect error reports?", description: "Nothing more is sent to your Sentry project. What is already there stays." },
+};
 
 export function IntegrationsView(): React.ReactElement {
   const query = useIntegrations();
@@ -23,7 +30,7 @@ export function IntegrationsView(): React.ReactElement {
   return <Loaded data={query.data} />;
 }
 
-function Loaded({ data: { ai, sandbox, server } }: { data: Integrations }): React.ReactElement {
+function Loaded({ data: { ai, sandbox, email, errors, server } }: { data: Integrations }): React.ReactElement {
   const [connecting, setConnecting] = useState<IntegrationKind | null>(null);
   const [removing, setRemoving] = useState<IntegrationKind | null>(null);
   const remove = useRemoveIntegration();
@@ -63,26 +70,36 @@ function Loaded({ data: { ai, sandbox, server } }: { data: Integrations }): Reac
             onConnect={() => setConnecting("sandbox")}
             onRemove={() => setRemoving("sandbox")}
           />
-        </ul>
-      </section>
-
-      <section aria-labelledby="server">
-        <h2 id="server" className="text-base font-semibold">On this server</h2>
-        <p className="mt-1 mb-4 text-[13px] text-muted-foreground">Set up for everyone by whoever runs Relatrix. You can see them here, not change them.</p>
-        <ul className="divide-y divide-border rounded-lg border border-border">
-          <ServerRow name="Shared test database" term="serverSandbox" on={server.sandbox} />
-          <ServerRow name="Email" term="serverEmail" on={server.email} />
-          <ServerRow name="Error reports" term="serverErrors" on={server.errorTracking} />
+          <Row
+            icon={Mail}
+            name={NAMES.email}
+            term="mailServer"
+            about={server.email ? "Password reset links already reach you through this server’s email. Connect your own to use that instead." : "Sends you a link if you forget your password. Without it, no link can reach you."}
+            state={email && `${email.from} through ${email.host}:${email.port}. Saved ${formatRelative(email.savedAt)}`}
+            onConnect={() => setConnecting("email")}
+            onRemove={() => setRemoving("email")}
+          />
+          <Row
+            icon={Bug}
+            name={NAMES.errors}
+            term="errorReports"
+            about={`Tells your own Sentry project when a generation or Lab run fails, or a page crashes.${server.errorTracking ? " Whoever runs this server already hears of its faults, without your data." : ""}`}
+            state={errors && `Project ${errors.projectId} at ${errors.host}. Saved ${formatRelative(errors.savedAt)}`}
+            onConnect={() => setConnecting("errors")}
+            onRemove={() => setRemoving("errors")}
+          />
         </ul>
       </section>
 
       {connecting === "ai" && <ConnectAiDialog onClose={() => setConnecting(null)} />}
       {connecting === "sandbox" && <ConnectSandboxDialog onClose={() => setConnecting(null)} />}
+      {connecting === "email" && <ConnectEmailDialog onClose={() => setConnecting(null)} />}
+      {connecting === "errors" && <ConnectErrorsDialog onClose={() => setConnecting(null)} />}
       <ConfirmDialog
         open={removing !== null}
         onOpenChange={(open) => !open && setRemoving(null)}
-        title={`Disconnect ${removing === "ai" ? "the AI service" : "the test database"}?`}
-        description={removing === "ai" ? "Relatrix forgets the key. To stop it from working at all, delete it on the service’s website too." : "Relatrix forgets its address and password. The server itself isn’t touched."}
+        title={removing ? DISCONNECT[removing].title : ""}
+        description={removing ? DISCONNECT[removing].description : ""}
         confirmLabel="Disconnect"
         pendingLabel="Disconnecting…"
         pending={remove.isPending}
@@ -114,15 +131,6 @@ function Row({ icon: Icon, name, term, about, state, onConnect, onRemove }: {
         {state && <Button variant="ghost" aria-label={`Disconnect ${name}`} onClick={onRemove}>Disconnect</Button>}
         <Button variant="outline" aria-label={`${state ? "Change" : "Connect"} ${name}`} onClick={onConnect}>{state ? "Change" : "Connect"}</Button>
       </div>
-    </li>
-  );
-}
-
-function ServerRow({ name, term, on }: { name: string; term: Term; on: boolean }): React.ReactElement {
-  return (
-    <li className="flex min-h-12 items-center justify-between gap-4 px-5 text-[13px]">
-      <span className="flex items-center gap-1">{name}<InfoTip term={term} /></span>
-      <span className={on ? "text-success" : "text-muted-foreground"}>{on ? "On" : "Not set up"}</span>
     </li>
   );
 }

@@ -4,14 +4,15 @@ import { toast } from "sonner";
 import { useErrorStore } from "@/stores/error.store";
 import { useAuthStore } from "@/stores/auth.store";
 import { AUTH_STORAGE_KEY } from "@/lib/constants";
+import { IS_DEMO } from "@/lib/demo";
 import type {
   ApiError,
   ApiResponse,
   AuthSession,
 } from "@relatrix/contracts";
 
-export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? "/api";
+/** The demo has no API, so an address that is set for one doesn't count there. */
+export const API_BASE_URL = IS_DEMO ? "/api" : process.env.NEXT_PUBLIC_API_URL ?? "/api";
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,

@@ -215,14 +215,14 @@ Done December 2026. "Export" in the editor's menu, and `relatrix code`.
 | Item                                   | Status                                                                                                |
 | -------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | MySQL connections, migrations and data | `done`                                                                                                |
-| Sending email (SMTP)                   | `done`; needs `SMTP_URL` in each environment                                                          |
+| Sending email (SMTP)                   | `done`; users connect their own under Integrations, `SMTP_URL` is an optional default                 |
 | Language of generated data             | `done`                                                                                                |
 | CI on every pull request               | `done`; starts with the first push                                                                    |
 | Container images for both apps         | `done`, in `infra/docker/`                                                                            |
 | Public pages                           | `done`: 13 pages, listed in `apps/web/src/app/sitemap.ts`. Privacy and terms need content             |
 | Hosting the web app                    | Netlify, set up in `apps/web/netlify.toml`; not deployed yet. See [deploying](../guides/deploying.md) |
 | Hosting the API                        | Open: needs a host that runs Docker, PostgreSQL and Redis                                             |
-| Error tracking                         | `done` with Sentry; needs a DSN for each app                                                          |
+| Error tracking                         | `done` with Sentry; users connect their own project, a DSN for the server is optional                 |
 | Self-signed certificates               | `done`: a setting on each connection                                                                  |
 
 ## Known gaps

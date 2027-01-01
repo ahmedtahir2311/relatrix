@@ -12,7 +12,7 @@ import {
 } from '@relatrix/contracts';
 import { z } from 'zod';
 import { text } from 'stream/consumers';
-import { reportError } from '../../common/error-tracking';
+import { reportError, reportToUser } from '../../common/error-tracking';
 import { env } from '../../config/env';
 import type { AccessKeyRow } from '../../database/schema';
 import { AccessKeysService } from '../access-keys';
@@ -243,6 +243,7 @@ export class McpService {
         reportError(err);
       }
       const text = expected ? err.message : 'Something went wrong in Relatrix. Try again.';
+      if (!expected) reportToUser(key.userId, { type: 'Assistant call failed', message: text, where: `mcp ${tool}` });
       await this.keys.record(key, { tool, detail: asked ? `${asked}: ${text}` : text, ok: false });
       return { content: [{ type: 'text' as const, text }], isError: true };
     }

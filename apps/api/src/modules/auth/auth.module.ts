@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { env } from '../../config/env';
+import { IntegrationsModule } from '../integrations';
 import { UsersModule } from '../users';
 import { EmailModule } from '../../integrations/email/email.module';
 import { AuthService } from './auth.service';
@@ -21,6 +22,7 @@ import { JWT_ALGORITHM } from '../../common/auth/auth.types';
     }),
     UsersModule,
     EmailModule,
+    IntegrationsModule,
   ],
   providers: [AuthService, JwtStrategy, AccessTokenVerifier],
   controllers: [AuthController],

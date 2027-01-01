@@ -19,8 +19,8 @@ const PARTS = [
   { title: "PostgreSQL and Redis", text: "Needed. One keeps accounts and designs, the other keeps the queue of jobs, sessions and limits." },
   { title: "A place for files", text: "Needed on a server. A folder on a volume is enough for one container. Use a private S3 bucket for more." },
   { title: "A test server", text: "Optional. A second PostgreSQL that holds nothing else, for rehearsals, query tests and the check on tenants." },
-  { title: "Mail", text: "Needed on a server, so that people can reset a password." },
-  { title: "Error reports", text: "Optional. Without a Sentry address, nothing is sent anywhere." },
+  { title: "Mail", text: "Optional. Each person can connect their own under Integrations. One for the whole server lets everyone else reset a password too." },
+  { title: "Error reports", text: "Optional. Each person can connect their own Sentry project under Integrations. Until then, nothing is sent anywhere." },
 ];
 
 export default function SelfHostingPage(): React.ReactElement {

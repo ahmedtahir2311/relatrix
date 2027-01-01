@@ -48,9 +48,9 @@ export const GLOSSARY = {
   ai: { term: "AI key", text: "A long code that lets Relatrix use an AI service on your account. That service bills you for what is used. You make one on the provider’s website, under API keys." },
   accessKey: { term: "Access key", text: "A long code that lets a program, like Claude Code or Cursor, use Relatrix for you. You choose what it may see and do, and can delete it at any time." },
   testDatabase: { term: "Test database", text: "An empty PostgreSQL server where the Lab makes a copy, tries things on it and throws it away. It must hold nothing else, so that no test can touch real data." },
-  serverEmail: { term: "Email", text: "Sends password reset links. Whoever runs this Relatrix server sets it with SMTP_URL and EMAIL_FROM." },
-  serverErrors: { term: "Error reports", text: "Tells whoever runs this server when something breaks, without your data. They set it with SENTRY_DSN." },
-  serverSandbox: { term: "Shared test database", text: "Used by everyone on this server who has not connected their own. Whoever runs the server sets it with SANDBOX_DATABASE_URL." },
+  mailServer: { term: "Mail server", text: "The service that sends your email, also called SMTP. Your email provider lists its address, port and user name in its help pages. Many want an app password, which you make in your account’s security settings." },
+  errorReports: { term: "Error reports", text: "Sentry is a service that collects what goes wrong in an app, so that you or a developer can look into it. There is a free plan." },
+  dsn: { term: "DSN", text: "The address of one Sentry project. In Sentry, open Settings, Projects, your project, then Client Keys." },
 } as const;
 
 export type Term = keyof typeof GLOSSARY;

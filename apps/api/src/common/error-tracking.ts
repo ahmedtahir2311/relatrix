@@ -49,6 +49,31 @@ export function initErrorTracking(options: { dsn?: string; environment: string }
   });
 }
 
+/** Something that went wrong for one user, in words they may see. */
+export interface UserError {
+  type: string;
+  message: string;
+  /** The page, route or job it happened in. */
+  where: string;
+  stack?: string;
+  level?: 'error' | 'info';
+}
+
+let tellUser: ((userId: string, error: UserError) => void) | undefined;
+
+/** Set by the module that knows what users connected, which this folder can't import. */
+export function onUserError(listener: typeof tellUser): void {
+  tellUser = listener;
+}
+
+/**
+ * For the error tracking a user connected themselves. Unlike ours it gets what
+ * their own database said, and never more than the app already showed them.
+ */
+export function reportToUser(userId: string, error: UserError): void {
+  tellUser?.(userId, error);
+}
+
 export function reportError(error: unknown): void {
   if (error instanceof ExpectedError) return;
   Sentry.captureException(error);

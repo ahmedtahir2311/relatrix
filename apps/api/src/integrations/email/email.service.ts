@@ -1,6 +1,18 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { isIP } from 'net';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { createTransport, type Transporter } from 'nodemailer';
-import { env, isDev } from '../../config/env';
+import { allowsLocalServers, env, isDev } from '../../config/env';
+
+/** A mail server that a user connected. */
+export interface MailServer {
+  host: string;
+  /** What to dial: the address that was checked. */
+  address: string;
+  port: number;
+  username: string;
+  password: string;
+  from: string;
+}
 
 interface Message {
   to: string;
@@ -20,7 +32,21 @@ export class EmailService {
   private readonly logger = new Logger(EmailService.name);
   private readonly transport: Transporter | null = env.SMTP_URL ? createTransport(env.SMTP_URL) : null;
 
-  async sendPasswordReset(email: string, token: string): Promise<void> {
+  /** Throws, in words for the user, unless their server takes an email to them. */
+  async sendTest(to: string, server: MailServer): Promise<void> {
+    try {
+      await deliver(server, {
+        to,
+        subject: 'Relatrix can send you email',
+        body: ['Your mail server is connected. If you forget your Relatrix password, the link to reset it comes from here.'],
+      });
+    } catch (err) {
+      throw new BadRequestException(whyNot(err as Error & { code?: string }, server));
+    }
+  }
+
+  /** Goes through the user's own server when they have one, and through ours if that fails. */
+  async sendPasswordReset(email: string, token: string, own?: MailServer): Promise<void> {
     const url = new URL('/reset-password', env.WEB_APP_URL);
     url.searchParams.set('token', token);
     await this.send({
@@ -31,7 +57,7 @@ export class EmailService {
         'If it wasn’t you, ignore this email. Your password stays the same.',
       ],
       link: { label: 'Reset password', url: url.href },
-    });
+    }, own);
   }
 
   async sendWelcome(email: string, name: string): Promise<void> {
@@ -43,8 +69,15 @@ export class EmailService {
     });
   }
 
-  private async send(message: Message): Promise<void> {
+  private async send(message: Message, own?: MailServer): Promise<void> {
     const { to, subject } = message;
+    if (own) {
+      try {
+        return await deliver(own, message);
+      } catch (err) {
+        this.logger.warn(`Could not send "${subject}" through the user's own server: ${(err as Error).message}`);
+      }
+    }
     if (this.transport) {
       try {
         await this.transport.sendMail({ from: env.EMAIL_FROM, to, subject, text: toText(message), html: toHtml(message) });
@@ -56,7 +89,46 @@ export class EmailService {
 
     if (isDev) this.logger.log(`Email to ${to} (not sent, SMTP_URL is not set)\n${subject}\n\n${toText(message)}`);
     // The link can hold a reset token, so it stays out of any other log
-    else this.logger.warn(`"${subject}" was not sent: SMTP_URL is not set`);
+    else this.logger.warn(`"${subject}" was not sent: no mail server is set up`);
+  }
+}
+
+async function deliver(server: MailServer, message: Message): Promise<void> {
+  const transport = createTransport({
+    host: server.address,
+    port: server.port,
+    secure: server.port === 465,
+    // Never a password in the clear, except to a test server on a developer's computer
+    requireTLS: !allowsLocalServers,
+    auth: { user: server.username, pass: server.password },
+    // The name the certificate must be for
+    tls: isIP(server.host) ? {} : { servername: server.host },
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 15_000,
+  });
+  try {
+    await transport.sendMail({ from: { name: 'Relatrix', address: server.from }, to: message.to, subject: message.subject, text: toText(message), html: toHtml(message) });
+  } finally {
+    transport.close();
+  }
+}
+
+function whyNot({ code }: { code?: string }, { host, port, from }: MailServer): string {
+  switch (code) {
+    case 'EAUTH':
+      return 'The mail server did not accept this user name and password. Some providers want an app password here.';
+    case 'EENVELOPE':
+      return `The mail server refused to send from ${from} to your account’s address.`;
+    case 'ETLS':
+      return 'The mail server offers no secure connection on this port. Try port 465 or 587.';
+    case 'ECONNECTION':
+    case 'ETIMEDOUT':
+    case 'ESOCKET':
+    case 'EDNS':
+      return `Could not connect safely to ${host} on port ${port}. Check both.`;
+    default:
+      return 'The mail server did not take the test email, so nothing was saved.';
   }
 }
 

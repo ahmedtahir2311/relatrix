@@ -3,7 +3,7 @@ import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Job } from 'bullmq';
 import { and, eq, inArray } from 'drizzle-orm';
 import type { LabConfig, LabKind, LabReport } from '@relatrix/contracts';
-import { ExpectedError, reportError } from '../../common/error-tracking';
+import { ExpectedError, reportError, reportToUser } from '../../common/error-tracking';
 import { DrizzleService } from '../../database/drizzle.service';
 import { labRuns, type LabRun } from '../../database/schema';
 import { SandboxService } from '../../integrations/sandbox/sandbox.service';
@@ -63,6 +63,7 @@ abstract class RunProcessor extends WorkerHost implements OnModuleDestroy {
       // What a database says about users' SQL is theirs, not ours to collect
       const isOurs = !(err instanceof ExpectedError) && !('code' in (err as object)) && !('getStatus' in (err as object));
       if (isOurs) reportError(err);
+      reportToUser(run.userId, { type: 'Lab run failed', message: (err as Error).message, where: `lab ${run.kind}` });
       await this.patch(runId, { status: 'failed', error: (err as Error).message, finishedAt: new Date() });
     }
   }

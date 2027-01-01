@@ -14,6 +14,7 @@ import { DrizzleService } from '../../database/drizzle.service';
 import { isUniqueViolation } from '../../database/errors';
 import { passwordResetTokens } from '../../database/schema';
 import { RedisService } from '../../redis/redis.service';
+import { IntegrationsService } from '../integrations';
 import { UsersService, toUser } from '../users';
 import { EmailService } from '../../integrations/email/email.service';
 import { env } from '../../config/env';
@@ -53,6 +54,7 @@ export class AuthService {
     private readonly db: DrizzleService,
     private readonly redis: RedisService,
     private readonly email: EmailService,
+    private readonly integrations: IntegrationsService,
     private readonly jwt: JwtService,
   ) {}
 
@@ -182,7 +184,16 @@ export class AuthService {
     });
 
     // Not awaited: the wait would tell which emails exist
-    void this.email.sendPasswordReset(user.email, rawToken);
+    void this.sendReset(user, rawToken);
+  }
+
+  /** Through the mail server the user connected, if it can still be used. */
+  private async sendReset(user: UserRow, token: string): Promise<void> {
+    const own = await this.integrations.mailServer(user.id).catch((err: Error) => {
+      this.logger.warn(`A user's mail server can't be used: ${err.message}`);
+      return undefined;
+    });
+    await this.email.sendPasswordReset(user.email, token, own);
   }
 
   // ── Reset password ─────────────────────────────────────────────────────────

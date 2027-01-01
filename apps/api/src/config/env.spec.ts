@@ -90,7 +90,11 @@ describe('env', () => {
     expect(() => load({ ...REQUIRED, [key]: value })).toThrow('exit 1');
   });
 
-  it.each(Object.keys(EMAIL))('production refuses to start without %s; staging does not', (key) => {
+  it('production starts without a mail server, which users connect themselves', () => {
+    expect(() => load({ ...REQUIRED, ...FILES, WEB_APP_URL: EMAIL.WEB_APP_URL, NODE_ENV: 'production' })).not.toThrow();
+  });
+
+  it.each(['WEB_APP_URL', 'EMAIL_FROM'])('production refuses to start with a mail server but no %s; staging does not', (key) => {
     const vars: Record<string, string> = { ...REQUIRED, ...EMAIL, ...FILES };
     delete vars[key];
     expect(() => load({ ...vars, NODE_ENV: 'staging' })).not.toThrow();

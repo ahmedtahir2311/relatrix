@@ -34,11 +34,12 @@ const envSchema = z.object({
   WEB_APP_URL: z.url({ protocol: /^https?$/ }).default('http://localhost:3000'),
 
   // Any SMTP server, e.g. smtps://user:password@smtp.example.com:465.
-  // Without it, development prints emails to the log.
+  // Optional: users connect their own on the Integrations page. This one is for
+  // those who didn't. Without it, development prints emails to the log.
   SMTP_URL: z.url({ protocol: /^smtps?$/ }).optional(),
   EMAIL_FROM: z.string().min(1).default('Relatrix <no-reply@localhost>'),
 
-  /** Where unexpected errors are reported. Without it, they are only logged. */
+  /** Where whoever runs the server sees its unexpected errors. Users connect their own. */
   SENTRY_DSN: z.url({ protocol: /^https$/ }).optional(),
 
   /**
@@ -70,10 +71,9 @@ const envSchema = z.object({
   if (!vars.S3_BUCKET && !process.env.FILES_DIR) {
     ctx.addIssue({ code: 'custom', path: ['FILES_DIR'], message: 'Set S3_BUCKET, or FILES_DIR to a folder that outlives the container' });
   }
-  // Their defaults would only show up as password resets that never arrive
-  for (const key of ['SMTP_URL', 'EMAIL_FROM', 'WEB_APP_URL'] as const) {
-    if (!process.env[key]) ctx.addIssue({ code: 'custom', path: [key], message: `${key} is required in production` });
-  }
+  // Its default would only show up as links in emails that lead nowhere
+  if (!process.env.WEB_APP_URL) ctx.addIssue({ code: 'custom', path: ['WEB_APP_URL'], message: 'WEB_APP_URL is required in production' });
+  if (vars.SMTP_URL && !process.env.EMAIL_FROM) ctx.addIssue({ code: 'custom', path: ['EMAIL_FROM'], message: 'Set EMAIL_FROM together with SMTP_URL' });
 });
 
 export type Env = z.infer<typeof envSchema>;

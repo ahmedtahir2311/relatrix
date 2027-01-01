@@ -145,7 +145,12 @@ describe('auth', () => {
   });
 
   describe('forgotten password', () => {
-    const forgot = (email: string) => t.call('post', '/auth/forgot-password', { body: { email } }).expect(200);
+    const forgot = async (email: string) => {
+      const res = await t.call('post', '/auth/forgot-password', { body: { email } }).expect(200);
+      // The email goes out after the answer
+      await new Promise((r) => setTimeout(r, 100));
+      return res;
+    };
     const reset = (token: string, newPassword = NEW_PASSWORD) =>
       t.call('post', '/auth/reset-password', { body: { token, newPassword } });
     const lastToken = () => t.email.sendPasswordReset.mock.calls.at(-1)![1] as string;

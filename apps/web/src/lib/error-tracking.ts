@@ -56,6 +56,15 @@ export function initErrorTracking(): void {
   });
 }
 
+const listeners = new Set<(error: unknown) => void>();
+
+/** Also hears of what reportError is given. Returns how to stop. */
+export function onErrorReport(listener: (error: unknown) => void): () => void {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+
 export function reportError(error: unknown): void {
+  listeners.forEach((listener) => listener(error));
   Sentry.captureException(error);
 }

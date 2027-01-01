@@ -53,8 +53,8 @@ const SECTIONS = [
   {
     title: "When something breaks",
     points: [
-      "Error reports leave out request contents, passwords, tokens and your account details.",
-      "Errors from your own database are shown to you and are not sent to error tracking.",
+      "Error reports to whoever runs the server leave out request contents, passwords, tokens and your account details.",
+      "Errors from your own database are shown to you. They go to error tracking only if you connect a Sentry project of your own.",
       "Found a weakness? SECURITY.md in the repository says how to report it in private.",
     ],
   },

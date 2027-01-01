@@ -3,7 +3,7 @@
 Thank you for helping. You don't need to ask before fixing a bug. For a new
 feature, open an issue first, so that nobody builds something that won't fit.
 
-By contributing you agree that your work is released under the [MIT license](LICENSE),
+By contributing you agree that your work is released under the [Apache 2.0 license](LICENSE),
 and to follow the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Set up

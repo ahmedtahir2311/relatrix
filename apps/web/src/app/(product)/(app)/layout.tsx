@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/layout/app-shell";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
+import { useCrashReports } from "@/features/integrations";
 import { useAuthStore } from "@/stores/auth.store";
 
 export default function AppLayout({
@@ -28,5 +29,16 @@ export default function AppLayout({
     return <LoadingSpinner fullscreen label="Loading session" />;
   }
 
-  return <AppShell>{children}</AppShell>;
+  return (
+    <AppShell>
+      <CrashReports />
+      {children}
+    </AppShell>
+  );
+}
+
+/** Only once there is a session: it asks the API what the user connected. */
+function CrashReports(): null {
+  useCrashReports();
+  return null;
 }

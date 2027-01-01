@@ -2,7 +2,7 @@
   "name": "@relatrix/api",
   "version": "0.1.0",
   "private": true,
-  "license": "MIT",
+  "license": "Apache-2.0",
   "scripts": {
     "build": "nest build",
     "dev": "nest start --watch --preserveWatchOutput",

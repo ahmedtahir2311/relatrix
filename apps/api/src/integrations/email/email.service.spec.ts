@@ -1,7 +1,9 @@
 import { Logger } from '@nestjs/common';
 
 const sendMail = jest.fn();
-const createTransport = jest.fn((_url: string) => ({ sendMail }));
+const close = jest.fn();
+const createTransport = jest.fn((_to: unknown) => ({ sendMail, close }));
+const OWN = { host: 'smtp.own.test', address: '203.0.113.9', port: 587, username: 'me', password: 'mail-secret', from: 'me@own.test' };
 
 const SMTP = { SMTP_URL: 'smtp://mail.test:25', EMAIL_FROM: 'Relatrix <hi@example.com>', WEB_APP_URL: 'https://app.example.com' };
 
@@ -9,7 +11,7 @@ const SMTP = { SMTP_URL: 'smtp://mail.test:25', EMAIL_FROM: 'Relatrix <hi@exampl
 async function load(isDev: boolean, env: object = { ...SMTP, SMTP_URL: undefined }) {
   jest.resetModules();
   jest.doMock('nodemailer', () => ({ createTransport }));
-  jest.doMock('../../config/env', () => ({ isDev, env }));
+  jest.doMock('../../config/env', () => ({ isDev, env, allowsLocalServers: false }));
   const { EmailService } = await import('./email.service');
   const service = new EmailService();
   // jest.resetModules gives the service its own copy of @nestjs/common
@@ -65,6 +67,36 @@ describe('EmailService', () => {
       await service.sendPasswordReset('a@example.com', 'tok123');
       expect(output()).toContain('warn: "Reset your Relatrix password" was not sent');
       expect(output()).not.toContain('tok123');
+    });
+  });
+
+  describe("with the user's own server", () => {
+    it('dials the checked address, with TLS and the name for the certificate', async () => {
+      const { service } = await load(false, SMTP);
+      await service.sendPasswordReset('a@example.com', 'tok123', OWN);
+      expect(createTransport).toHaveBeenLastCalledWith(
+        expect.objectContaining({ host: OWN.address, port: 587, secure: false, requireTLS: true, tls: { servername: OWN.host }, auth: { user: 'me', pass: 'mail-secret' } }),
+      );
+      expect(sendMail).toHaveBeenCalledTimes(1);
+      expect(sendMail.mock.calls[0][0]).toMatchObject({ from: { address: OWN.from }, to: 'a@example.com' });
+      expect(close).toHaveBeenCalled();
+    });
+
+    it('goes through ours when theirs fails, and logs no secret', async () => {
+      sendMail.mockRejectedValueOnce(new Error('down'));
+      const { service, output } = await load(false, SMTP);
+      await service.sendPasswordReset('a@example.com', 'tok123', OWN);
+      expect(sendMail).toHaveBeenCalledTimes(2);
+      expect(sendMail.mock.calls[1][0].from).toBe(SMTP.EMAIL_FROM);
+      expect(output()).not.toMatch(/tok123|mail-secret/);
+    });
+
+    it.each([['EAUTH', /did not accept this user name/], ['ESOCKET', /Could not connect safely to smtp.own.test on port 587/], ['EENVELOPE', /refused to send from/], ['EOTHER', /nothing was saved/]])('says why a test fails: %s', async (code, text) => {
+      sendMail.mockRejectedValueOnce(Object.assign(new Error('internal detail'), { code }));
+      const { service } = await load(false, SMTP);
+      const err = (await service.sendTest('a@example.com', OWN).catch((e) => e)) as Error;
+      expect(err.message).toMatch(text);
+      expect(err.message).not.toContain('internal detail');
     });
   });
 });

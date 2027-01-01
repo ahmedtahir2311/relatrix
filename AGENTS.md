@@ -38,7 +38,7 @@ src/
 │   │   └── index.ts     the feature's public API
 ├── components/     ui/ (shadcn), charts/, layout/ (the app shell)
 ├── hooks/  lib/  stores/   app-wide only: HTTP client, session, errors, UI state
-└── mocks/          MSW mock API (NEXT_PUBLIC_ENABLE_MOCKS)
+└── mocks/          the demo: answers API calls inside the page (NEXT_PUBLIC_ENABLE_MOCKS)
 ```
 
 Import rules, enforced by `pnpm lint` (`import/no-restricted-paths` in `apps/web/eslint.config.mjs`):

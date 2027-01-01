@@ -18,7 +18,7 @@ const ROUTES: Array<[Method, string]> = [
   ['post', '/generation/estimate'], ['post', '/generation/start'], ['get', '/generation/jobs'],
   ['get', `/generation/jobs/${MISSING_ID}`], ['delete', `/generation/jobs/${MISSING_ID}`], ['delete', `/generation/jobs/${MISSING_ID}/record`], ['get', `/generation/jobs/${MISSING_ID}/export`],
   ['get', `/generation/jobs/${MISSING_ID}/report`],
-  ['get', '/integrations'], ['put', '/integrations/ai'], ['put', '/integrations/sandbox'], ['delete', `/integrations/${MISSING_ID}`],
+  ['get', '/integrations'], ['put', '/integrations/ai'], ['put', '/integrations/sandbox'], ['put', '/integrations/email'], ['put', '/integrations/errors'], ['post', '/integrations/errors/reports'], ['delete', `/integrations/${MISSING_ID}`],
   ['post', '/assistant/draft'], ['post', '/assistant/suggest'],
   ['get', '/access-keys'], ['post', '/access-keys'], ['get', '/access-keys/log'], ['delete', `/access-keys/${MISSING_ID}`],
   ['get', `${S}/proposals`], ['post', `/proposals/${MISSING_ID}/decision`],

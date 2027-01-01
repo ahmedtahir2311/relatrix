@@ -2,7 +2,7 @@
   "name": "@relatrix/action",
   "version": "0.1.0",
   "private": true,
-  "license": "MIT",
+  "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ahmedtahir2311/relatrix.git",

@@ -26,16 +26,18 @@ export function contentSecurityPolicy(nonce?: string): string {
   }).map(([name, value]) => `${name} ${value}`).join("; ");
 }
 
-/** The API, its WebSocket and error tracking, where they are on another address. */
+/** The API, its WebSocket and error tracking, where they are on another address. The demo has only the last. */
 function connections(): string[] {
-  const api = process.env.NEXT_PUBLIC_API_URL ?? "/api";
-  const socket = process.env.NEXT_PUBLIC_WS_URL ?? "http://localhost:3001";
+  // Not IS_DEMO: next.config.ts loads this file, and can't follow its imports
+  const isDemo = process.env.NEXT_PUBLIC_ENABLE_MOCKS === "true";
+  const api = isDemo ? undefined : process.env.NEXT_PUBLIC_API_URL ?? "/api";
+  const socket = isDemo ? undefined : process.env.NEXT_PUBLIC_WS_URL ?? "http://localhost:3001";
   const found = new Set<string>();
   for (const address of [api, socket, process.env.NEXT_PUBLIC_SENTRY_DSN]) {
     // An address without a host is on this site
     if (address && URL.canParse(address)) found.add(new URL(address).origin);
   }
   // Socket.IO starts over HTTP and moves to a WebSocket
-  if (URL.canParse(socket)) found.add(new URL(socket).origin.replace(/^http/, "ws"));
+  if (socket && URL.canParse(socket)) found.add(new URL(socket).origin.replace(/^http/, "ws"));
   return [...found];
 }
