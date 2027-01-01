@@ -1,7 +1,7 @@
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildTemplate } from '@relatrix/contracts';
+import { buildSample } from '@relatrix/contracts';
 import { connect, type Database } from '../src/database';
 import { main } from '../src/main';
 import { seed } from '../src/index';
@@ -20,7 +20,7 @@ describe.each(urls)('relatrix on %s', (_, url, server) => {
   let db: Database;
   const lines: string[] = [];
   const io = { env: { DATABASE_URL: url }, out: (t: string) => lines.push(t), err: (t: string) => lines.push(t), connect };
-  const design = { name: 'shop', ...buildTemplate('shop') };
+  const design = { name: 'shop', ...buildSample('shop') };
   const column = (path: string) => design.tables.find((t) => t.name === path.split('.')[0])!.columns.find((c) => c.name === path.split('.')[1])!.id;
   const table = (name: string) => design.tables.find((t) => t.name === name)!.id;
   const file = join(mkdtempSync(join(tmpdir(), 'relatrix-')), 'relatrix.json');

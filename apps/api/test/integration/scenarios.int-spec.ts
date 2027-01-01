@@ -92,5 +92,6 @@ describe.each(DATABASES)('ready-made businesses in $dialect', ({ connection, que
       expect(await query(`SELECT 1 FROM ${table.name}`)).toHaveLength(estimate.perTable[table.id]);
     }
     for (const sql of broken) expect([sql, await query(sql)]).toEqual([sql, []]);
-  });
+    // MySQL takes a while to make the ERP's tables, and longer on a busy computer
+  }, 180_000);
 });
