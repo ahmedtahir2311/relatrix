@@ -48,6 +48,33 @@ export function layoutTables<T extends Box>(tables: T[], links: Link[]): Array<T
   return tables.map((t) => ({ ...t, ...placed.get(t.id)! }));
 }
 
+/** Room between the modules of a design. */
+const MODULE_GAP = 200;
+
+/** Places each group of tables on its own, then the groups in rows, in the order they come. */
+export function layoutModules<T extends Box>(tables: T[], links: Link[], moduleOf: number[]): Array<T & { positionX: number; positionY: number }> {
+  const groups = [...new Set(moduleOf)].map((module) => {
+    const placed = layoutTables(tables.filter((_, i) => moduleOf[i] === module), links);
+    return {
+      placed,
+      width: Math.max(...placed.map((t) => t.positionX)) + COLUMN_WIDTH,
+      height: Math.max(...placed.map((t) => t.positionY + HEADER + t.columns.length * ROW_HEIGHT)),
+    };
+  });
+  // About one and a half times as wide as it is high, like a screen
+  const area = groups.reduce((sum, g) => sum + (g.width + MODULE_GAP) * (g.height + MODULE_GAP), 0);
+  const widest = Math.max(Math.sqrt(area * 1.5), ...groups.map((g) => g.width));
+  const spots = new Map<string, T & { positionX: number; positionY: number }>();
+  let [x, y, high] = [0, 0, 0];
+  for (const { placed, width, height } of groups) {
+    if (x > 0 && x + width > widest) [x, y, high] = [0, y + high + MODULE_GAP, 0];
+    for (const t of placed) spots.set(t.id, { ...t, positionX: t.positionX + x, positionY: t.positionY + y });
+    x += width + MODULE_GAP;
+    high = Math.max(high, height);
+  }
+  return tables.map((t) => spots.get(t.id)!);
+}
+
 /** Tables beside each other when they are added one by one. */
 const PER_ROW = 4;
 

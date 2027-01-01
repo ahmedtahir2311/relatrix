@@ -1,4 +1,4 @@
-import type { Integrations, LabRun } from '@relatrix/contracts';
+import { buildSample, type Integrations, type LabRun } from '@relatrix/contracts';
 import { env } from '../../src/config/env';
 import { DrizzleService } from '../../src/database/drizzle.service';
 import { EmailService } from '../../src/integrations/email/email.service';
@@ -151,7 +151,7 @@ describe('integrations', () => {
 
     it('hears of a run that failed', async () => {
       await user.put('/integrations/errors', { dsn: DSN }).expect(200);
-      const schema = (await user.post('/schemas', { name: 'shop', template: 'shop' }).expect(201)).body.data;
+      const schema = (await user.post('/schemas', { name: 'shop', design: buildSample('shop') }).expect(201)).body.data;
       env.SANDBOX_DATABASE_URL = SANDBOX.replace(':password@', ':wrong@');
       await user.post('/lab/runs', { kind: 'queries', schemaId: schema.id, queries: ['SELECT 1'], rowsPerTable: 100 }).expect(201);
       for (let i = 0; i < 50 && !send.mock.calls.length; i++) await settle();
@@ -193,7 +193,7 @@ describe('integrations', () => {
 
     it('switches the Lab on for this user only, and its runs use it', async () => {
       env.SANDBOX_DATABASE_URL = undefined;
-      const schema = (await user.post('/schemas', { name: 'shop', template: 'shop' }).expect(201)).body.data;
+      const schema = (await user.post('/schemas', { name: 'shop', design: buildSample('shop') }).expect(201)).body.data;
       const request = { kind: 'queries', schemaId: schema.id, queries: ['SELECT 1'], rowsPerTable: 100 };
       expect((await user.get('/lab').expect(200)).body.data).toEqual({ sandbox: false });
       expect((await user.post('/lab/runs', request).expect(503)).body.error.message).toContain('Integrations');

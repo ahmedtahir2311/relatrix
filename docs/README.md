@@ -19,6 +19,7 @@ docs/
 | [security/security-model.md](security/security-model.md) | You add an endpoint, a query or anything that touches tokens or users' databases |
 | [guides/adding-a-feature.md](guides/adding-a-feature.md) | You add an endpoint and the screen that uses it |
 | [guides/database-changes.md](guides/database-changes.md) | You change a table, a column or an enum |
+| [guides/column-rules.md](guides/column-rules.md) | You add a ready-made design, or linked rows have to agree with each other |
 | [guides/using-the-package.md](guides/using-the-package.md) | You fill a database from a recipe in your own project, with the `relatrix` package |
 | [guides/seeding-in-ci.md](guides/seeding-in-ci.md) | You fill a database from a recipe in tests or CI, or publish the action and the command |
 | [guides/deploying.md](guides/deploying.md) | You put Relatrix online, or change an environment variable there |

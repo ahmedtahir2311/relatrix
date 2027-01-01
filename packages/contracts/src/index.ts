@@ -4,6 +4,8 @@ export * from './auth';
 export * from './connections';
 export * from './schemas';
 export * from './templates';
+export * from './sample-designs';
+export { TABLE_COLORS, tableLabel, type Design as DesignTables } from './design-text';
 export * from './layout';
 export * from './ids';
 export * from './facts';

@@ -1,13 +1,13 @@
-import { CODE_FORMATS, buildTemplate } from "@relatrix/contracts";
+import { CODE_FORMATS, buildSample } from "@relatrix/contracts";
 import { codeFiles } from "@relatrix/engine";
 import { describe, expect, it } from "vitest";
 import { EXPORTS } from "./code-data";
 
 const COLUMNS = ["id", "full_name", "email", "customer_id", "status", "total", "placed_at"];
 
-/** Two tables of the ready-made shop, with the columns the page shows. */
+/** Two tables of the sample shop, with the columns the page shows. */
 function design() {
-  const shop = buildTemplate("shop");
+  const shop = buildSample("shop");
   const tables = shop.tables
     .filter((t) => ["customers", "orders"].includes(t.name))
     .map((t) => ({ ...t, columns: t.columns.filter((c) => COLUMNS.includes(c.name)) }));

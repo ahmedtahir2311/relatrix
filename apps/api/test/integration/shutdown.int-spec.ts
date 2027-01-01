@@ -1,3 +1,4 @@
+import { buildSample } from '@relatrix/contracts';
 import { Client } from 'pg';
 import { startApp } from './support/app';
 import { resetTarget, targetConnection } from './support/target-db';
@@ -13,7 +14,7 @@ describe('a server that stops', () => {
     const server = await startApp();
     const owner = await server.newUser();
     const id = (await owner.post('/connections', targetConnection()).expect(201)).body.data.id;
-    const schema = (await owner.post('/schemas', { name: 'shop', template: 'shop' }).expect(201)).body.data;
+    const schema = (await owner.post('/schemas', { name: 'shop', design: buildSample('shop') }).expect(201)).body.data;
     await owner.post('/migration/jobs', { schemaId: schema.id, connectionId: id, format: 'DIRECT_APPLY' }).expect(201);
     const run = (await owner.post('/lab/runs', { kind: 'live', schemaId: schema.id, connectionId: id, rowsPerMinute: 600 }).expect(201)).body.data.id;
     const state = async () => (await queryApp(`SELECT status, error, report FROM lab_runs WHERE id = '${run}'`))[0];

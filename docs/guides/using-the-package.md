@@ -4,7 +4,7 @@ The `relatrix` package fills a PostgreSQL or MySQL database from a recipe file.
 It gives the same rows on every computer, and needs no account and no Relatrix
 server. Use it to fill your own database, in tests, and in CI.
 
-These examples use the ready-made shop design. The same guide is on the website,
+These examples use a small shop design. The same guide is on the website,
 at `/npm-package`.
 
 ## 1. Save a recipe

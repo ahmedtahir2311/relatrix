@@ -12,6 +12,7 @@ import { compareDesigns } from "./compare";
 import { integrationHandlers } from "./integrations";
 import { labHandlers, recipeHandlers } from "./lab";
 import {
+  buildSample,
   buildTemplate,
   compareSchemaSchema,
   createColumnSchema,
@@ -348,7 +349,7 @@ export const handlers = [
     const now = new Date().toISOString();
     // The mock has no database to read, so every one holds a shop
     const schema: Schema = { id: crypto.randomUUID(), name: body.name, description: null, version: 2, createdAt: now, updatedAt: now, tables: [], relationships: [] };
-    fill(schema, buildTemplate("shop"));
+    fill(schema, buildSample("shop"));
     getMockDb().schemas.push(schema);
     keepVersion(schema, { reason: "imported", label: `Imported from ${connection.name}`, connectionId: connection.id });
     return ok({ schema, notes: ["products: sku (character varying(20)) is shorter than VARCHAR in a design, so generated text may not fit."] });

@@ -281,6 +281,8 @@ export function SchemaCanvas({ schema, onUndo, slowTableIds }: CanvasProps): Rea
         onEdgeClick={onEdgeClick}
         onPaneClick={onPaneClick}
         fitView
+        // Far enough out for a design of a hundred tables
+        minZoom={0.05}
         proOptions={{ hideAttribution: true }}
       >
         <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="var(--border)" />

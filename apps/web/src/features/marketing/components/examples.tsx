@@ -1,20 +1,20 @@
 "use client";
 
 import { useState, type CSSProperties } from "react";
-import { SCHEMA_TEMPLATES, type SchemaTemplate } from "@relatrix/contracts";
+import { SCHEMA_TEMPLATES, templateModules, type SchemaTemplate } from "@relatrix/contracts";
 import { cn } from "@/lib/utils";
 import { EXAMPLES, type ExampleTable } from "../lib/examples-data";
 import { Reveal } from "./reveal";
 
 const NAMES = Object.keys(EXAMPLES) as SchemaTemplate[];
 const COLORS = ["#6366f1", "#22c55e", "#f59e0b", "#8b5cf6", "#06b6d4", "#ec4899"];
-const FIRST: Record<SchemaTemplate, string> = { shop: "orders", saas: "invoices", clinic: "appointments", school: "grades" };
+const FIRST: Record<SchemaTemplate, string> = { erp: "purchase_orders", crm: "customers", wms: "inventory_balances", saas: "invoices" };
 /** What the generator keeps true in each. */
 const AGREES: Record<SchemaTemplate, string[]> = {
-  shop: ["An order’s total is its lines, tax and shipping", "Payments cover the order, to the cent", "Nobody orders before signing up"],
-  saas: ["Each invoice is the sum of its lines", "Invoices stop when a subscription is cancelled", "The free plan costs nothing"],
-  clinic: ["Appointments last 15 to 90 minutes", "No prescription without an appointment", "Patients were born before they registered"],
-  school: ["Nobody takes the same course twice", "Every course has a teacher", "Students register before they enroll"],
+  erp: ["A purchase order only has products that its vendor sells", "A bill goes to the vendor of its order", "Every journal line has a debit and a credit"],
+  crm: ["What a customer is worth is the sum of their orders", "Orders go to an address of the same customer", "Points are the sum of what was earned and spent"],
+  wms: ["Stock is the sum of its movements", "A balance and its lot are of the same product", "You only pick what is on the order"],
+  saas: ["An invoice and its subscription have the same tenant", "Each invoice is the sum of its lines, plus tax", "The free plan costs nothing"],
 };
 
 // The drawing, in percent of its width and in rows of this height
@@ -22,8 +22,8 @@ const ROW = 92;
 const NODE = 44;
 
 export function Examples(): React.ReactElement {
-  const [name, setName] = useState<SchemaTemplate>("shop");
-  const [table, setTable] = useState(FIRST.shop);
+  const [name, setName] = useState<SchemaTemplate>("erp");
+  const [table, setTable] = useState(FIRST.erp);
   const { tables, links } = EXAMPLES[name];
   const shown = tables.find((t) => t.name === table)!;
 
@@ -40,6 +40,10 @@ export function Examples(): React.ReactElement {
           <button key={n} type="button" aria-pressed={n === name} onClick={() => { setName(n); setTable(FIRST[n]); }} className="mk-chip">{SCHEMA_TEMPLATES[n].name}</button>
         ))}
       </div>
+
+      <p className="mt-6 max-w-[60ch] text-lg text-pretty text-muted-foreground">
+        {SCHEMA_TEMPLATES[name].description}. {templateModules(name).reduce((n, m) => n + m.tables.length, 0)} tables in all; these are {tables.length} of them.
+      </p>
 
       <div key={name} className="mt-10">
         <div role="group" aria-label={`Tables of ${SCHEMA_TEMPLATES[name].name}`} className="relative max-sm:hidden" style={{ height: height + 10 }}>

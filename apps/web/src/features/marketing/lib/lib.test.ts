@@ -1,4 +1,4 @@
-import { GENERATION_LOCALES, MAX_ROWS_PER_JOB, MAX_SEED_FILE_ROWS, buildTemplate, startGenerationSchema } from "@relatrix/contracts";
+import { GENERATION_LOCALES, MAX_ROWS_PER_JOB, MAX_SEED_FILE_ROWS, buildSample, startGenerationSchema } from "@relatrix/contracts";
 import { generate } from "@relatrix/engine";
 import { describe, expect, it } from "vitest";
 import { MAX_VERSIONS } from "@relatrix/contracts";
@@ -43,7 +43,7 @@ it("at most 500,000 rows a job, and 5,000 in a seed file", () => expect([MAX_ROW
 
 describe("the receipt", () => {
   it("is an order the generator makes", () => {
-    const shop = buildTemplate("shop");
+    const shop = buildSample("shop");
     const count: Record<string, number> = { customers: 12, products: 10, orders: 48, order_items: 120, payments: 50 };
     const { data } = generate(shop as never, {
       rows: Object.fromEntries(shop.tables.map((t) => [t.id!, count[t.name]])),

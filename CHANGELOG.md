@@ -4,6 +4,16 @@ What changed for people who use Relatrix, newest first. Versions follow
 [semantic versioning](https://semver.org). A change to the rows that a recipe
 gives is a new major version.
 
+## Unreleased
+
+- Four new templates in place of the shop, SaaS, clinic and school: ERP (113 tables),
+  global retail CRM (52), warehouse management (35) and multi-tenant SaaS (30).
+  Designs you already made from the old ones stay as they are.
+- Templates and code files have their own sections in the New schema window.
+- Columns can have rules that keep linked rows in step, such as an invoice that belongs
+  to the same tenant as its subscription. See `docs/guides/column-rules.md`. A recipe
+  without such rules gives the same rows as before.
+
 ## 1.1.0
 
 - The `relatrix` npm package is under the MIT license. Version 1.0.0 on npm stays

@@ -5,7 +5,7 @@ import type { AiProvider } from './integrations';
 import { freeSpot, layoutTables } from './layout';
 import { FAKER_PROVIDERS_BY_TYPE } from './providers';
 import { MAX_PROVIDER_LENGTH, type Column, type DesignRequest, type Schema, type Table } from './schemas';
-import { TABLE_COLORS, tableLabel } from './templates';
+import { TABLE_COLORS, tableLabel } from './design-text';
 
 // ── Requests ─────────────────────────────────────────────────────────────────
 

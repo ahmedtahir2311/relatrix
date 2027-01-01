@@ -4,7 +4,7 @@ import { parseDdl, type Constraint, type Operation, type ParsedColumn, type Pars
 import { randomUuid, type NewId } from "./ids";
 import { freeSpot } from "./layout";
 import type { Column, Schema, Table } from "./schemas";
-import { TABLE_COLORS } from "./templates";
+import { TABLE_COLORS } from "./design-text";
 
 // The package has no DOM or Node types; both runtimes have this global
 declare function structuredClone<T>(value: T): T;

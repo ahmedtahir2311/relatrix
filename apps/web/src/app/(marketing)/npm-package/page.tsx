@@ -56,7 +56,7 @@ export default function NpmPackagePage(): React.ReactElement {
         One file holds the design. The relatrix package turns it into a filled database, with the same rows every time.
       </PageOpening>
       <GuideSteps title={<>From a design <em>to a test</em></>} steps={STEPS} />
-      <FeatureSection title={<>Examples <em>to copy</em></>} text="They use the ready-made shop. Change the address and the names of the tables to yours.">
+      <FeatureSection title={<>Examples <em>to copy</em></>} text="They use a small shop. Change the address and the names of the tables to yours.">
         <CodeTabs label="Example" items={EXAMPLES_IN_CODE} />
       </FeatureSection>
       <FactList title={<>Three <em>options</em></>} facts={OPTIONS} />

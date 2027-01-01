@@ -24,7 +24,7 @@ updating real databases safely. You run it yourself.
 ## What it does
 
 **Design**
-- Draw tables and relationships, or start from a ready-made shop, SaaS, clinic or school.
+- Draw tables and relationships, or start from a ready-made ERP, retail CRM, warehouse or multi-tenant SaaS.
 - Import a live database, or a Prisma, Drizzle or SQL file.
 - Export to SQL, Prisma, Drizzle, TypeORM, SQLAlchemy, Django, Laravel, DBML or Mermaid.
 

@@ -1,5 +1,5 @@
 import { Client } from 'pg';
-import type { LabRun, LiveReport, QueriesReport, RehearsalReport, Schema, SchemaTemplate, StartLabRunRequest, TenantsReport } from '@relatrix/contracts';
+import { buildSample, type LabRun, type LiveReport, type QueriesReport, type RehearsalReport, type SampleDesign, type Schema, type StartLabRunRequest, type TenantsReport } from '@relatrix/contracts';
 import { SandboxService, type Sandbox } from '../../src/integrations/sandbox/sandbox.service';
 import { startApp, type TestApp, type TestUser } from './support/app';
 import { mysqlConnection, mysqlUrl, queryMysql, resetMysql } from './support/mysql';
@@ -44,7 +44,7 @@ async function fail(body: StartLabRunRequest): Promise<string> {
   expect(run.status).toBe('failed');
   return run.error!;
 }
-const create = async (template: SchemaTemplate): Promise<Schema> => (await user.post('/schemas', { name: template, template }).expect(201)).body.data;
+const create = async (sample: SampleDesign): Promise<Schema> => (await user.post('/schemas', { name: sample, design: buildSample(sample) }).expect(201)).body.data;
 const tableOf = (s: Schema, name: string) => s.tables.find((x) => x.name === name)!;
 const columnOf = (s: Schema, path: string) => tableOf(s, path.split('.')[0]).columns.find((c) => c.name === path.split('.')[1])!;
 

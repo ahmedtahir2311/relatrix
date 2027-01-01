@@ -1,11 +1,11 @@
-import { buildTemplate, type Recipe } from '@relatrix/contracts';
+import { buildSample, type Recipe } from '@relatrix/contracts';
 import { recipeSchema } from '@relatrix/contracts';
 import { runRecipe, recipeRows } from '../recipe';
 
 function recipe(extra: Partial<Recipe> = {}): Recipe {
   let n = 0;
   const id = (): string => `3f1c2a4e-8b7d-4c3a-9e1f-${String(n++).padStart(12, '0')}`;
-  const design = { name: 'shop', ...buildTemplate('shop', id) };
+  const design = { name: 'shop', ...buildSample('shop', id) };
   return recipeSchema.parse({ relatrix: 1, design, rows: { customers: 50, products: 40, orders: 100, order_items: 200, payments: 100 }, seed: 5, today: '2026-06-15', ...extra });
 }
 

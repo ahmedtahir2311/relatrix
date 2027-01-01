@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { designFromDraft, type SchemaVersion } from "@relatrix/contracts";
 import { queryKeys } from "@/lib/api-client";
@@ -31,11 +31,31 @@ describe("CreateSchemaDialog", () => {
     renderUi(<CreateSchemaDialog />);
     click("New schema");
     expect(screen.getByRole("radio", { name: /Empty/ })).toBeChecked();
-    screen.getByRole("radio", { name: /Clinic/ }).click();
-    type("Name", "clinic");
+    // The templates stay out of the way until their section is opened
+    expect(screen.getAllByRole("radio")).toHaveLength(2);
+    click(/Import from a template/);
+    fireEvent.click(screen.getByRole("radio", { name: /^ERP/ }));
+    expect(screen.getByRole("list", { name: "What is in ERP" })).toHaveTextContent("Human resources");
+    expect(screen.getByLabelText("Name")).toHaveValue("erp");
+    // Another template brings its own name, but a typed one stays
+    fireEvent.click(screen.getByRole("radio", { name: /^Warehouse management/ }));
+    expect(screen.getByLabelText("Name")).toHaveValue("warehouse");
+    type("Name", "depot");
+    fireEvent.click(screen.getByRole("radio", { name: /^Global retail CRM/ }));
     click("Create schema");
     await waitFor(() => expect(push).toHaveBeenCalledWith("/schemas/new"));
-    expect(posts()[0].body).toMatchObject({ name: "clinic", template: "clinic" });
+    expect(posts()[0].body).toMatchObject({ name: "depot", template: "crm" });
+  });
+
+  it("goes back to empty when a section that was chosen is closed", () => {
+    renderUi(<CreateSchemaDialog />);
+    click("New schema");
+    click(/Import from your code/);
+    expect(screen.getByRole("radio", { name: /Empty/ })).not.toBeChecked();
+    expect(screen.getByRole("button", { name: "Create schema" })).toBeDisabled();
+    click(/Import from your code/);
+    expect(screen.getByRole("radio", { name: /Empty/ })).toBeChecked();
+    expect(screen.getByRole("button", { name: "Create schema" })).toBeEnabled();
   });
 
   it("creates the schema from a description, with the draft's name unless there is one", async () => {

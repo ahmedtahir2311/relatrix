@@ -4,6 +4,7 @@ import type { ColumnDef, RelationshipDef, TableDef } from '../types';
 import { fitToType } from './fit-to-type';
 import { valueFromNamePattern, callFakerProvider } from './provider-map';
 import { keyLinks, limitsOf, linksToEarlier, makePairsUnique, pickParents } from './parents';
+import { addUpChildren, alignParents, matchColumns } from './column-rules';
 import { FactPlan } from './facts';
 import { Ledger, arrangeDates, arrangeLines, matchStatus, type Draft } from './realism';
 import { topologicalSortTables } from '../topological-sort';
@@ -102,6 +103,9 @@ export class FakerEngine {
     this.facts?.fitAmounts(ledger, generatedData);
     ledger.pay();
     this.facts?.addDuplicates(this.faker, generatedData);
+    addUpChildren(sorted, relationships, generatedData);
+    // Once more, for those that go by a total or a status
+    for (const table of sorted) matchColumns(table, generatedData.get(table.id) ?? []);
   }
 
   /** Which parent each row belongs to, for the foreign keys that can't be picked freely. */
@@ -125,6 +129,12 @@ export class FakerEngine {
       this.facts?.favourOne(this.faker, link.sourceColumnId, picks, rows.length, limits);
       picked.set(link.sourceColumnId, { table: parent, rows, target: target.name, picks });
     }
+    if (this.realistic) {
+      alignParents(table, picked, {
+        faker: this.faker, relationships, drafts: this.drafts,
+        isTaken: (columnId) => inKey.some((l) => l.sourceColumnId === columnId) || (this.facts?.decidesLink(columnId) ?? false),
+      });
+    }
     const pairs = inKey.map((l) => picked.get(l.sourceColumnId)).filter((p) => p !== undefined);
     if (pairs.length > 1) makePairsUnique(this.faker, pairs.map((p) => p.picks), pairs.map((p) => p.rows.length));
     return picked;
@@ -136,6 +146,7 @@ export class FakerEngine {
     parents: Map<string, ParentPicks>,
     relationships: RelationshipDef[],
   ): Array<Record<string, unknown>> {
+    matchColumns(table, rows);
     const drafts = rows.map((row, i): Draft => {
       const own = [...parents].map(([columnId, p]) => ({ columnId, index: p.picks[i], draft: this.drafts.get(p.table.id)?.[p.picks[i]] }));
       return {

@@ -83,7 +83,7 @@ export function addDifficult(faker: Faker, tables: TableDef[], data: GeneratedDa
   for (const table of tables) {
     const rows = data.get(table.id) ?? [];
     // The values of a list are the only ones its column can have
-    const columns = table.columns.filter((c) => !c.isPrimaryKey && !c.isForeignKey && c.dataType !== 'SERIAL' && !c.fakerProvider?.startsWith('list:'));
+    const columns = table.columns.filter((c) => !c.isPrimaryKey && !c.isForeignKey && c.dataType !== 'SERIAL' && !/^(list|match|sum|avg|count):/.test(c.fakerProvider ?? ''));
     const cases = columns.flatMap((column) => [...CASES[column.dataType], ...(column.isNullable ? [NO_VALUE] : [])].map((c) => ({ ...c, column })));
     if (rows.length === 0 || cases.length === 0) continue;
 

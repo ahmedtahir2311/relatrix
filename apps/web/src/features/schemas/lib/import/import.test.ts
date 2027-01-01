@@ -30,6 +30,12 @@ const awkward = applyDdl(schema(), `
 /** The same whatever order the links are in, and with or without MySQL's brackets around an expression. */
 const sorted = (read: { design: ReturnType<typeof designFromFiles>["design"] }): string[] => outline({ ...read, name: "", notes: [] }).map((l) => l.replace("(upper('a,b'))", "upper('a,b')")).sort();
 
+/** Each link as its two columns, in order of name. */
+const linksIn = ({ tables, relationships }: Design): string[] => {
+  const columns = new Map(tables.flatMap((t) => t.columns.map((c) => [c.id, `${t.name}.${c.name}`])));
+  return relationships.map((r) => `${columns.get(r.sourceColumnId)} > ${columns.get(r.targetColumnId)} ${r.onDelete}`).sort();
+};
+
 const designs: Array<[string, Design]> = [
   ...(Object.keys(SCHEMA_TEMPLATES) as SchemaTemplate[]).map((id): [string, Design] => [id, buildTemplate(id) as Design]),
 ];
@@ -41,7 +47,10 @@ describe.each(["prisma", "drizzle"] as const)("what Relatrix writes for %s", (fo
       const read = designFromFiles([{ name: file.name, text: file.content }]);
       expect(read.notes).toEqual([]);
       expect(read.design.relationships).toHaveLength(design.relationships.length);
-      expect(codeFiles(format, read.design as Design, dialect)[0].content).toBe(file.content);
+      // A link to a table further down is read later, which changes its number and its place in the list
+      const plain = (text: string): string[] => text.replace(/"link\d+"/g, '"link"').split("\n").sort();
+      expect(plain(codeFiles(format, read.design as Design, dialect)[0].content)).toEqual(plain(file.content));
+      expect(linksIn(read.design as Design)).toEqual(linksIn(design));
     }
   });
 
