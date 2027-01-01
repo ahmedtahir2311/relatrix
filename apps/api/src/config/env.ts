@@ -35,7 +35,8 @@ const envSchema = z.object({
 
   // Any SMTP server, e.g. smtps://user:password@smtp.example.com:465.
   // Optional: users connect their own on the Integrations page. This one is for
-  // those who didn't. Without it, development prints emails to the log.
+  // those who didn't, and asks new users to confirm their address. Without it
+  // nobody is asked, and development prints emails to the log.
   SMTP_URL: z.url({ protocol: /^smtps?$/ }).optional(),
   EMAIL_FROM: z.string().min(1).default('Relatrix <no-reply@localhost>'),
 

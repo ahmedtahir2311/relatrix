@@ -18,6 +18,7 @@ import {
   type SaveSandboxIntegrationDto,
 } from '@relatrix/contracts';
 import { AuthenticatedUser } from '../../common/auth/auth.types';
+import { ConfirmedEmail } from '../../common/auth/confirmed-email.decorator';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { toIntegrations } from './integrations.presenter';
@@ -37,6 +38,7 @@ export class IntegrationsController {
 
   // Each save calls another server, so few a minute
   @Put('ai')
+  @ConfirmedEmail()
   @Throttle({ global: { ttl: 60_000, limit: 10 } })
   @ApiOperation({ summary: 'Check an AI provider’s key, and save it encrypted' })
   async saveAi(@CurrentUser() user: AuthenticatedUser, @Body(new ZodValidationPipe(saveAiIntegrationSchema)) dto: SaveAiIntegrationDto): Promise<Integrations> {
@@ -45,6 +47,7 @@ export class IntegrationsController {
   }
 
   @Put('sandbox')
+  @ConfirmedEmail()
   @Throttle({ global: { ttl: 60_000, limit: 10 } })
   @ApiOperation({ summary: 'Check a PostgreSQL server for throwaway databases, and save it encrypted' })
   async saveSandbox(@CurrentUser() user: AuthenticatedUser, @Body(new ZodValidationPipe(saveSandboxIntegrationSchema)) dto: SaveSandboxIntegrationDto): Promise<Integrations> {
@@ -53,6 +56,7 @@ export class IntegrationsController {
   }
 
   @Put('email')
+  @ConfirmedEmail()
   @Throttle({ global: { ttl: 60_000, limit: 10 } })
   @ApiOperation({ summary: 'Send the user a test email through their mail server, and save it encrypted' })
   async saveEmail(@CurrentUser() user: AuthenticatedUser, @Body(new ZodValidationPipe(saveEmailIntegrationSchema)) dto: SaveEmailIntegrationDto): Promise<Integrations> {
@@ -61,6 +65,7 @@ export class IntegrationsController {
   }
 
   @Put('errors')
+  @ConfirmedEmail()
   @Throttle({ global: { ttl: 60_000, limit: 10 } })
   @ApiOperation({ summary: 'Send a test event to a Sentry project, and save its DSN encrypted' })
   async saveErrors(@CurrentUser() user: AuthenticatedUser, @Body(new ZodValidationPipe(saveErrorsIntegrationSchema)) dto: SaveErrorsIntegrationDto): Promise<Integrations> {

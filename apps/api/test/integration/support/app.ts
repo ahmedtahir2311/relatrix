@@ -24,7 +24,7 @@ export const uniqueEmail = () => `user${++counter}.${Date.now()}@example.com`;
 
 /** The app as main.ts sets it up, with outgoing email captured. */
 export async function startApp() {
-  const email = { sendWelcome: jest.fn(), sendPasswordReset: jest.fn(), sendTest: jest.fn() };
+  const email = { canSend: true, sendConfirmation: jest.fn(), sendPasswordReset: jest.fn(), sendTest: jest.fn() };
   const module = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(EmailService)
     .useValue(email)
@@ -43,11 +43,16 @@ export async function startApp() {
     return options.body ? req.send(options.body) : req;
   };
 
-  /** Signs up a new user and returns calls made as them. */
-  async function newUser() {
+  /** The token of the last confirmation email to an address. */
+  const confirmToken = (address: string): string => email.sendConfirmation.mock.calls.filter(([to]: string[]) => to === address).at(-1)![1];
+  const confirm = (address: string) => call('post', '/auth/confirm-email', { body: { token: confirmToken(address) } });
+
+  /** Signs up a new user, who confirms their email, and returns calls made as them. */
+  async function newUser({ confirmed = true } = {}) {
     const address = uniqueEmail();
     const res = await call('post', '/auth/sign-up', { body: { email: address, name: 'Test User', password: PASSWORD } }).expect(201);
     const session = res.body.data as AuthSession;
+    if (confirmed) await confirm(address).expect(200);
     const as = (method: Method) => (path: string, body?: object) => call(method, path, { token: session.token, body });
     return {
       session,
@@ -61,7 +66,7 @@ export async function startApp() {
     };
   }
 
-  return { app, call, newUser, email };
+  return { app, call, newUser, email, confirm, confirmToken };
 }
 
 export type TestApp = Awaited<ReturnType<typeof startApp>>;

@@ -27,3 +27,8 @@ The first release.
 ### Connect
 - Coding assistants propose changes over MCP, within limits you set.
 - AI, email, error reports and a test server of your own, on the Integrations page.
+
+### Your account
+- Confirm your email address before you connect or share. Servers that send no email don't ask.
+- Delete your account and everything in it, on the account page.
+- A privacy policy in plain words, at `/privacy`.

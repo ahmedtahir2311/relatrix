@@ -2,6 +2,7 @@ import { ExecutionContext, UnauthorizedException } from '@nestjs/common';
 import { ROUTE_ARGS_METADATA } from '@nestjs/common/constants';
 import { Reflector } from '@nestjs/core';
 import { AuthGuard } from '@nestjs/passport';
+import { ConfirmedEmail } from './confirmed-email.decorator';
 import { CurrentUser } from './current-user.decorator';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { Public } from './public.decorator';
@@ -10,6 +11,8 @@ class Routes {
   @Public()
   open() {}
   closed() {}
+  @ConfirmedEmail()
+  reachesOut() {}
 }
 
 @Public()
@@ -53,6 +56,14 @@ describe('JwtAuthGuard', () => {
   it('answers 401 when there is no user', () => {
     expect(() => guard.handleRequest(null as unknown as Error, undefined)).toThrow(UnauthorizedException);
     expect(() => guard.handleRequest(undefined as unknown as Error, false)).toThrow('Authentication required');
+  });
+
+  it('keeps a user who has to confirm their email from routes that reach outside', () => {
+    const unconfirmed = { id: 'u1', mustConfirmEmail: true };
+    const ask = (user: object, handler: () => void) => () => guard.handleRequest(null as unknown as Error, user, undefined, contextFor(Routes, handler));
+    expect(ask(unconfirmed, Routes.prototype.reachesOut)).toThrow('Confirm your email address first');
+    expect(ask(unconfirmed, Routes.prototype.closed)()).toBe(unconfirmed);
+    expect(ask({ id: 'u1', mustConfirmEmail: false }, Routes.prototype.reachesOut)).not.toThrow();
   });
 
   it('keeps the original error, even if a user is present', () => {

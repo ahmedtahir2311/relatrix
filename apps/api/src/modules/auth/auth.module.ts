@@ -26,6 +26,6 @@ import { JWT_ALGORITHM } from '../../common/auth/auth.types';
   ],
   providers: [AuthService, JwtStrategy, AccessTokenVerifier],
   controllers: [AuthController],
-  exports: [JwtStrategy, PassportModule, JwtModule, AccessTokenVerifier],
+  exports: [AuthService, JwtStrategy, PassportModule, JwtModule, AccessTokenVerifier],
 })
 export class AuthModule {}

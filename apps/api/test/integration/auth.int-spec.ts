@@ -18,7 +18,10 @@ describe('auth', () => {
     const user = await t.newUser();
     expect(user.session.user).toMatchObject({ email: user.email, name: 'Test User', avatarUrl: null });
     expect(JSON.stringify(user.session)).not.toMatch(/passwordHash|tokenVersion/);
-    expect((await user.get('/auth/me').expect(200)).body.data).toEqual(user.session.user);
+    expect(user.session.user).toMatchObject({ mustConfirmEmail: true, pendingEmail: null });
+    const { updatedAt: _at, ...me } = (await user.get('/auth/me').expect(200)).body.data;
+    expect(user.session.user).toMatchObject({ ...me, mustConfirmEmail: true });
+    expect(me.mustConfirmEmail).toBe(false);
   });
 
   it.each([
@@ -110,13 +113,77 @@ describe('auth', () => {
       await a.patch('/auth/me', { email: b.email }).expect(409);
     });
 
-    // Sign-up lowercases the email; this update does not, and sign-in looks
-    // up the lowercase form
     it('can still sign in after changing to an email with capitals', async () => {
       const user = await t.newUser();
       const email = `Ada.${uniqueEmail()}`;
       await user.patch('/auth/me', { email }).expect(200);
+      await t.confirm(email.toLowerCase()).expect(200);
       await signIn(email).expect(200);
+    });
+  });
+
+  describe('confirming an email', () => {
+    it('keeps a new account from reaching outside until the link was opened', async () => {
+      const user = await t.newUser({ confirmed: false });
+      const recipe = { recipe: {} };
+      for (const [method, path, body] of [
+        ['post', '/connections', {}], ['post', '/connections/probe', {}], ['post', '/recipes', recipe], ['post', '/access-keys', {}],
+        ['put', '/integrations/ai', {}], ['put', '/integrations/sandbox', {}], ['put', '/integrations/email', {}], ['put', '/integrations/errors', {}],
+      ] as const) {
+        const res = await user[method](path, body);
+        expect([path, res.status, res.body.error.code]).toEqual([path, 403, 'EMAIL_NOT_CONFIRMED']);
+      }
+      // Designing works
+      await user.post('/schemas', { name: 'mine' }).expect(201);
+
+      await t.confirm(user.email).expect(200);
+      // Past the guard: now it is the empty body that is refused
+      await user.post('/connections', {}).expect(400);
+      // Opening it twice does no harm
+      await t.confirm(user.email).expect(200);
+    });
+
+    it('sends it again, and refuses tokens that are made up or for something else', async () => {
+      const user = await t.newUser({ confirmed: false });
+      const sent = t.email.sendConfirmation.mock.calls.length;
+      await user.post('/auth/confirm-email/resend').expect(200);
+      expect(t.email.sendConfirmation.mock.calls.slice(sent).map(([to]) => to)).toEqual([user.email]);
+      for (const token of ['made-up', user.session.token, user.session.refreshToken]) {
+        await t.call('post', '/auth/confirm-email', { body: { token } }).expect(400);
+      }
+      // Nor does the link open a session
+      await t.call('get', '/auth/me', { token: t.confirmToken(user.email) }).expect(401);
+      await refresh(t.confirmToken(user.email)).expect(401);
+      expect((await user.get('/auth/me')).body.data.mustConfirmEmail).toBe(true);
+    });
+
+    it('changes an address once the new one is confirmed', async () => {
+      const user = await t.newUser();
+      const next = uniqueEmail();
+      const { body } = await user.patch('/auth/me', { email: next }).expect(200);
+      expect(body.data).toMatchObject({ email: user.email, pendingEmail: next, mustConfirmEmail: false });
+      await signIn(next).expect(401);
+      await t.confirm(next).expect(200);
+      expect((await user.get('/auth/me')).body.data).toMatchObject({ email: next, pendingEmail: null });
+      await signIn(next).expect(200);
+      await signIn(user.email).expect(401);
+      // The link for the old address is worth nothing now
+      await t.confirm(user.email).expect(400);
+    });
+
+    it('takes a change back, and gives an address to whoever confirms it first', async () => {
+      const [a, b] = [await t.newUser(), await t.newUser()];
+      const [dropped, wanted] = [uniqueEmail(), uniqueEmail()];
+      await a.patch('/auth/me', { email: dropped }).expect(200);
+      await a.patch('/auth/me', { email: a.email }).expect(200);
+      await t.confirm(dropped).expect(400);
+
+      await a.patch('/auth/me', { email: wanted }).expect(200);
+      const first = t.confirmToken(wanted);
+      await b.patch('/auth/me', { email: wanted }).expect(200);
+      await t.confirm(wanted).expect(200);
+      await t.call('post', '/auth/confirm-email', { body: { token: first } }).expect(409);
+      expect((await a.get('/auth/me')).body.data.email).toBe(a.email);
     });
   });
 

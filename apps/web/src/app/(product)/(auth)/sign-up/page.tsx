@@ -116,6 +116,12 @@ export default function SignUpPage(): React.ReactElement {
         </Button>
       </form>
 
+      <p className="text-center text-xs text-pretty text-muted-foreground">
+        The {/* In a new tab: the form stays as it is */}
+        <Link href="/privacy" target="_blank" className="font-medium text-brand underline-offset-4 hover:underline">privacy policy</Link>{" "}
+        says what we keep about you, and how to delete it.
+      </p>
+
       <p className="text-center text-sm text-muted-foreground">
         Already have an account?{" "}
         <Link href="/sign-in" className="font-medium text-brand underline-offset-4 hover:underline">Sign in</Link>

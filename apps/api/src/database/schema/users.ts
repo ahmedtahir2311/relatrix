@@ -3,6 +3,11 @@ import { pgTable, uuid, text, timestamp, integer } from 'drizzle-orm/pg-core';
 export const users = pgTable('users', {
   id: uuid('id').primaryKey().defaultRandom(),
   email: text('email').notNull().unique(),
+  // When they opened the link sent to `email`. Null is fine on a server that
+  // can't send one: see mustConfirmEmail
+  emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
+  // Takes the place of `email` once it is confirmed
+  pendingEmail: text('pending_email'),
   name: text('name').notNull(),
   passwordHash: text('password_hash').notNull(),
   avatarUrl: text('avatar_url'),

@@ -21,7 +21,7 @@ Relatrix without an API, see [Only the demo](#only-the-demo).
    | `JWT_SECRET`, `ENCRYPTION_KEY` | New ones, from `pnpm secrets:gen`. Keep `ENCRYPTION_KEY`: saved connection passwords can't be read without it |
    | `CORS_ORIGINS` | The web app's address, such as `https://relatrix.example.com` |
    | `WEB_APP_URL` | The same address; links in emails use it |
-   | `SMTP_URL`, `EMAIL_FROM` | Optional: a mail server for everyone. Users can connect their own under Integrations; without either, a forgotten password can't be reset |
+   | `SMTP_URL`, `EMAIL_FROM` | Optional: a mail server for everyone. Users can connect their own under Integrations; without either, a forgotten password can't be reset. **Set it where strangers can sign up**: only then must new users confirm their address before they connect or share anything |
    | `S3_BUCKET`, or `FILES_DIR` | Where generated files go; the API doesn't start without one of them. See below |
    | `GENERATION_MEMORY_MB` | Optional: the most memory one generation may use, 2048 by default. The largest job needs about 800 MB. Give the container more than this |
    | `SANDBOX_DATABASE_URL` | Optional: a second PostgreSQL server (15 or later), as superuser, for the Lab. Users' SQL runs on it, so keep nothing else there and give it no way into your network. Without it, only live data works in the Lab |
@@ -56,6 +56,12 @@ Relatrix without an API, see [Only the demo](#only-the-demo).
    | `NEXT_PUBLIC_API_URL` | `https://<api address>/api` |
    | `NEXT_PUBLIC_WS_URL` | `https://<api address>`, without `/api` |
    | `NEXT_PUBLIC_SITE_URL` | Optional. The public address, for canonical links, the sitemap and social cards. Without it, Netlify's `URL` is used |
+
+   | `NEXT_PUBLIC_OPERATOR_NAME`, `NEXT_PUBLIC_CONTACT_EMAIL` | Who runs the site, and where people can ask about their data. Both are shown on the public `/privacy` page. Without them it says "whoever runs this copy" and points to the issues on GitHub |
+
+   Read `/privacy` before others sign up. It describes what the software does, and
+   you answer for it: add your hosting and mail companies if your law asks for
+   their names, and have someone check it who knows that law.
 
    The build stops with a message if either of the first two is missing.
 3. Deploy, then sign up, generate some data and watch its progress move. That

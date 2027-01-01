@@ -58,9 +58,23 @@ export const changePasswordSchema = z.object({
 export type ChangePasswordRequest = z.input<typeof changePasswordSchema>;
 export type ChangePasswordDto = z.output<typeof changePasswordSchema>;
 
+/** The token from the link in the confirmation email. */
+export const confirmEmailSchema = z.object({
+  token: z.string().min(1, 'The link is incomplete').max(2048),
+});
+export type ConfirmEmailRequest = z.input<typeof confirmEmailSchema>;
+export type ConfirmEmailDto = z.output<typeof confirmEmailSchema>;
+
+export const deleteAccountSchema = z.object({
+  password: z.string().min(1, 'Password is required'),
+});
+export type DeleteAccountRequest = z.input<typeof deleteAccountSchema>;
+export type DeleteAccountDto = z.output<typeof deleteAccountSchema>;
+
 export const updateProfileSchema = z
   .object({
     name: nameSchema.optional(),
+    /** A server that sends email keeps the old address until the new one is confirmed. */
     email: emailSchema.optional(),
     // http(s) only: the URL is rendered by other clients, so javascript: and
     // data: URLs must not get in.
@@ -83,6 +97,10 @@ export interface User {
   email: string;
   name: string;
   avatarUrl: string | null;
+  /** Until they do, they can't connect or share anything. Never true on a server that sends no email. */
+  mustConfirmEmail: boolean;
+  /** The address they want to change to, once they open the link sent there. */
+  pendingEmail: string | null;
   createdAt: string;
   updatedAt: string;
 }

@@ -13,8 +13,8 @@ const as = (row: object) => row as never;
 
 describe('presenters', () => {
   it('toUser drops the password hash and token version', () => {
-    const shown = { id: 'u', email: 'e', name: 'n', avatarUrl: null };
-    expect(toUser(as({ ...shown, ...dates, passwordHash: 'x', tokenVersion: 1 }))).toEqual({ ...shown, createdAt: iso, updatedAt: iso });
+    const shown = { id: 'u', email: 'e', name: 'n', avatarUrl: null, pendingEmail: 'new' };
+    expect(toUser(as({ ...shown, ...dates, emailVerifiedAt: at, passwordHash: 'x', tokenVersion: 1 }))).toEqual({ ...shown, mustConfirmEmail: false, createdAt: iso, updatedAt: iso });
   });
 
   it('toDbConnection drops the owner and the encrypted password', () => {

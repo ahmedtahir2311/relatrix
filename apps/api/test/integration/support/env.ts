@@ -17,5 +17,8 @@ process.env.JWT_SECRET = 'test-jwt-secret-used-only-in-integration-tests!';
 process.env.JWT_EXPIRES_IN = '15m';
 process.env.JWT_REFRESH_EXPIRES_IN = '7d';
 process.env.ENCRYPTION_KEY = 'abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890';
+// So that new users have to confirm their address. Nothing is sent: see startApp
+process.env.SMTP_URL = 'smtp://127.0.0.1:1';
+process.env.EMAIL_FROM = 'Relatrix <test@example.com>';
 process.env.FILES_DIR = join(tmpdir(), 'relatrix-test-files');
 process.env.CORS_ORIGINS = 'http://localhost:3000';

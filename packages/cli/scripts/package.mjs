@@ -50,7 +50,7 @@ if (/^import |import\(/m.test(readFileSync(join(out, 'dist/index.d.ts'), 'utf8')
 
 writeFileSync(join(out, 'THIRD-PARTY-LICENSES.txt'), licences(Object.keys(metafile.inputs)));
 copyFileSync(join(here, 'npm/README.md'), join(out, 'README.md'));
-for (const file of ['LICENSE', 'NOTICE']) copyFileSync(join(root, file), join(out, file));
+copyFileSync(join(root, 'LICENSE'), join(out, 'LICENSE'));
 writeFileSync(join(out, 'package.json'), `${JSON.stringify({
   name: 'relatrix',
   version: source.version,
@@ -65,7 +65,7 @@ writeFileSync(join(out, 'package.json'), `${JSON.stringify({
   types: './dist/index.d.ts',
   exports: { '.': { types: './dist/index.d.ts', default: './dist/index.js' }, './package.json': './package.json' },
   bin: { relatrix: 'bin/relatrix.js' },
-  files: ['bin', 'dist', 'NOTICE', 'THIRD-PARTY-LICENSES.txt'],
+  files: ['bin', 'dist', 'THIRD-PARTY-LICENSES.txt'],
   dependencies: Object.fromEntries(drivers.map((name) => [name, source.dependencies[name]])),
 }, null, 2)}\n`);
 // The file to install in a project without npm's registry

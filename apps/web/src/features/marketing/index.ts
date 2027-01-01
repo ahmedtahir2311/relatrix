@@ -24,6 +24,7 @@ export { Line } from "./components/line";
 export { LinkRows } from "./components/link-rows";
 export { OpenSourceNote } from "./components/open-source-note";
 export { PillLink } from "./components/pill-link";
+export { PointSections, type PointSection } from "./components/point-sections";
 export { ProposalScene } from "./components/proposal-scene";
 export { Receipt } from "./components/receipt";
 export { RunIt } from "./components/run-it";

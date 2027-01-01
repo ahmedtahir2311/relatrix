@@ -3,6 +3,7 @@
 import { Dialog } from "radix-ui";
 import { useUiStore } from "@/stores/ui.store";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
+import { ConfirmEmailNotice } from "@/features/auth";
 import { GenerationWatcher } from "@/features/generation";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { cn } from "@/lib/utils";
@@ -50,6 +51,7 @@ export function AppShell({ children }: { children: React.ReactNode }): React.Rea
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {IS_DEMO && <DemoNotice />}
+        <ConfirmEmailNotice />
         <HeaderToolsProvider>
           <Header />
           <main id="main" tabIndex={-1} className="flex min-h-0 flex-1 overflow-hidden outline-none">

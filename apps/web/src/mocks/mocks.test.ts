@@ -30,6 +30,16 @@ describe("mock API", () => {
     await expect(auth.signIn({ email: "demo@relatrix.dev", password: "nope" })).rejects.toMatchObject({ code: "INVALID_CREDENTIALS" });
   });
 
+  it("deletes an account by starting over", async () => {
+    await auth.signIn({ email: "demo@relatrix.dev", password: "demo1234" }).then((r) => useAuthStore.getState().setSession(r.data));
+    await schemas.createSchema({ name: "mine_alone" });
+    await expect(auth.deleteAccount({ password: "nope" })).rejects.toMatchObject({ message: "This is not your password" });
+    await auth.deleteAccount({ password: "demo1234" });
+    expect(getMockDb().schemas.map((s) => s.name)).not.toContain("mine_alone");
+    await expect(auth.signIn({ email: "demo@relatrix.dev", password: "demo1234" })).resolves.toMatchObject({ data: { user: { mustConfirmEmail: false } } });
+    await expect(auth.confirmEmail({ token: "x" })).rejects.toMatchObject({ message: expect.stringContaining("sends no email") });
+  });
+
   it("edits a schema, and applies the API's own rules", async () => {
     const { data: created } = await schemas.createSchema({ name: "mocked" });
     const { data: withTable } = await schemas.createTable(created.id, { name: "users" });

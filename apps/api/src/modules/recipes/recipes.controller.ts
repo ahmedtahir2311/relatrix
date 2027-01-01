@@ -12,6 +12,7 @@ import {
   type ShareRecipeDto,
 } from '@relatrix/contracts';
 import { AuthenticatedUser } from '../../common/auth/auth.types';
+import { ConfirmedEmail } from '../../common/auth/confirmed-email.decorator';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { toSchema } from '../schemas';
@@ -25,6 +26,7 @@ export class RecipesController {
   constructor(private readonly recipes: RecipesService) {}
 
   @Post()
+  @ConfirmedEmail()
   @ApiOperation({ summary: 'Share a recipe with a link' })
   async share(
     @CurrentUser() user: AuthenticatedUser,

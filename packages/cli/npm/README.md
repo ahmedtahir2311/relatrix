@@ -53,5 +53,5 @@ once before all tests, are in
 
 ## License
 
-Apache 2.0. `THIRD-PARTY-LICENSES.txt` has the licenses of the packages inside it.
+MIT. `THIRD-PARTY-LICENSES.txt` has the licenses of the packages inside it.
 Problems and ideas: [GitHub issues](https://github.com/ahmedtahir2311/relatrix/issues).

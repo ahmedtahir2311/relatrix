@@ -39,7 +39,7 @@ describe('the relatrix package in an empty project', () => {
   it('brings only the database drivers, and the licences of what is inside it', () => {
     const folder = join(project, 'node_modules/relatrix');
     expect(Object.keys(require(join(folder, 'package.json')).dependencies)).toEqual(['pg', 'mysql2']);
-    expect(readdirSync(folder).sort()).toEqual(['LICENSE', 'NOTICE', 'README.md', 'THIRD-PARTY-LICENSES.txt', 'bin', 'dist', 'package.json']);
+    expect(readdirSync(folder).sort()).toEqual(['LICENSE', 'README.md', 'THIRD-PARTY-LICENSES.txt', 'bin', 'dist', 'package.json']);
     for (const ours of ['@relatrix', '@faker-js', 'zod']) expect(readdirSync(join(project, 'node_modules'))).not.toContain(ours);
   });
 

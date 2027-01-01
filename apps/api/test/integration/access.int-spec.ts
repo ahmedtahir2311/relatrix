@@ -5,7 +5,7 @@ import { targetConnection } from './support/target-db';
 // Every route that needs a session. Add new endpoints here.
 const S = `/schemas/${MISSING_ID}`;
 const ROUTES: Array<[Method, string]> = [
-  ['post', '/auth/sign-out'], ['get', '/auth/me'], ['patch', '/auth/me'], ['post', '/auth/change-password'],
+  ['post', '/auth/sign-out'], ['get', '/auth/me'], ['patch', '/auth/me'], ['post', '/auth/change-password'], ['post', '/auth/confirm-email/resend'], ['post', '/account/delete'],
   ['get', '/schemas'], ['post', '/schemas'], ['get', S], ['patch', S], ['put', S], ['delete', S], ['post', `${S}/validate`], ['get', `${S}/code`],
   ['post', '/schemas/import'], ['get', `${S}/versions`], ['post', `${S}/versions`], ['post', `${S}/versions/${MISSING_ID}/restore`],
   ['post', `${S}/tables`], ['patch', `${S}/tables/${MISSING_ID}`], ['delete', `${S}/tables/${MISSING_ID}`],
@@ -45,7 +45,7 @@ describe('access control', () => {
     const { stack } = t.app.getHttpAdapter().getInstance().router as {
       stack: Array<{ route?: { path: string; methods: Record<string, boolean> } }>;
     };
-    const open = ['sign-up', 'sign-in', 'forgot-password', 'reset-password', 'refresh'].map((r) => `post /api/auth/${r}`);
+    const open = ['sign-up', 'sign-in', 'forgot-password', 'reset-password', 'confirm-email', 'refresh'].map((r) => `post /api/auth/${r}`);
     const served = stack.flatMap(({ route }) =>
       // Nest mounts its middleware on /api and /api/{*path}. /api/mcp takes access keys: mcp.int-spec.ts
       route && !/^\/api(\/\{\*path\})?$/.test(route.path) && route.path !== '/api/mcp' ? Object.keys(route.methods).map((m) => `${m} ${route.path.replace(/:\w+/g, ':id')}`)

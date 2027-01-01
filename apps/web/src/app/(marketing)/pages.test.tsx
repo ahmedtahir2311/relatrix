@@ -1,7 +1,7 @@
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import robots from "../robots";
 import sitemap from "../sitemap";
 import HomePage, { metadata as home } from "./page";
@@ -14,6 +14,7 @@ import CodingAssistantsPage, { metadata as codingAssistants } from "./coding-ass
 import FeaturesPage, { metadata as features } from "./features/page";
 import ImportExportPage, { metadata as importExport } from "./import-export/page";
 import SelfHostingPage, { metadata as selfHosting } from "./self-hosting/page";
+import PrivacyPage, { metadata as privacy } from "./privacy/page";
 import SecurityPage, { metadata as security } from "./security/page";
 import NpmPackagePage, { metadata as npmPackage } from "./npm-package/page";
 import TeamsPage, { metadata as teams } from "./teams/page";
@@ -35,6 +36,7 @@ const PAGES = [
   { path: "/npm-package", Page: NpmPackagePage, metadata: npmPackage },
   { path: "/self-hosting", Page: SelfHostingPage, metadata: selfHosting },
   { path: "/security", Page: SecurityPage, metadata: security },
+  { path: "/privacy", Page: PrivacyPage, metadata: privacy },
 ];
 
 /** Every address the app serves, from its folders: route groups in brackets don't count. */
@@ -89,5 +91,28 @@ describe("public pages", () => {
   it("are in the sitemap, and nothing private is", () => {
     expect(sitemap().map((e) => new URL(e.url).pathname)).toEqual(PAGES.map((p) => p.path));
     expect(robots().sitemap).toMatch(/\/sitemap\.xml$/);
+  });
+});
+
+describe("privacy policy", () => {
+  afterEach(() => { vi.unstubAllEnvs(); vi.resetModules(); });
+
+  it("says that an issue is public, when nobody gave an address to write to", () => {
+    render(<PrivacyPage />);
+    expect(screen.getByRole("link", { name: "an issue on GitHub" })).toBeInTheDocument();
+    expect(document.body).toHaveTextContent("leave out anything private");
+    expect(document.body).not.toHaveTextContent("This site is the demo");
+  });
+
+  it("names who runs the site and how to reach them, and says so on the demo", async () => {
+    vi.stubEnv("NEXT_PUBLIC_OPERATOR_NAME", "Example Ltd");
+    vi.stubEnv("NEXT_PUBLIC_CONTACT_EMAIL", "privacy@example.com");
+    vi.stubEnv("NEXT_PUBLIC_ENABLE_MOCKS", "true");
+    vi.resetModules();
+    const { default: Page } = await import("./privacy/page");
+    render(<Page />);
+    expect(document.body).toHaveTextContent("“we” is Example Ltd.");
+    expect(screen.getByRole("link", { name: "privacy@example.com" })).toHaveAttribute("href", "mailto:privacy@example.com");
+    expect(screen.getByRole("heading", { name: "This site is the demo" })).toBeInTheDocument();
   });
 });

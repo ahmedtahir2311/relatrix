@@ -9,7 +9,7 @@ import { Readable } from 'stream';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
-import { DrizzleService } from '../../database/drizzle.service';
+import { DrizzleService, type DbTransaction } from '../../database/drizzle.service';
 import { EXPORT_CONTENT_KEYS, generationJobs, type StoredExportInfo } from '../../database/schema';
 import { FileStore } from '../../integrations/files/file-store';
 import { Paginated } from '../../common/paginated';
@@ -230,6 +230,24 @@ export class GenerationService {
     // The job is gone either way; a file that stays behind can't be reached
     await this.files.delete(exportKey(id)).catch((err: Error) => this.logger.warn(`The file of job ${id} was not deleted: ${err.message}`));
     return { id };
+  }
+
+  /**
+   * For an account that is being deleted, after its row was locked: deletes the
+   * files. The jobs go with the account, and a worker that is busy with one
+   * finds it gone at its next write, and deletes its own file.
+   */
+  async removeFilesOf(userId: string, tx: DbTransaction): Promise<void> {
+    const jobs = await tx.select({ id: generationJobs.id }).from(generationJobs).where(eq(generationJobs.userId, userId));
+    for (let i = 0; i < jobs.length; i += 20) {
+      await Promise.all(
+        jobs.slice(i, i + 20).map(async ({ id }) => {
+          await this.files.delete(exportKey(id));
+          // Its queue remembers the schema's name. A running job can't be removed
+          await this.queue.remove(id).catch(() => undefined);
+        }),
+      );
+    }
   }
 
   private async loadSchema(schemaId: string, userId: string) {

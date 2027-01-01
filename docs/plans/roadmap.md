@@ -373,7 +373,9 @@ pages first. It may fit better in the command, where rows never reach our server
 | Language of generated data             | `done`                                                                                                |
 | CI on every pull request               | `done`; starts with the first push                                                                    |
 | Container images for both apps         | `done`, in `infra/docker/`                                                                            |
-| Public pages                           | `done`: 12 pages, listed in `apps/web/src/app/sitemap.ts`. Privacy and terms need content             |
+| Public pages                           | `done`: 14 pages, listed in `apps/web/src/app/sitemap.ts`. Terms of use are not written                |
+| Email confirmation                     | `done`, where `SMTP_URL` is set                                                                       |
+| Deleting an account                    | `done`, on the account page                                                                           |
 | Hosting the web app                    | Netlify, set up in `apps/web/netlify.toml`; not deployed yet. See [deploying](../guides/deploying.md) |
 | Hosting the API                        | Open: needs a host that runs Docker, PostgreSQL and Redis                                             |
 | Error tracking                         | `done` with Sentry; users connect their own project, a DSN for the server is optional                 |

@@ -48,3 +48,21 @@ describe('0003_ssl_allow_self_signed', () => {
     }
   });
 });
+
+describe('0010_confirm_email', () => {
+  it('counts the accounts that were there as confirmed', async () => {
+    const update = readFileSync(join(__dirname, '../../src/database/migrations/0010_confirm_email.sql'), 'utf8').split('--> statement-breakpoint').at(-1)!;
+    const client = new Client({ connectionString: process.env.DATABASE_URL });
+    await client.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query("INSERT INTO users (email, name, password_hash) VALUES ('old@mig.test', 'x', 'x')");
+      await client.query(update);
+      const { rows } = await client.query("SELECT email_verified_at IS NOT NULL AS confirmed FROM users WHERE email = 'old@mig.test'");
+      expect(rows).toEqual([{ confirmed: true }]);
+    } finally {
+      await client.query('ROLLBACK');
+      await client.end();
+    }
+  });
+});

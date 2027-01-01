@@ -13,6 +13,7 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ConnectionsService } from './connections.service';
+import { ConfirmedEmail } from '../../common/auth/confirmed-email.decorator';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { AuthenticatedUser } from '../../common/auth/auth.types';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
@@ -47,6 +48,7 @@ export class ConnectionsController {
   }
 
   @Post()
+  @ConfirmedEmail()
   @ApiOperation({ summary: 'Save a new DB connection (password is encrypted at rest)' })
   async create(
     @CurrentUser() user: AuthenticatedUser,
@@ -56,6 +58,7 @@ export class ConnectionsController {
   }
 
   @Post('probe')
+  @ConfirmedEmail()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Test raw credentials without creating a connection record' })
   probe(

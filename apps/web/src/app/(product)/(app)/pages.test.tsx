@@ -160,7 +160,9 @@ describe("account page", () => {
     type("Full name", "Ada L");
     click("Save changes");
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Profile updated"));
-    expect(calls[0]).toMatchObject({ method: "PATCH", path: "/auth/me", body: { name: "Ada L", email: "ada@example.com" } });
+    expect(calls[0]).toMatchObject({ method: "PATCH", path: "/auth/me", body: { name: "Ada L" } });
+    // Sending the address too would take back a change that waits
+    expect(calls[0].body).not.toHaveProperty("email");
     expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
   });
 
@@ -201,6 +203,33 @@ describe("account page", () => {
     click("Update password");
     expect(await screen.findByText("Current password is incorrect")).toBeInTheDocument();
     expect(screen.getByLabelText("Current password")).toBeInvalid();
+  });
+
+  it("keeps showing the address that counts while a new one waits", async () => {
+    api(() => ok({ ...session().user, pendingEmail: "new@example.com" }));
+    renderUi(<AccountPage />);
+    type("Email", "new@example.com");
+    click("Save changes");
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Check your email", { description: expect.stringContaining("new@example.com") }));
+    expect(screen.getByLabelText("Email")).toHaveValue("ada@example.com");
+  });
+
+  it("deletes the account after the password, and leaves", async () => {
+    const calls = api((c) => ((c.body as { password: string }).password === "right" ? ok({ ok: true }) : fail(400, "BAD_REQUEST", "This is not your password")));
+    renderUi(<AccountPage />);
+    click("Delete account");
+    click("Delete my account");
+    expect(await screen.findByText("Enter your password")).toBeInTheDocument();
+    expect(calls).toHaveLength(0);
+    type("Your password", "wrong");
+    click("Delete my account");
+    expect(await screen.findByText("This is not your password")).toBeInTheDocument();
+    expect(useAuthStore.getState().user).not.toBeNull();
+    type("Your password", "right");
+    click("Delete my account");
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/sign-in"));
+    expect(calls.at(-1)).toMatchObject({ method: "POST", path: "/account/delete", body: { password: "right" } });
+    expect(useAuthStore.getState().user).toBeNull();
   });
 
   it("signs out and leaves", async () => {

@@ -1,7 +1,7 @@
 {
   "name": "@relatrix/design",
   "private": true,
-  "license": "Apache-2.0",
+  "license": "MIT",
   "description": "Brand and design sources for Relatrix, and the script that exports them",
   "type": "module",
   "scripts": {

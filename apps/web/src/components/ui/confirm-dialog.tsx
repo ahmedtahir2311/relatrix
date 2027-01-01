@@ -13,6 +13,8 @@ interface Props {
   pendingLabel: string;
   pending?: boolean;
   onConfirm: () => void;
+  /** What has to be filled in first, such as a password. */
+  children?: React.ReactNode;
 }
 
 /** Confirmation for something that can't be undone. Focus starts on Cancel. */
@@ -25,6 +27,7 @@ export function ConfirmDialog({
   pendingLabel,
   pending = false,
   onConfirm,
+  children,
 }: Props): React.ReactElement {
   return (
     <AlertDialog.Root open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
@@ -35,6 +38,7 @@ export function ConfirmDialog({
           <AlertDialog.Description className="mt-2 text-pretty text-muted-foreground">
             {description}
           </AlertDialog.Description>
+          {children && <div className="mt-4">{children}</div>}
           <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <AlertDialog.Cancel asChild>
               <Button variant="outline" disabled={pending}>Cancel</Button>

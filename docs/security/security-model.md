@@ -46,7 +46,32 @@ Code: `apps/api/src/modules/auth`, `apps/api/src/common/auth`.
 | Password change or reset | Increments `users.token_version`. Every token carries the version it was issued under, so all existing sessions end. Change-password returns a new session for the caller. |
 | Reset emails | Sent in the background, and a failure is only logged, so the answer doesn't show whether the account exists. The token is never logged outside development. |
 | Reset tokens | 32 random bytes, stored as SHA-256, valid 60 minutes, claimed atomically so each works once. `forgot-password` answers the same for known and unknown emails. |
-| Rate limits | `@Throttle` per route (`common/security/throttler.config.ts`): sign-up 10, sign-in 5, forgot-password 3, reset-password 5, change-password 5, refresh 30, credentials reveal 10 per minute per IP. An IPv6 /64 counts as one address. Counted in Redis (`tl:<key>`), so all API processes share the limits. While Redis can't be reached, each process counts on its own. |
+| Confirming an email | The link holds a JWT of type `confirm-email`, valid 24 hours, for one user and one address. It opens no session, and stops working when that address is neither the user's nor the one they want to change to. It is sent through the server's own mail server, never the user's, who could read it there. The page confirms on a click, as mail programs open links to check them. |
+| Changing the email | The old address counts, for signing in and for password resets, until the new one is confirmed. |
+| Deleting the account | `POST /account/delete` needs the password. See [Deleting an account](#deleting-an-account). |
+| Rate limits | `@Throttle` per route (`common/security/throttler.config.ts`): sign-up 10, sign-in 5, forgot-password 3, reset-password 5, change-password 5, confirm-email 10, sending it again 3, profile changes 10, deleting the account 5, refresh 30, credentials reveal 10 per minute per IP. An IPv6 /64 counts as one address. Counted in Redis (`tl:<key>`), so all API processes share the limits. While Redis can't be reached, each process counts on its own. |
+
+Until they confirm their address, users can't use routes marked
+`@ConfirmedEmail()`: saving or testing a connection, connecting a service,
+sharing a recipe and making an access key (403, `EMAIL_NOT_CONFIRMED`). Put it
+on every new route that reaches another server, person or program. A server
+without `SMTP_URL` can't send the link, so it asks nobody. Accounts from before
+migration `0010` count as confirmed. Why:
+[decision 0015](../decisions/0015-accounts-and-privacy.md).
+
+### Deleting an account
+
+Code: `apps/api/src/modules/account`.
+
+- One transaction locks the user's row, deletes the files of their jobs and
+  then the row. Everything else goes with it, so **every table with users' data
+  must reference `users` with `ON DELETE CASCADE`**. A test checks each one.
+- When a file can't be deleted, nothing is, and the user is told to try again.
+- Sessions, access keys and sockets that are opened later end at once, because
+  each looks for the user. A job or Lab run that is going stops at its next
+  write, and deletes the file it was making.
+- What stays: rows in the user's own databases, recipes that others copied,
+  backups and logs.
 
 ## Users' databases
 
@@ -212,7 +237,8 @@ Code: `common/error-tracking.ts` (API), `lib/error-tracking.ts` (web).
 ## Web app
 
 - The public `/security` page makes promises based on this file. Change both
-  together.
+  together. So does `/privacy`, which also has to stay true of what is stored,
+  for how long, and who gets it.
 - Pages under `(product)` ask search engines not to index them.
   `netlify.toml` sets the security headers for the whole site.
 - A Content-Security-Policy limits what pages load and talk to: this site, the

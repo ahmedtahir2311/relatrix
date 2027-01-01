@@ -13,7 +13,7 @@ feature, open an issue first, so that nobody builds something that won't fit.
 ## Conduct and license
 
 Everyone follows the [code of conduct](CODE_OF_CONDUCT.md). By contributing you agree
-that your work is released under the [Apache 2.0 license](LICENSE), and that you have
+that your work is released under the [MIT license](LICENSE), and that you have
 the right to give it. Don't copy in code or text that you may not license this way.
 
 ## Issues

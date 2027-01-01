@@ -1,9 +1,13 @@
 "use client";
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   changePassword,
+  confirmEmail,
+  deleteAccount,
   forgotPassword,
+  getCurrentUser,
+  resendConfirmation,
   resetPassword,
   signIn,
   signOut,
@@ -13,6 +17,8 @@ import {
 import { useAuthStore } from "@/stores/auth.store";
 import type {
   ChangePasswordRequest,
+  ConfirmEmailRequest,
+  DeleteAccountRequest,
   ForgotPasswordRequest,
   ResetPasswordRequest,
   SignInRequest,
@@ -20,6 +26,14 @@ import type {
   UpdateProfileRequest,
   User,
 } from "@relatrix/contracts";
+
+/** Puts a changed user into the session, so that the header and the rest update at once. */
+function keepUser(user: User): void {
+  const state = useAuthStore.getState();
+  if (state.token && state.refreshToken && state.expiresAt) {
+    state.setSession({ user, token: state.token, refreshToken: state.refreshToken, expiresAt: state.expiresAt });
+  }
+}
 
 export function useSignIn() {
   const setSession = useAuthStore((s) => s.setSession);
@@ -67,18 +81,7 @@ export function useResetPassword() {
 export function useUpdateProfile() {
   return useMutation({
     mutationFn: (body: UpdateProfileRequest) => updateProfile(body).then((r) => r.data),
-    onSuccess: (user: User) => {
-      // Merge updated user into the session so the header etc. update live.
-      const state = useAuthStore.getState();
-      if (state.token && state.refreshToken && state.expiresAt) {
-        state.setSession({
-          user,
-          token: state.token,
-          refreshToken: state.refreshToken,
-          expiresAt: state.expiresAt,
-        });
-      }
-    },
+    onSuccess: keepUser,
   });
 }
 
@@ -87,5 +90,46 @@ export function useChangePassword() {
     mutationFn: (body: ChangePasswordRequest) => changePassword(body).then((r) => r.data),
     // The API ended every session, this one too, and sent a new one back
     onSuccess: (session) => useAuthStore.getState().setSession(session),
+  });
+}
+
+export function useConfirmEmail() {
+  return useMutation({
+    mutationFn: async (body: ConfirmEmailRequest) => {
+      await confirmEmail(body);
+      // The link also opens where nobody is signed in, or someone else is
+      if (useAuthStore.getState().token) await getCurrentUser().then((r) => keepUser(r.data)).catch(() => undefined);
+    },
+  });
+}
+
+export function useResendConfirmation() {
+  return useMutation({ mutationFn: () => resendConfirmation().then((r) => r.data) });
+}
+
+/** While a link waits to be opened, looks each time the tab is shown: it may have been opened on a phone. */
+export function useAwaitConfirmation(isWaiting: boolean): void {
+  useQuery({
+    queryKey: ["auth", "me"],
+    queryFn: async () => {
+      const { data } = await getCurrentUser();
+      keepUser(data);
+      return data;
+    },
+    enabled: isWaiting,
+    staleTime: 0,
+    refetchOnWindowFocus: "always",
+  });
+}
+
+export function useDeleteAccount() {
+  const clearSession = useAuthStore((s) => s.clearSession);
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: DeleteAccountRequest) => deleteAccount(body),
+    onSuccess: () => {
+      clearSession();
+      qc.clear();
+    },
   });
 }

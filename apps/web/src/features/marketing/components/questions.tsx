@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { Reveal } from "./reveal";
 
 const QUESTIONS: Array<{ q: string; a: string; more?: { href: string; label: string } }> = [
-  { q: "What does it cost?", a: "Nothing. Relatrix is open source under the Apache 2.0 license, and every feature is in the repository.", more: { href: "/features", label: "All features" } },
+  { q: "What does it cost?", a: "Nothing. Relatrix is open source under the MIT license, and every feature is in the repository.", more: { href: "/features", label: "All features" } },
   { q: "Do I need a database to use it?", a: "No. You can draw a schema, generate data and download everything as files. Connect a database only if you want Relatrix to create the tables or insert the rows for you." },
   { q: "Can it change tables I already have?", a: "Yes. Relatrix compares your design with the database, lists every change and marks the ones that can fail or delete data. Nothing runs until you have seen the SQL, and it never drops a table that was not in your design.", more: { href: "/database-changes", label: "How changes work" } },
   { q: "PostgreSQL or MySQL?", a: "Both, for drawing, data, imports and changes. Rehearsals and the check on who can see whose rows are for PostgreSQL only, and queries are always timed on PostgreSQL.", more: { href: "/find-problems", label: "What gets tested" } },

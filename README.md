@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/ahmedtahir2311/relatrix/actions/workflows/ci.yml"><img src="https://github.com/ahmedtahir2311/relatrix/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue.svg" alt="Apache 2.0 license"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
   <a href="#collaborate"><img src="https://img.shields.io/badge/collaborators-welcome-5b5ee6.svg" alt="Collaborators welcome"></a>
 </p>
 
@@ -136,6 +136,5 @@ Found a security problem? Please don't open an issue: follow [SECURITY.md](SECUR
 
 ## License
 
-[Apache 2.0](LICENSE). Use it, change it and sell what you build with it. When
-you pass the code on, keep the license and the [NOTICE](NOTICE) with it, and say
-which files you changed. It also covers the contributors' patents.
+[MIT](LICENSE). Use it, change it and sell what you build with it. When you pass the
+code on, keep the license text with it.

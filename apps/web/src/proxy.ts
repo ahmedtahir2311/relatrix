@@ -16,7 +16,7 @@ export function proxy(request: NextRequest): NextResponse {
 export const config = {
   matcher: [
     {
-      source: "/(account|connections|dashboard|forgot-password|generations|integrations|lab|recipes|reset-password|schemas|sign-in|sign-up|sql)/:path*",
+      source: "/(account|confirm-email|connections|dashboard|forgot-password|generations|integrations|lab|recipes|reset-password|schemas|sign-in|sign-up|sql)/:path*",
       missing: [{ type: "header", key: "next-router-prefetch" }],
     },
   ],

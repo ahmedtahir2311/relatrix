@@ -38,7 +38,7 @@ const GROUPS = [
     rows: [
       { href: "/security", title: "How your data is protected", text: "What is encrypted, what is checked, and what never leaves the server." },
       { href: "/self-hosting", title: "Run it yourself", text: "On a laptop with Docker, on a server for your team, or as a demo with neither." },
-      { href: CONTRIBUTING_URL, title: "Work on it with us", text: "It is open source under the Apache 2.0 license. Fixes, ideas and pull requests are welcome." },
+      { href: CONTRIBUTING_URL, title: "Work on it with us", text: "It is open source under the MIT license. Fixes, ideas and pull requests are welcome." },
     ],
   },
 ];

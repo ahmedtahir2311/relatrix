@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { eq, sql } from 'drizzle-orm';
-import { DrizzleService } from '../../database/drizzle.service';
+import { and, eq, or, sql } from 'drizzle-orm';
+import { DrizzleService, type DbTransaction } from '../../database/drizzle.service';
 import { users, User, NewUser } from '../../database/schema';
 
 @Injectable()
@@ -29,7 +29,7 @@ export class UsersService {
     return user;
   }
 
-  async update(id: string, data: Partial<Pick<User, 'name' | 'email' | 'avatarUrl'>>): Promise<User> {
+  async update(id: string, data: Partial<Pick<User, 'name' | 'email' | 'avatarUrl' | 'emailVerifiedAt' | 'pendingEmail'>>): Promise<User> {
     const [updated] = await this.db.db
       .update(users)
       // Sign-in looks up the lowercase form
@@ -39,6 +39,26 @@ export class UsersService {
 
     if (!updated) throw new NotFoundException('User not found');
     return updated;
+  }
+
+  /** Makes an address the user's confirmed one. False when it is no longer theirs, or what they want to change to. */
+  async confirmEmail(id: string, email: string): Promise<boolean> {
+    const updated = await this.db.db
+      .update(users)
+      .set({ email, emailVerifiedAt: new Date(), pendingEmail: sql`NULLIF(${users.pendingEmail}, ${email})`, updatedAt: new Date() })
+      .where(and(eq(users.id, id), or(eq(users.email, email), eq(users.pendingEmail, email))))
+      .returning({ id: users.id });
+    return updated.length > 0;
+  }
+
+  /** Until the transaction ends, nothing that belongs to the user can be added. */
+  async lock(id: string, tx: DbTransaction): Promise<void> {
+    await tx.select({ id: users.id }).from(users).where(eq(users.id, id)).for('update');
+  }
+
+  /** Takes everything in the database that belongs to the user with it: each such table says ON DELETE CASCADE. */
+  async remove(id: string, tx: DbTransaction): Promise<void> {
+    await tx.delete(users).where(eq(users.id, id));
   }
 
   /**

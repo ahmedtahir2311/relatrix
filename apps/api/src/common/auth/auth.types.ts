@@ -23,6 +23,13 @@ export interface RefreshTokenPayload {
   exp?: number;
 }
 
+/** Claims inside the link of a confirmation email. It opens nothing: it only proves that `email` was read. */
+export interface ConfirmEmailPayload {
+  sub: string;
+  email: string;
+  type: 'confirm-email';
+}
+
 /** The one algorithm tokens are signed and verified with. */
 export const JWT_ALGORITHM = 'HS256';
 
@@ -31,6 +38,7 @@ export interface AuthenticatedUser {
   id: string;
   email: string;
   name: string;
+  mustConfirmEmail: boolean;
   jti: string;
   rtjti?: string;
 }

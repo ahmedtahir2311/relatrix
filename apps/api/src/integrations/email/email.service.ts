@@ -32,6 +32,11 @@ export class EmailService {
   private readonly logger = new Logger(EmailService.name);
   private readonly transport: Transporter | null = env.SMTP_URL ? createTransport(env.SMTP_URL) : null;
 
+  /** False in development too, where an email is only printed. */
+  get canSend(): boolean {
+    return this.transport !== null;
+  }
+
   /** Throws, in words for the user, unless their server takes an email to them. */
   async sendTest(to: string, server: MailServer): Promise<void> {
     try {
@@ -60,12 +65,25 @@ export class EmailService {
     }, own);
   }
 
-  async sendWelcome(email: string, name: string): Promise<void> {
+  /**
+   * To a new account's address, or to the one a user wants to change to. Never
+   * through the user's own server: they could read the link there without
+   * owning the address.
+   */
+  async sendConfirmation(email: string, token: string, name: string, isNewAccount: boolean): Promise<void> {
+    const url = new URL('/confirm-email', env.WEB_APP_URL);
+    url.searchParams.set('token', token);
     await this.send({
       to: email,
-      subject: 'Welcome to Relatrix',
-      body: [`Hi ${name},`, 'Your account is ready. Design your first schema, then fill it with test data.'],
-      link: { label: 'Open Relatrix', url: new URL('/dashboard', env.WEB_APP_URL).href },
+      subject: isNewAccount ? 'Welcome to Relatrix: confirm your email' : 'Confirm your new email for Relatrix',
+      body: [
+        `Hi ${name},`,
+        isNewAccount
+          ? 'Your account is ready. To connect databases and share your work, confirm that this address is yours. Open this link within 24 hours:'
+          : 'You asked to use this address for your Relatrix account. To confirm it, open this link within 24 hours:',
+        'If it wasn’t you, ignore this email.',
+      ],
+      link: { label: 'Confirm email', url: url.href },
     });
   }
 

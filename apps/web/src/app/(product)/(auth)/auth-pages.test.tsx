@@ -5,17 +5,18 @@ import { session } from "@/test/fixtures";
 import { renderUi } from "@/test/render";
 import { fail, ok, recordCalls, startServer } from "@/test/server";
 import AppLayout from "../(app)/layout";
+import ConfirmEmailPage from "./confirm-email/page";
 import ForgotPasswordPage from "./forgot-password/page";
 import AuthLayout from "./layout";
 import ResetPasswordPage from "./reset-password/page";
 import SignInPage from "./sign-in/page";
 import SignUpPage from "./sign-up/page";
 
-const nav = vi.hoisted(() => ({ replace: vi.fn(), query: "" }));
+const nav = vi.hoisted(() => ({ replace: vi.fn(), query: "", path: "/" }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: nav.replace, push: vi.fn() }),
   useSearchParams: () => new URLSearchParams(nav.query),
-  usePathname: () => "/",
+  usePathname: () => nav.path,
 }));
 vi.mock("@/components/layout/app-shell", () => ({ AppShell: ({ children }: { children: React.ReactNode }) => <main>{children}</main> }));
 
@@ -44,6 +45,7 @@ beforeEach(() => {
   useAuthStore.getState().clearSession();
   nav.replace.mockReset();
   nav.query = "";
+  nav.path = "/";
 });
 
 describe("the demo", () => {
@@ -188,4 +190,53 @@ describe("who sees what", () => {
     renderUi(<AuthLayout>form</AuthLayout>);
     await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/dashboard"));
   });
+});
+
+describe("confirming an email", () => {
+  beforeEach(() => { nav.path = "/confirm-email"; });
+  const page = () => renderUi(<AuthLayout><ConfirmEmailPage /></AuthLayout>);
+
+  it("waits for a click, as mail programs open links too, and then offers to sign in", async () => {
+    nav.query = "token=abc";
+    const calls = api(() => ok({ ok: true }));
+    page();
+    expect(calls).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Confirm email" }));
+    expect(await screen.findByRole("heading", { name: "Your email is confirmed" })).toBeInTheDocument();
+    expect(calls).toMatchObject([{ path: "/auth/confirm-email", body: { token: "abc" } }]);
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in");
+  });
+
+  it("works while signed in, and updates the session", async () => {
+    nav.query = "token=abc";
+    const user = { ...session().user, mustConfirmEmail: true };
+    useAuthStore.getState().setSession(session({ user }));
+    const { calls, handler } = recordCalls((c) => ok(c.path === "/auth/me" ? { ...user, mustConfirmEmail: false } : { ok: true }));
+    server.use(handler);
+    page();
+    fireEvent.click(screen.getByRole("button", { name: "Confirm email" }));
+    expect(await screen.findByRole("link", { name: "Go to Relatrix" })).toHaveAttribute("href", "/dashboard");
+    expect(calls.map((c) => c.path)).toEqual(["/auth/confirm-email", "/auth/me"]);
+    expect(useAuthStore.getState().user?.mustConfirmEmail).toBe(false);
+    expect(nav.replace).not.toHaveBeenCalled();
+  });
+
+  it("says why a link no longer works, and when it is incomplete", async () => {
+    nav.query = "token=old";
+    api(() => fail(400, "BAD_REQUEST", "This link has expired"));
+    const { unmount } = page();
+    fireEvent.click(screen.getByRole("button", { name: "Confirm email" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("This link has expired");
+    unmount();
+    nav.query = "";
+    page();
+    expect(screen.getByRole("heading", { name: "This link is incomplete" })).toBeInTheDocument();
+  });
+});
+
+it("sign-up links to the privacy policy, and keeps the form", () => {
+  renderUi(<SignUpPage />);
+  const link = screen.getByRole("link", { name: "privacy policy" });
+  expect(link).toHaveAttribute("href", "/privacy");
+  expect(link).toHaveAttribute("target", "_blank");
 });

@@ -3,7 +3,7 @@ import type { AuthSession, Column, DbConnection, GenerationJob, Relationship, Sc
 const now = "2026-04-30T00:00:00.000Z";
 
 export const session = (overrides: Partial<AuthSession> = {}): AuthSession => ({
-  user: { id: "u1", email: "ada@example.com", name: "Ada", avatarUrl: null, createdAt: now, updatedAt: now },
+  user: { id: "u1", email: "ada@example.com", name: "Ada", avatarUrl: null, mustConfirmEmail: false, pendingEmail: null, createdAt: now, updatedAt: now },
   token: "access-1",
   refreshToken: "refresh-1",
   expiresAt: new Date(Date.now() + 900_000).toISOString(),

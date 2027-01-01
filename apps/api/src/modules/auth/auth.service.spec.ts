@@ -17,6 +17,8 @@ const user: UserRow = {
   name: 'Ada',
   passwordHash: bcrypt.hashSync(PASSWORD, 4),
   avatarUrl: null,
+  emailVerifiedAt: new Date(0),
+  pendingEmail: null,
   tokenVersion: 3,
   createdAt: new Date(0),
   updatedAt: new Date(0),
@@ -43,6 +45,7 @@ function setup(dbResults?: unknown[]) {
     findById: jest.fn().mockResolvedValue(user),
     create: jest.fn().mockResolvedValue(user),
     update: jest.fn().mockResolvedValue(user),
+    confirmEmail: jest.fn().mockResolvedValue(true),
     setPassword: jest.fn().mockResolvedValue({ ...user, tokenVersion: 4 }),
   };
   const redis = {
@@ -51,7 +54,7 @@ function setup(dbResults?: unknown[]) {
     revokeRefreshToken: jest.fn(),
     blacklistToken: jest.fn(),
   };
-  const email = { sendWelcome: jest.fn(), sendPasswordReset: jest.fn() };
+  const email = { canSend: true, sendConfirmation: jest.fn(), sendPasswordReset: jest.fn() };
   const integrations = { mailServer: jest.fn().mockResolvedValue(undefined) };
   const jwt = new JwtService({ secret: env.JWT_SECRET, signOptions: { expiresIn: '15m' } });
   const db = fakeDb(dbResults);
@@ -88,19 +91,19 @@ describe('AuthService', () => {
     it('never returns the password hash or token version', async () => {
       const { service } = setup();
       const session = await service.signIn({ email: user.email, password: PASSWORD });
-      expect(Object.keys(session.user).sort()).toEqual(['avatarUrl', 'createdAt', 'email', 'id', 'name', 'updatedAt']);
+      expect(Object.keys(session.user).sort()).toEqual(['avatarUrl', 'createdAt', 'email', 'id', 'mustConfirmEmail', 'name', 'pendingEmail', 'updatedAt']);
     });
   });
 
   describe('signUp', () => {
-    it('stores a bcrypt hash and welcomes the user', async () => {
+    it('stores a bcrypt hash and sends a link to confirm the address', async () => {
       const { service, users, email } = setup();
       users.findByEmail.mockResolvedValue(null);
       await service.signUp({ email: user.email, name: 'Ada', password: PASSWORD });
       const { passwordHash } = users.create.mock.calls[0][0];
       expect(passwordHash).not.toContain(PASSWORD);
       expect(bcrypt.compareSync(PASSWORD, passwordHash)).toBe(true);
-      expect(email.sendWelcome).toHaveBeenCalledWith(user.email, 'Ada');
+      expect(email.sendConfirmation).toHaveBeenCalledWith(user.email, expect.any(String), 'Ada', true);
     });
 
     it('refuses an email that is taken', async () => {
@@ -245,11 +248,77 @@ describe('AuthService', () => {
     });
 
     it('lets users keep their own email but not take another', async () => {
-      const { service, users } = setup();
-      await expect(service.updateMe('u1', { email: user.email })).resolves.toBeDefined();
+      const { service, users, email } = setup();
+      await expect(service.updateMe('u1', { email: user.email.toUpperCase() })).resolves.toBeDefined();
+      expect(users.update).toHaveBeenLastCalledWith('u1', { pendingEmail: null });
+      expect(email.sendConfirmation).not.toHaveBeenCalled();
       users.findByEmail.mockResolvedValue({ ...user, id: 'u2' });
-      await expect(service.updateMe('u1', { email: user.email })).rejects.toMatchObject({ status: 409 });
+      await expect(service.updateMe('u1', { email: 'bob@example.com' })).rejects.toMatchObject({ status: 409 });
     });
+
+    it('keeps the old email until the new one is confirmed', async () => {
+      const { service, users, email } = setup();
+      users.findByEmail.mockResolvedValue(null);
+      await service.updateMe('u1', { email: 'New@Example.com' });
+      expect(users.update).toHaveBeenLastCalledWith('u1', { pendingEmail: 'new@example.com' });
+      expect(email.sendConfirmation).toHaveBeenCalledWith('new@example.com', expect.any(String), 'Ada', false);
+    });
+
+    it('changes it at once on a server that sends no email', async () => {
+      const { service, users, email } = setup();
+      email.canSend = false;
+      users.findByEmail.mockResolvedValue(null);
+      await service.updateMe('u1', { email: 'new@example.com' });
+      expect(users.update).toHaveBeenLastCalledWith('u1', { email: 'new@example.com', emailVerifiedAt: null, pendingEmail: null });
+      expect(email.sendConfirmation).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('confirming an email', () => {
+    it('takes the token that was sent, for that address only', async () => {
+      const { service, users, email } = setup();
+      users.findById.mockResolvedValue({ ...user, emailVerifiedAt: null });
+      await service.resendConfirmation('u1');
+      const [address, token] = email.sendConfirmation.mock.calls[0];
+      expect(address).toBe(user.email);
+      await service.confirmEmail({ token });
+      expect(users.confirmEmail).toHaveBeenCalledWith('u1', user.email);
+    });
+
+    it('sends again to the address that waits, and to nobody when none does', async () => {
+      const { service, users, email } = setup();
+      await service.resendConfirmation('u1');
+      expect(email.sendConfirmation).not.toHaveBeenCalled();
+      users.findById.mockResolvedValue({ ...user, pendingEmail: 'new@example.com' });
+      await service.resendConfirmation('u1');
+      expect(email.sendConfirmation).toHaveBeenCalledWith('new@example.com', expect.any(String), 'Ada', false);
+    });
+
+    it('refuses garbage, an expired or foreign token, and the tokens of a session', async () => {
+      const { service, users, jwt } = setup();
+      const claims = { sub: 'u1', email: user.email, type: 'confirm-email' };
+      const session = await service.signIn({ email: user.email, password: PASSWORD });
+      const tokens = ['garbage', jwt.sign(claims, { expiresIn: -1 }), new JwtService({ secret: 'another secret' }).sign(claims), session.token, session.refreshToken];
+      for (const token of tokens) await expect(service.confirmEmail({ token })).rejects.toMatchObject({ status: 400 });
+      expect(users.confirmEmail).not.toHaveBeenCalled();
+    });
+
+    it('says so when the address is no longer theirs, or someone took it', async () => {
+      const { service, users, jwt } = setup();
+      const token = jwt.sign({ sub: 'u1', email: 'new@example.com', type: 'confirm-email' });
+      users.confirmEmail.mockResolvedValueOnce(false);
+      await expect(service.confirmEmail({ token })).rejects.toMatchObject({ status: 400 });
+      users.confirmEmail.mockRejectedValueOnce(Object.assign(new Error('duplicate key value'), { code: '23505' }));
+      await expect(service.confirmEmail({ token })).rejects.toMatchObject({ status: 409 });
+    });
+  });
+
+  it('checks a password', async () => {
+    const { service, users } = setup();
+    await expect(service.checkPassword('u1', PASSWORD)).resolves.toBe(true);
+    await expect(service.checkPassword('u1', 'nope')).resolves.toBe(false);
+    users.findById.mockResolvedValue(null);
+    await expect(service.checkPassword('u1', PASSWORD)).resolves.toBe(false);
   });
 
   describe('forgotPassword', () => {

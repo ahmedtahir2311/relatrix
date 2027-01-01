@@ -18,10 +18,11 @@ import { IntegrationsService } from '../integrations';
 import { UsersService, toUser } from '../users';
 import { EmailService } from '../../integrations/email/email.service';
 import { env } from '../../config/env';
-import type { JwtPayload, RefreshTokenPayload } from '../../common/auth/auth.types';
+import type { ConfirmEmailPayload, JwtPayload, RefreshTokenPayload } from '../../common/auth/auth.types';
 import type { User as UserRow } from '../../database/schema';
 import {
   type ChangePasswordDto,
+  type ConfirmEmailDto,
   type ForgotPasswordDto,
   type RefreshTokenDto,
   type ResetPasswordDto,
@@ -34,6 +35,8 @@ import {
 
 const BCRYPT_ROUNDS = 12;
 const RESET_TOKEN_EXPIRES_MINUTES = 60;
+const CONFIRM_TOKEN_EXPIRES = '24h';
+const BAD_CONFIRM_LINK = 'This link has expired, or a newer one took its place. Ask for a new one on your account page.';
 
 /**
  * Two requests can both find an email free; the unique index stops the second
@@ -69,10 +72,46 @@ export class AuthService {
       .create({ email: dto.email, name: dto.name, passwordHash })
       .catch(rethrowTaken('An account with this email already exists'));
 
-    // Not awaited: the answer shouldn't wait for the mail server
-    void this.email.sendWelcome(user.email, user.name);
+    this.sendConfirmation(user, user.email);
 
     return this.startSession(user);
+  }
+
+  // ── Confirming an email address ────────────────────────────────────────────
+
+  /**
+   * The link only shows that whoever has it can read that address, so it
+   * doesn't sign anyone in, and opening it twice does no harm.
+   */
+  async confirmEmail(dto: ConfirmEmailDto): Promise<void> {
+    let payload: ConfirmEmailPayload;
+    try {
+      payload = this.jwt.verify<ConfirmEmailPayload>(dto.token);
+    } catch {
+      throw new BadRequestException(BAD_CONFIRM_LINK);
+    }
+    // Session tokens are signed with the same key
+    if (payload.type !== 'confirm-email') throw new BadRequestException(BAD_CONFIRM_LINK);
+
+    const isConfirmed = await this.users
+      .confirmEmail(payload.sub, payload.email)
+      .catch(rethrowTaken('Another account uses this email by now'));
+    if (!isConfirmed) throw new BadRequestException(BAD_CONFIRM_LINK);
+  }
+
+  async resendConfirmation(userId: string): Promise<void> {
+    const user = await this.users.findById(userId);
+    if (!user) throw new NotFoundException('User not found');
+    const email = user.pendingEmail ?? (user.emailVerifiedAt ? null : user.email);
+    if (email) this.sendConfirmation(user, email);
+  }
+
+  /** Not awaited: the answer shouldn't wait for the mail server. */
+  private sendConfirmation(user: UserRow, email: string): void {
+    if (!this.email.canSend) return;
+    const payload: ConfirmEmailPayload = { sub: user.id, email, type: 'confirm-email' };
+    const token = this.jwt.sign(payload, { expiresIn: CONFIRM_TOKEN_EXPIRES });
+    void this.email.sendConfirmation(email, token, user.name, email === user.email);
   }
 
   // ── Sign-in ────────────────────────────────────────────────────────────────
@@ -139,22 +178,37 @@ export class AuthService {
   }
 
   async updateMe(userId: string, dto: UpdateProfileDto): Promise<User> {
-    if (dto.email) {
-      const existing = await this.users.findByEmail(dto.email);
-      if (existing && existing.id !== userId) {
-        throw new ConflictException('This email is already taken');
-      }
+    const user = await this.users.findById(userId);
+    if (!user) throw new NotFoundException('User not found');
+
+    const email = dto.email?.toLowerCase();
+    const isNewEmail = email !== undefined && email !== user.email;
+    if (isNewEmail && (await this.users.findByEmail(email))) {
+      throw new ConflictException('This email is already taken');
     }
 
     const updated = await this.users
       .update(userId, {
         ...(dto.name && { name: dto.name }),
-        ...(dto.email && { email: dto.email }),
+        ...(email && this.emailChange(email, isNewEmail)),
         ...(dto.avatarUrl !== undefined && { avatarUrl: dto.avatarUrl }),
       })
       .catch(rethrowTaken('This email is already taken'));
 
+    if (isNewEmail) this.sendConfirmation(updated, email);
     return toUser(updated);
+  }
+
+  /** Asking for the address they have already takes back a change that waits. */
+  private emailChange(email: string, isNew: boolean): Partial<UserRow> {
+    if (!isNew) return { pendingEmail: null };
+    return this.email.canSend ? { pendingEmail: email } : { email, emailVerifiedAt: null, pendingEmail: null };
+  }
+
+  /** For what a stolen session must not be able to do. */
+  async checkPassword(userId: string, password: string): Promise<boolean> {
+    const user = await this.users.findById(userId);
+    return user !== null && bcrypt.compare(password, user.passwordHash);
   }
 
   // ── Forgot password ────────────────────────────────────────────────────────

@@ -3,7 +3,7 @@
 import { http, HttpResponse } from "msw";
 import { z, type ZodType } from "zod";
 import { validateSchema } from "@/features/schemas";
-import { getMockDb, PASSWORDS, type MockUser, type MockVersion } from "./db";
+import { getMockDb, PASSWORDS, resetMockDb, type MockUser, type MockVersion } from "./db";
 import { codeFiles } from "@relatrix/engine";
 import { estimateOf, resultOf } from "./generation";
 import { assistantHandlers } from "./assistant";
@@ -29,6 +29,7 @@ import {
   updateDatabaseSchema,
   type AuthSession,
   type ChangePasswordRequest,
+  type DeleteAccountRequest,
   type ForgotPasswordRequest,
   type CodeFormat,
   type DbDialect,
@@ -46,6 +47,7 @@ import {
   type QueryResult,
   TestConnectionResult,
   type UpdateProfileRequest,
+  type User,
 } from "@relatrix/contracts";
 
 const USERS_SAMPLE = ["Ada Lovelace", "Grace Hopper", "Alan Turing"];
@@ -132,17 +134,16 @@ function compareWithConnection(schema: Schema, connectionId: string): Response |
   return ok(compareDesigns(last?.design, schema, connection.dialect));
 }
 
+/** The demo sends no email, so nobody has to confirm one. */
+function toUser(user: MockUser): User {
+  const { id, email, name, avatarUrl, createdAt } = user;
+  return { id, email, name, avatarUrl, mustConfirmEmail: false, pendingEmail: null, createdAt, updatedAt: createdAt };
+}
+
 function makeSession(user: MockUser): AuthSession {
   const expires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
   return {
-    user: {
-      id: user.id,
-      email: user.email,
-      name: user.name,
-      avatarUrl: user.avatarUrl,
-      createdAt: user.createdAt,
-      updatedAt: user.createdAt,
-    },
+    user: toUser(user),
     token: `mock_${user.id}_${Date.now()}`,
     refreshToken: `mock_refresh_${user.id}_${Date.now()}`,
     expiresAt: expires,
@@ -209,14 +210,7 @@ export const handlers = [
     const userId = userIdOf(token);
     const found = getMockDb().users.find((u) => u.id === userId);
     if (!found) return fail("UNAUTHENTICATED", "Session not found", 401);
-    return ok({
-      id: found.id,
-      email: found.email,
-      name: found.name,
-      avatarUrl: found.avatarUrl,
-      createdAt: found.createdAt,
-      updatedAt: found.createdAt,
-    });
+    return ok(toUser(found));
   }),
 
   http.patch("/api/auth/me", async ({ request }) => {
@@ -235,14 +229,7 @@ export const handlers = [
     }
     if (body.name) found.name = body.name;
     if (body.avatarUrl !== undefined) found.avatarUrl = body.avatarUrl;
-    return ok({
-      id: found.id,
-      email: found.email,
-      name: found.name,
-      avatarUrl: found.avatarUrl,
-      createdAt: found.createdAt,
-      updatedAt: found.createdAt,
-    });
+    return ok(toUser(found));
   }),
 
   http.post("/api/auth/change-password", async ({ request }) => {
@@ -262,6 +249,20 @@ export const handlers = [
     PASSWORDS.set(found.id, body.newPassword);
     // Like the API: other sessions end, this tab gets a new one
     return ok(makeSession(found));
+  }),
+
+  http.post("/api/auth/confirm-email", () => fail("BAD_REQUEST", "The demo sends no email, so there is nothing to confirm", 400)),
+  http.post("/api/auth/confirm-email/resend", () => ok({ ok: true })),
+
+  http.post("/api/account/delete", async ({ request }) => {
+    const userId = userIdOf((request.headers.get("authorization") ?? "").slice(7));
+    const found = getMockDb().users.find((u) => u.id === userId);
+    if (!found) return fail("UNAUTHENTICATED", "Session not found", 401);
+    const body = (await request.json()) as DeleteAccountRequest;
+    if (!isPasswordOf(found, body.password)) return fail("BAD_REQUEST", "This is not your password", 400);
+    // All accounts of the demo share its data, so this is the same as starting over
+    resetMockDb();
+    return ok({ ok: true });
   }),
 
   http.post("/api/auth/forgot-password", async ({ request }) => {

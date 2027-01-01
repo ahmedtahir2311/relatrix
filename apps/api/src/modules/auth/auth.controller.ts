@@ -20,6 +20,7 @@ import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { AuthenticatedUser } from '../../common/auth/auth.types';
 import {
   changePasswordSchema,
+  confirmEmailSchema,
   forgotPasswordSchema,
   refreshTokenSchema,
   resetPasswordSchema,
@@ -27,6 +28,7 @@ import {
   signUpSchema,
   updateProfileSchema,
   type ChangePasswordDto,
+  type ConfirmEmailDto,
   type ForgotPasswordDto,
   type RefreshTokenDto,
   type ResetPasswordDto,
@@ -87,6 +89,17 @@ export class AuthController {
     return { ok: true };
   }
 
+  // Public: the link may be opened on a device that isn't signed in
+  @Public()
+  @Throttle({ auth: { ttl: 60_000, limit: 10 } })
+  @Post('confirm-email')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Confirm an email address with the token from the email' })
+  async confirmEmail(@Body(new ZodValidationPipe(confirmEmailSchema)) dto: ConfirmEmailDto): Promise<OkResponse> {
+    await this.authService.confirmEmail(dto);
+    return { ok: true };
+  }
+
   @Public()
   @Throttle({ auth: { ttl: 60_000, limit: 30 } })
   @Post('refresh')
@@ -114,7 +127,19 @@ export class AuthController {
     return this.authService.getMe(user.id);
   }
 
+  @Post('confirm-email/resend')
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth('access-token')
+  @Throttle({ auth: { ttl: 60_000, limit: 3 } })
+  @ApiOperation({ summary: 'Send the confirmation email again' })
+  async resendConfirmation(@CurrentUser() user: AuthenticatedUser): Promise<OkResponse> {
+    await this.authService.resendConfirmation(user.id);
+    return { ok: true };
+  }
+
+  // A new email gets a link sent to it, so few a minute
   @Patch('me')
+  @Throttle({ auth: { ttl: 60_000, limit: 10 } })
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Update the current user profile' })
   async updateMe(

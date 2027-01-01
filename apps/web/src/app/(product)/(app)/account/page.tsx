@@ -9,7 +9,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { useChangePassword, useSignOut, useUpdateProfile } from "@/features/auth";
+import { DeleteAccount, useChangePassword, useSignOut, useUpdateProfile } from "@/features/auth";
 import { useAuthStore } from "@/stores/auth.store";
 import { focusFirstError } from "@/lib/focus-first-error";
 import { initialsOf } from "@/lib/utils";
@@ -84,8 +84,16 @@ export default function AccountSettingsPage(): React.ReactElement {
     }
     setProfileErrors({});
     try {
-      await updateProfile.mutateAsync(result.data);
-      toast.success("Profile updated");
+      // Only what changed: sending the address they have takes back a change that waits
+      const updated = await updateProfile.mutateAsync({
+        ...(name !== user?.name && { name: result.data.name }),
+        ...(email !== user?.email && { email: result.data.email }),
+      });
+      if (email !== user?.email && updated.pendingEmail) {
+        // The form shows the address that counts until then
+        setEmail(updated.email);
+        toast.success("Check your email", { description: `To change your address, open the link we sent to ${updated.pendingEmail}.` });
+      } else toast.success("Profile updated");
     } catch (err) {
       const message = (err as { message?: string })?.message ?? "Could not update profile";
       const lc = message.toLowerCase();
@@ -233,11 +241,8 @@ export default function AccountSettingsPage(): React.ReactElement {
         </Section>
 
         {/* Danger zone */}
-        <Section icon={<Trash2 className="h-4 w-4" />} title="Delete account" description="Not available yet.">
-          <p className="text-[13px] text-pretty text-muted-foreground">
-            Deleting your account from here isn’t available yet. When it is, it will permanently
-            remove your account and all its schemas, connections, and jobs.
-          </p>
+        <Section icon={<Trash2 className="h-4 w-4" />} title="Delete account" description="Removes your account and everything in it, for good.">
+          <DeleteAccount />
         </Section>
       </div>
     </div>

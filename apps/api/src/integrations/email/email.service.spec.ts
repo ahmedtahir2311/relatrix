@@ -37,9 +37,17 @@ describe('EmailService', () => {
 
     it('escapes the name in HTML', async () => {
       const { service } = await load(false, SMTP);
-      await service.sendWelcome('a@example.com', '<img src=x>');
+      await service.sendConfirmation('a@example.com', 'tok123', '<img src=x>', true);
       expect(sendMail.mock.calls[0][0].html).toContain('Hi &lt;img src=x&gt;,');
-      expect(sendMail.mock.calls[0][0].html).toContain('https://app.example.com/dashboard');
+      expect(sendMail.mock.calls[0][0].html).toContain('https://app.example.com/confirm-email?token=tok123');
+    });
+
+    it('says what the link is for: a new account, or a new address', async () => {
+      const { service } = await load(false, SMTP);
+      expect(service.canSend).toBe(true);
+      await service.sendConfirmation('a@example.com', 'tok123', 'Ada', true);
+      await service.sendConfirmation('b@example.com', 'tok123', 'Ada', false);
+      expect(sendMail.mock.calls.map(([mail]) => mail.subject)).toEqual(['Welcome to Relatrix: confirm your email', 'Confirm your new email for Relatrix']);
     });
 
     it('logs a failure without the token, and does not throw', async () => {
@@ -55,7 +63,8 @@ describe('EmailService', () => {
     it('prints the email in development', async () => {
       const { service, output } = await load(true);
       await service.sendPasswordReset('a@example.com', 'tok123');
-      await service.sendWelcome('a@example.com', 'Ada');
+      await service.sendConfirmation('a@example.com', 'tok123', 'Ada', true);
+      expect(service.canSend).toBe(false);
       expect(output()).toContain('Email to a@example.com');
       expect(output()).toContain('/reset-password?token=tok123');
       expect(output()).toContain('Hi Ada,');

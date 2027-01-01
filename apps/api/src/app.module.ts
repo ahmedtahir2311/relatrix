@@ -9,6 +9,7 @@ import { RedisService } from './redis/redis.service';
 import { parseRedisConnection } from './redis/redis-connection';
 import { HealthModule } from './modules/health/health.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { AccountModule } from './modules/account/account.module';
 import { SchemasModule } from './modules/schemas/schemas.module';
 import { ConnectionsModule } from './modules/connections/connections.module';
 import { GenerationModule } from './modules/generation';
@@ -31,7 +32,7 @@ import { env, isDev } from './config/env';
       pinoHttp: {
         level: env.LOG_LEVEL,
         transport: isDev ? { target: 'pino-pretty', options: { colorize: true } } : undefined,
-        redact: ['req.headers.authorization', 'req.body.password', 'req.body.currentPassword'],
+        redact: ['req.headers.authorization', 'req.body.password', 'req.body.currentPassword', 'req.body.token'],
         serializers: {
           req: (req) => ({ method: req.method, url: req.url, id: req.id }),
           res: (res) => ({ statusCode: res.statusCode }),
@@ -47,6 +48,7 @@ import { env, isDev } from './config/env';
     RedisModule,
     HealthModule,
     AuthModule,
+    AccountModule,
     SchemasModule,
     ConnectionsModule,
     GenerationModule,

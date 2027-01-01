@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useAuthStore } from "@/stores/auth.store";
 import { SchemaIllustration } from "./_components/schema-illustration";
 import { VERSION } from "@/lib/site";
@@ -18,6 +18,7 @@ function Wordmark(): React.ReactElement {
 
 export default function AuthLayout({ children }: { children: React.ReactNode }): React.ReactElement {
   const router = useRouter();
+  const pathname = usePathname();
   const hydrated = useAuthStore((s) => s.hydrated);
   const user = useAuthStore((s) => s.user);
   const hydrate = useAuthStore((s) => s.hydrate);
@@ -27,8 +28,9 @@ export default function AuthLayout({ children }: { children: React.ReactNode }):
   }, [hydrated, hydrate]);
 
   useEffect(() => {
-    if (hydrated && user) router.replace("/dashboard");
-  }, [hydrated, user, router]);
+    // That link is opened by people who are signed in, too
+    if (hydrated && user && pathname !== "/confirm-email") router.replace("/dashboard");
+  }, [hydrated, user, router, pathname]);
 
   return (
     // The body doesn't scroll, so this does: short phones and zoomed text need it

@@ -11,6 +11,7 @@ import {
   type PaginationQueryDto,
 } from '@relatrix/contracts';
 import { AuthenticatedUser } from '../../common/auth/auth.types';
+import { ConfirmedEmail } from '../../common/auth/confirmed-email.decorator';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { Paginated } from '../../common/paginated';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
@@ -30,6 +31,7 @@ export class AccessKeysController {
   }
 
   @Post()
+  @ConfirmedEmail()
   @ApiOperation({ summary: 'Make a key. It is shown in this answer only' })
   async create(@CurrentUser() user: AuthenticatedUser, @Body(new ZodValidationPipe(createAccessKeySchema)) dto: CreateAccessKeyDto): Promise<CreatedAccessKey> {
     const { key, view } = await this.keys.create(user.id, dto);

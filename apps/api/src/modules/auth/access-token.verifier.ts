@@ -1,7 +1,7 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { RedisService } from '../../redis/redis.service';
-import { UsersService } from '../users';
+import { UsersService, mustConfirmEmail } from '../users';
 import type { AuthenticatedUser, JwtPayload } from '../../common/auth/auth.types';
 
 /**
@@ -50,6 +50,6 @@ export class AccessTokenVerifier {
       throw new UnauthorizedException('Session has ended, sign in again');
     }
 
-    return { id: user.id, email: user.email, name: user.name, jti: payload.jti, rtjti: payload.rtjti };
+    return { id: user.id, email: user.email, name: user.name, mustConfirmEmail: mustConfirmEmail(user), jti: payload.jti, rtjti: payload.rtjti };
   }
 }

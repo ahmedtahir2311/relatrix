@@ -11,7 +11,7 @@ export function OpenSourceNote(): React.ReactElement {
       <Reveal className="lg:col-span-6">
         <h2 className="mk-display max-w-[13ch] text-[clamp(2.4rem,4.6vw,4.25rem)]">Open source, <em>open to you</em></h2>
         <p className="mt-5 max-w-[50ch] text-lg text-pretty text-muted-foreground">
-          Relatrix is free under the Apache 2.0 license, and every feature is in the repository. Read it, change it, and run it where you like.
+          Relatrix is free under the MIT license, and every feature is in the repository. Read it, change it, and run it where you like.
         </p>
         <p className="mt-4 max-w-[50ch] text-lg text-pretty">
           Collaborators are welcome. Fix a bug, suggest a feature, improve the docs, or send us a schema that breaks it.

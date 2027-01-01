@@ -44,7 +44,7 @@ describe('integrations', () => {
   const refusal = async (url: string, status = 400) => (await user.put('/integrations/sandbox', { url }).expect(status)).body.error.message as string;
 
   it('starts empty, and says what the server has without saying to what', async () => {
-    expect(await list()).toEqual({ ai: null, sandbox: null, email: null, errors: null, server: { sandbox: true, email: false, errorTracking: false } });
+    expect(await list()).toEqual({ ai: null, sandbox: null, email: null, errors: null, server: { sandbox: true, email: true, errorTracking: false } });
   });
 
   it('needs a session', async () => {

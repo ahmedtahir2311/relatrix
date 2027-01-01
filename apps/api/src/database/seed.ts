@@ -37,7 +37,7 @@ async function seed() {
   const passwordHash = await bcrypt.hash('demo1234', 12);
   const [user] = await db
     .insert(schema.users)
-    .values({ email: 'demo@relatrix.dev', name: 'Demo User', passwordHash })
+    .values({ email: 'demo@relatrix.dev', name: 'Demo User', passwordHash, emailVerifiedAt: new Date() })
     .returning();
   console.log(`  ✓ User created → ${user.email}`);
 

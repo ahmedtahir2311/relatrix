@@ -25,7 +25,7 @@ describe('AccessTokenVerifier', () => {
   it('accepts a current access token', async () => {
     const { verifier } = makeVerifier();
     await expect(verifier.validatePayload(access)).resolves.toEqual({
-      id: 'u1', email: 'a@example.com', name: 'A', jti: 'j1', rtjti: 'r1',
+      id: 'u1', email: 'a@example.com', name: 'A', mustConfirmEmail: false, jti: 'j1', rtjti: 'r1',
     });
   });
 

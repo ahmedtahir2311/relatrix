@@ -105,6 +105,11 @@ export function saveMockDb(): void {
   }
 }
 
+/** The sample data as it was at first. */
+export function resetMockDb(): void {
+  window.__relatrixMockDb = fresh();
+}
+
 /** Another tab changed something: read it again on the next request. */
 export function forgetMockDb(): void {
   delete window.__relatrixMockDb;

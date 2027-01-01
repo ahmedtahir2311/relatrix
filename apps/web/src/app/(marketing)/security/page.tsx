@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Closing, Line, PageOpening, Reveal, SafePath } from "@/features/marketing";
+import { Closing, PageOpening, PointSections, SafePath } from "@/features/marketing";
 
 export const metadata: Metadata = {
   title: "Security",
@@ -31,6 +31,8 @@ const SECTIONS = [
     points: [
       "Your password is stored as a hash, not as text.",
       "Changing it signs out every other session.",
+      "We ask you to confirm your email, so that nobody connects or shares anything in your name.",
+      "You can delete your account yourself. Your designs, files and saved connections go with it, at once.",
       "Your schemas, jobs and connections are visible to your account only. A design you share by link can be opened with that link until you switch it off.",
     ],
   },
@@ -67,19 +69,7 @@ export default function SecurityPage(): React.ReactElement {
         Relatrix can hold the keys to your databases. This is how it treats them, in plain words.
       </PageOpening>
       <SafePath />
-      <div className="mx-auto max-w-[1440px] px-(--gutter) py-(--section)">
-        {SECTIONS.map((s) => (
-          <section key={s.title} className="relative grid gap-x-10 gap-y-6 py-12 lg:grid-cols-12 lg:py-16">
-            <Line className="absolute inset-x-0 top-0" />
-            <Reveal className="lg:col-span-5">
-              <h2 className="mk-display max-w-[14ch] text-[clamp(2rem,3.2vw,3rem)]">{s.title}</h2>
-            </Reveal>
-            <ul className="space-y-5 lg:col-span-6 lg:col-start-7">
-              {s.points.map((p, i) => <li key={p} className="max-w-[58ch] text-lg text-pretty text-foreground/85"><Reveal order={i}>{p}</Reveal></li>)}
-            </ul>
-          </section>
-        ))}
-      </div>
+      <PointSections sections={SECTIONS} />
       <Closing />
     </>
   );

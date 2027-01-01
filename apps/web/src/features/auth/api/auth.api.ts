@@ -2,8 +2,11 @@ import type {
   ApiResponse,
   AuthSession,
   ChangePasswordRequest,
+  ConfirmEmailRequest,
+  DeleteAccountRequest,
   ForgotPasswordRequest,
   ForgotPasswordResponse,
+  OkResponse,
   ResetPasswordRequest,
   SignInRequest,
   SignUpRequest,
@@ -43,6 +46,22 @@ export async function resetPassword(
   body: ResetPasswordRequest,
 ): Promise<ApiResponse<{ ok: true }>> {
   const res = await apiClient.post("/auth/reset-password", body);
+  return res.data;
+}
+
+export async function confirmEmail(body: ConfirmEmailRequest): Promise<ApiResponse<OkResponse>> {
+  const res = await apiClient.post("/auth/confirm-email", body);
+  return res.data;
+}
+
+export async function resendConfirmation(): Promise<ApiResponse<OkResponse>> {
+  const res = await apiClient.post("/auth/confirm-email/resend");
+  return res.data;
+}
+
+export async function deleteAccount(body: DeleteAccountRequest): Promise<ApiResponse<OkResponse>> {
+  // It waits until every generated file is gone
+  const res = await apiClient.post("/account/delete", body, { timeout: 120_000 });
   return res.data;
 }
 
