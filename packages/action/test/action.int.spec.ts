@@ -7,8 +7,10 @@ import { connect } from '@relatrix/cli/database';
 // Runs the bundled file as GitHub does: on its own, with no node_modules near it
 const base = process.env.TEST_DATABASE_URL ?? 'postgresql://postgres:password@localhost:5432/relatrix_test';
 const mysql = process.env.TEST_MYSQL_URL;
-// A place of its own in each, since other suites run at the same time
-const urls = [`${base}${base.includes('?') ? '&' : '?'}options=-csearch_path%3Drelatrix_action`, ...(mysql ? [new URL('/relatrix_action', mysql).href] : [])];
+const at = (url: string, path: string) => Object.assign(new URL(url), { pathname: path }).href;
+// A database of its own on each, since the API's and the CLI's suites run at the same time
+const servers = [at(base, '/postgres'), ...(mysql ? [mysql] : [])];
+const urls = servers.map((s) => at(s, '/relatrix_action'));
 
 const folder = mkdtempSync(join(tmpdir(), 'relatrix-action-'));
 copyFileSync(join(__dirname, '../dist/index.js'), join(folder, 'index.js'));
@@ -20,12 +22,13 @@ const act = (env: Record<string, string>) => {
 
 describe('the bundled action', () => {
   beforeAll(async () => {
-    const run = async (url: string, sql: string) => {
-      const db = await connect(new URL(url));
-      await db.run(sql).finally(() => db.close());
-    };
-    await run(base, 'DROP SCHEMA IF EXISTS relatrix_action CASCADE; CREATE SCHEMA relatrix_action');
-    if (mysql) await run(mysql, 'DROP DATABASE IF EXISTS relatrix_action; CREATE DATABASE relatrix_action');
+    for (const server of servers) {
+      const db = await connect(new URL(server));
+      // One at a time: PostgreSQL makes no database inside a script of several statements
+      await db.run('DROP DATABASE IF EXISTS relatrix_action');
+      await db.run('CREATE DATABASE relatrix_action');
+      await db.close();
+    }
   });
 
   it.each(urls.map((u) => [new URL(u).protocol, u]))('fills %s, twice', (_, url) => {

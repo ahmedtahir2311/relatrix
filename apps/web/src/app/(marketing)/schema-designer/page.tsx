@@ -14,7 +14,7 @@ const DETAILS = [
 const MORE = [
   { title: "Start from a sentence", text: "With your own AI key, describe the app and look over a draft of its tables. You can also ask what a design is missing." },
   { title: "Start from what you have", text: "Import a live database, or a Prisma, Drizzle or SQL file." },
-  { title: "Every version is kept", text: "Save the design under a name, see what changed since, and go back to it." },
+  { title: "Versions to go back to", text: "Save the design under a name, see what changed since, and go back to it. The newest 50 are kept." },
 ];
 
 export default function SchemaDesignerPage(): React.ReactElement {

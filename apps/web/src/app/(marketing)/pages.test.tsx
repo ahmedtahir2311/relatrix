@@ -13,7 +13,6 @@ import SchemaDesignerPage, { metadata as schemaDesigner } from "./schema-designe
 import CodingAssistantsPage, { metadata as codingAssistants } from "./coding-assistants/page";
 import FeaturesPage, { metadata as features } from "./features/page";
 import ImportExportPage, { metadata as importExport } from "./import-export/page";
-import OpenSourcePage, { metadata as openSource } from "./open-source/page";
 import SelfHostingPage, { metadata as selfHosting } from "./self-hosting/page";
 import SecurityPage, { metadata as security } from "./security/page";
 import TeamsPage, { metadata as teams } from "./teams/page";
@@ -32,7 +31,6 @@ const PAGES = [
   { path: "/coding-assistants", Page: CodingAssistantsPage, metadata: codingAssistants },
   { path: "/examples", Page: ExamplesPage, metadata: examples },
   { path: "/teams", Page: TeamsPage, metadata: teams },
-  { path: "/open-source", Page: OpenSourcePage, metadata: openSource },
   { path: "/self-hosting", Page: SelfHostingPage, metadata: selfHosting },
   { path: "/security", Page: SecurityPage, metadata: security },
 ];

@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/stores/auth.store";
 import { SchemaIllustration } from "./_components/schema-illustration";
+import { VERSION } from "@/lib/site";
 
 function Wordmark(): React.ReactElement {
   return (
@@ -38,7 +39,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }):
           <SchemaIllustration />
           <div className="space-y-3">
             <p className="text-3xl leading-tight font-semibold tracking-tight text-balance">
-              Model relational schemas. Seed real data.
+              Design your database. Fill it with data that fits.
             </p>
             <p className="max-w-md text-sm leading-relaxed text-pretty text-muted-foreground">
               Visually design your tables, define relationships, and generate
@@ -47,7 +48,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }):
             </p>
           </div>
         </div>
-        <p className="text-xs text-muted-foreground">v0.1 · Preview build</p>
+        <p className="text-xs text-muted-foreground">v{VERSION}</p>
       </div>
 
       <main className="flex flex-col items-center justify-center gap-10 px-6 py-10">

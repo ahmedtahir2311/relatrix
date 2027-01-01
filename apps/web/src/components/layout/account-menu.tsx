@@ -16,6 +16,7 @@ import { useSignOut } from "@/features/auth";
 import { useAuthStore } from "@/stores/auth.store";
 import { useUiStore } from "@/stores/ui.store";
 import { cn, initialsOf } from "@/lib/utils";
+import { VERSION } from "@/lib/site";
 
 /** Everything about the person rather than their work, at the foot of the sidebar. */
 export function AccountMenu({ compact = false, onNavigate }: { compact?: boolean; onNavigate?: () => void }): React.ReactElement {
@@ -79,7 +80,7 @@ export function AccountMenu({ compact = false, onNavigate }: { compact?: boolean
           <LogOut aria-hidden="true" />
           {signOut.isPending ? "Signing out…" : "Sign out"}
         </DropdownMenuItem>
-        <p className="px-2 pt-2 pb-1 text-xs text-muted-foreground">v0.1, preview build</p>
+        <p className="px-2 pt-2 pb-1 text-xs text-muted-foreground">Relatrix v{VERSION}</p>
       </DropdownMenuContent>
     </DropdownMenu>
   );

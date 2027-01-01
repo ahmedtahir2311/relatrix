@@ -6,15 +6,17 @@ import { connect, type Database } from '../src/database';
 import { main } from '../src/main';
 import { seed } from '../src/seed';
 
-// Needs a PostgreSQL, and TEST_MYSQL_URL for MySQL. Works in a database, or a
-// schema, of its own.
+// Needs a PostgreSQL, and TEST_MYSQL_URL for MySQL. It makes databases of its
+// own: the API's and the action's suites run at the same time, in theirs.
 const base = process.env.TEST_DATABASE_URL ?? 'postgresql://postgres:password@localhost:5432/relatrix_test';
+const mysql = process.env.TEST_MYSQL_URL;
+const at = (url: string, path: string) => Object.assign(new URL(url), { pathname: path }).href;
 const urls = [
-  ['postgresql', `${base}${base.includes('?') ? '&' : '?'}options=-csearch_path%3Drelatrix_cli`],
-  ...(process.env.TEST_MYSQL_URL ? [['mysql', process.env.TEST_MYSQL_URL]] : []),
+  ['postgresql', at(base, '/relatrix_cli'), at(base, '/postgres')],
+  ...(mysql ? [['mysql', at(mysql, '/relatrix_cli'), mysql]] : []),
 ];
 
-describe.each(urls)('relatrix on %s', (dialect, url) => {
+describe.each(urls)('relatrix on %s', (_, url, server) => {
   let db: Database;
   const lines: string[] = [];
   const io = { env: { DATABASE_URL: url }, out: (t: string) => lines.push(t), err: (t: string) => lines.push(t), connect };
@@ -32,14 +34,14 @@ describe.each(urls)('relatrix on %s', (dialect, url) => {
   }));
 
   beforeAll(async () => {
-    if (dialect === 'postgresql') {
-      const admin = await connect(new URL(base));
-      await admin.run('DROP SCHEMA IF EXISTS relatrix_cli CASCADE; CREATE SCHEMA relatrix_cli');
-      await admin.close();
-    }
+    const admin = await connect(new URL(server));
+    // One at a time: PostgreSQL makes no database inside a script of several statements
+    await admin.run('DROP DATABASE IF EXISTS relatrix_cli');
+    await admin.run('CREATE DATABASE relatrix_cli');
+    await admin.close();
     db = await connect(new URL(url));
   });
-  afterAll(() => db.close());
+  afterAll(() => db?.close());
 
   it('fills a database twice with the same rows, and its answers are right', async () => {
     const code = await main(['seed', file, '--replace'], io);

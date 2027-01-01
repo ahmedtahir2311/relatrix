@@ -14,7 +14,7 @@ const LINKS = [
   { href: "/#how", label: "How it works" },
   { href: "/features", label: "Features" },
   { href: "/examples", label: "Examples" },
-  { href: "/open-source", label: "Open source" },
+  { href: "/teams", label: "Teams" },
 ];
 /** The phone's menu has room for everything. */
 const MENU = [
@@ -28,7 +28,6 @@ const MENU = [
   { href: "/coding-assistants", label: "Coding assistants" },
   { href: "/examples", label: "Examples" },
   { href: "/teams", label: "Teams" },
-  { href: "/open-source", label: "Open source" },
   { href: "/self-hosting", label: "Run it yourself" },
   { href: "/security", label: "Security" },
 ];

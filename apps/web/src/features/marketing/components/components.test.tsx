@@ -38,12 +38,18 @@ describe("header", () => {
     expect(screen.queryByRole("link", { name: "Sign in" })).not.toBeInTheDocument();
   });
 
+  it("leads to the page for teams, and has no entry for open source", () => {
+    show(<SiteHeader />);
+    expect(screen.getByRole("link", { name: "Teams" })).toHaveAttribute("href", "/teams");
+    expect(screen.queryByRole("link", { name: "Open source" })).not.toBeInTheDocument();
+  });
+
   it("opens a menu on phones that closes with Escape or a choice", async () => {
     show(<SiteHeader />);
     const open = () => fireEvent.click(screen.getByRole("button", { name: "Open menu" }));
     open();
     const menu = screen.getByRole("dialog", { name: "Menu" });
-    expect(within(menu).getAllByRole("link").map((l) => l.textContent)).toEqual(["How it works", "All features", "Schema designer", "Import and export", "Test data", "Database changes", "Find problems", "Coding assistants", "Examples", "Teams", "Open source", "Run it yourself", "Security", "Sign in"]);
+    expect(within(menu).getAllByRole("link").map((l) => l.textContent)).toEqual(["How it works", "All features", "Schema designer", "Import and export", "Test data", "Database changes", "Find problems", "Coding assistants", "Examples", "Teams", "Run it yourself", "Security", "Sign in"]);
     fireEvent.keyDown(menu, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     open();
@@ -195,8 +201,9 @@ it("page opening: splits the heading into words, and still reads as one", () => 
   expect(screen.queryByRole("link")).toBeNull();
 });
 
-it("footer: links to the code and to sponsoring", () => {
+it("footer: links to the code and to how to help, and asks for no money", () => {
   show(<SiteFooter />);
   expect(screen.getByRole("link", { name: "GitHub" })).toHaveAttribute("href", "https://github.com/ahmedtahir2311/relatrix");
-  expect(screen.getByRole("link", { name: "Sponsor" })).toHaveAttribute("href", "https://github.com/sponsors/ahmedtahir2311");
+  expect(screen.getByRole("link", { name: "Contribute" })).toHaveAttribute("href", "https://github.com/ahmedtahir2311/relatrix/blob/main/CONTRIBUTING.md");
+  expect(document.body).not.toHaveTextContent(/sponsor|version 1|license/i);
 });

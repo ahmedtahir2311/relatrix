@@ -11,7 +11,7 @@
 <p align="center">
   <a href="https://github.com/ahmedtahir2311/relatrix/actions/workflows/ci.yml"><img src="https://github.com/ahmedtahir2311/relatrix/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue.svg" alt="Apache 2.0 license"></a>
-  <a href="https://github.com/sponsors/ahmedtahir2311"><img src="https://img.shields.io/badge/sponsor-%E2%9D%A4-db61a2.svg" alt="Sponsor"></a>
+  <a href="#collaborate"><img src="https://img.shields.io/badge/collaborators-welcome-5b5ee6.svg" alt="Collaborators welcome"></a>
 </p>
 
 Relatrix is an open source tool for designing PostgreSQL and MySQL databases on
@@ -42,7 +42,7 @@ updating real databases safely. You run it yourself.
 - Let coding assistants propose changes over MCP, within limits you set. Nothing changes until you accept.
 - Draft a schema from a sentence, with your own AI key.
 
-Relatrix is at v0.1. Expect rough edges, and please [report them](https://github.com/ahmedtahir2311/relatrix/issues).
+This is version 1.0. If something breaks, please [report it](https://github.com/ahmedtahir2311/relatrix/issues).
 
 ## Look around without a backend
 
@@ -121,24 +121,19 @@ published yet, so for now they work inside this repository. See
 
 New to the code? Start with the [architecture overview](docs/architecture/overview.md).
 
-## Contributing
+## Collaborate
 
-Bug reports, ideas and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md)
-has the commands, the tests and what a pull request needs. The
-[roadmap](docs/plans/roadmap.md) lists what is open.
+Collaborators are welcome, whatever your level. You can:
+
+- report what breaks, or send a schema that Relatrix gets wrong
+- fix a bug: no need to ask first
+- suggest a feature, or pick one from the [roadmap](docs/plans/roadmap.md)
+- improve the docs, or the data in your language
+
+[CONTRIBUTING.md](CONTRIBUTING.md) has the commands, the tests and what a pull
+request needs. To talk an idea through, [open an issue](https://github.com/ahmedtahir2311/relatrix/issues).
 
 Found a security problem? Please don't open an issue: follow [SECURITY.md](SECURITY.md).
-
-## Sponsor
-
-Relatrix is free, and every feature is in this repository. If it saves you or
-your team time, please consider sponsoring it. Sponsorship pays for the time to
-fix bugs, review pull requests and build what is on the roadmap, and for hosting
-a public version.
-
-**[Become a sponsor on GitHub](https://github.com/sponsors/ahmedtahir2311)**
-
-Can't sponsor? A star, a bug report or telling a colleague helps too.
 
 ## License
 

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Closing, LinkRows, PageOpening, Reveal } from "@/features/marketing";
+import { CONTRIBUTING_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "All features",
@@ -36,7 +37,7 @@ const GROUPS = [
     rows: [
       { href: "/security", title: "How your data is protected", text: "What is encrypted, what is checked, and what never leaves the server." },
       { href: "/self-hosting", title: "Run it yourself", text: "On a laptop with Docker, on a server for your team, or as a demo with neither." },
-      { href: "/open-source", title: "Open source", text: "The Apache 2.0 license, the whole repository, and ways to help." },
+      { href: CONTRIBUTING_URL, title: "Work on it with us", text: "It is open source under the Apache 2.0 license. Fixes, ideas and pull requests are welcome." },
     ],
   },
 ];

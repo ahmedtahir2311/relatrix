@@ -114,7 +114,7 @@ describe('integrations', () => {
       await user.put('/integrations/email', { ...MAIL, accountPassword: user.password }).expect(200);
       const reset = jest.spyOn(t.app.get(EmailService), 'sendPasswordReset').mockResolvedValue();
       await t.call('post', '/auth/forgot-password', { body: { email: user.email } });
-      await new Promise((r) => setTimeout(r, 200));
+      for (let i = 0; i < 100 && !reset.mock.calls.length; i++) await new Promise((r) => setTimeout(r, 50));
       expect(reset).toHaveBeenCalledWith(user.email, expect.any(String), expect.objectContaining({ host: MAIL.host, password: MAIL.password }));
     });
 
@@ -135,7 +135,7 @@ describe('integrations', () => {
       send = jest.spyOn(sentry, 'sendToSentry').mockResolvedValue(200);
     });
     afterEach(() => jest.restoreAllMocks());
-    const settle = () => new Promise((r) => setTimeout(r, 200));
+    const settle = () => new Promise((r) => setTimeout(r, 500));
 
     it('saves a DSN without giving it back, and passes crashes on for this user only', async () => {
       const res = await user.put('/integrations/errors', { dsn: DSN }).expect(200);

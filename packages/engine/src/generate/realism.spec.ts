@@ -157,10 +157,11 @@ describe('other businesses', () => {
     }
   });
 
-  it('school: nobody takes a course twice', () => {
+  it('school: nobody takes a course twice, or enrolls before registering', () => {
     const { rows } = template('school', { students: 30, courses: 8, enrollments: 200 });
     expect(rows.enrollments.length).toBeGreaterThan(100);
     expect(new Set(rows.enrollments.map((e) => `${e.student_id} ${e.course_id}`)).size).toBe(rows.enrollments.length);
+    for (const e of rows.enrollments) expect(time(e.enrolled_at)).toBeGreaterThanOrEqual(time(parentOf(rows.students, e.student_id).registered_at));
   });
 });
 

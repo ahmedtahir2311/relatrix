@@ -146,9 +146,11 @@ describe('auth', () => {
 
   describe('forgotten password', () => {
     const forgot = async (email: string) => {
+      const { calls } = t.email.sendPasswordReset.mock;
+      const before = calls.length;
       const res = await t.call('post', '/auth/forgot-password', { body: { email } }).expect(200);
-      // The email goes out after the answer
-      await new Promise((r) => setTimeout(r, 100));
+      // The email goes out after the answer, and for some addresses never does
+      for (let i = 0; i < 20 && calls.length === before; i++) await new Promise((r) => setTimeout(r, 50));
       return res;
     };
     const reset = (token: string, newPassword = NEW_PASSWORD) =>

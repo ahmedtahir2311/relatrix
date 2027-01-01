@@ -153,26 +153,6 @@
 .mk-run-parts strong { font-weight: 500; font-size: 1.15em; }
 .mk-run-parts li > span { color: var(--muted-foreground); }
 
-/* ── The repository, a pile that opens ──────────────────────────────────── */
-
-.mk-box { perspective: 90em; }
-.mk-box ul { --up: clamp(0, var(--p) / 0.5, 1); display: grid; gap: 0.9em; transform-style: preserve-3d; transform: rotateX(calc((1 - var(--up)) * 52deg)) rotateZ(calc((1 - var(--up)) * -14deg)); }
-.mk-box li {
-  display: grid;
-  gap: 0.2em;
-  align-content: center;
-  height: 5.4em;
-  padding: 0 1.8em;
-  border: 1px solid rgb(230 232 238 / 0.1);
-  border-radius: 1.2em;
-  background: color-mix(in srgb, var(--primary) calc((4 - var(--i)) * 5%), var(--panel));
-  box-shadow: var(--paper-shadow);
-  /* Closed, all lie on the middle one */
-  transform: translateY(calc((1 - var(--t)) * (2 - var(--i)) * 5.6em)) translateZ(calc((1 - var(--t)) * (4 - var(--i)) * 1.6em));
-}
-.mk-box li span:first-child { font-family: var(--font-mono), monospace; font-size: 1.15em; }
-.mk-box li span:last-child { color: var(--muted-foreground); opacity: var(--t); }
-
 /* ── Held features ──────────────────────────────────────────────────────── */
 
 .mk-hold { padding-block: var(--section); }

@@ -17,7 +17,7 @@ Only test on your own installation, with your own data.
 
 ## Supported versions
 
-Relatrix is at v0.1. Fixes go to `main` only.
+Relatrix is at v1.0. Fixes go to `main` only.
 
 ## How it is protected
 

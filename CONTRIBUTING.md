@@ -46,9 +46,10 @@ Every change in behaviour needs a test. Unit tests sit beside the code
 
 ### Integration tests
 
-They need `pnpm services:up`. They create two databases, `relatrix_test` and
-`relatrix_test_target`, and empty them on every run; your own data is not
-touched. If PostgreSQL or Redis isn't on its default port, say where it is:
+They need `pnpm services:up`. They create four databases and empty them on every
+run: `relatrix_test` and `relatrix_test_target` for the API, `relatrix_cli` and
+`relatrix_action` for those packages. The three suites run at the same time, so
+none may use another's database. Your own data is not touched. If PostgreSQL or Redis isn't on its default port, say where it is:
 
 ```sh
 TEST_REDIS_URL=redis://localhost:6381/15 pnpm test:integration

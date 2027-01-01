@@ -1,6 +1,9 @@
 import { GENERATION_LOCALES, MAX_ROWS_PER_JOB, MAX_SEED_FILE_ROWS, buildTemplate, startGenerationSchema } from "@relatrix/contracts";
 import { generate } from "@relatrix/engine";
 import { describe, expect, it } from "vitest";
+import { MAX_VERSIONS } from "@relatrix/contracts";
+import { VERSION } from "@/lib/site";
+import packageJson from "../../../../package.json";
 import { LANES, TOTAL_ROWS, jobAt, laneSpan } from "./job";
 import { RECEIPT } from "./receipt";
 import { LANGUAGES, SAMPLES } from "./sample-data";
@@ -25,6 +28,8 @@ describe("sample data", () => {
 
 // The pages state these numbers in words
 describe("claims on the public pages", () => {
+  it("the newest 50 versions of a design", () => expect(MAX_VERSIONS).toBe(50));
+  it("the version in package.json", () => expect(packageJson.version).toBe(`${VERSION}.0`));
   it("18 languages and regions", () => expect(Object.keys(GENERATION_LOCALES)).toHaveLength(18));
 
   it("up to 100,000 rows per table", () => {

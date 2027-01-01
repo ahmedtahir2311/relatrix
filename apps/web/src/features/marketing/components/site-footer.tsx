@@ -1,4 +1,4 @@
-import { REPO_URL, SPONSOR_URL } from "@/lib/site";
+import { CONTRIBUTING_URL, REPO_URL } from "@/lib/site";
 import { Reveal } from "./reveal";
 import { SiteLink } from "./site-link";
 
@@ -6,7 +6,7 @@ const GROUPS = [
   { title: "Build", links: [{ href: "/schema-designer", label: "Schema designer" }, { href: "/import-export", label: "Import and export" }, { href: "/database-changes", label: "Database changes" }, { href: "/coding-assistants", label: "Coding assistants" }] },
   { title: "Test", links: [{ href: "/test-data", label: "Test data" }, { href: "/find-problems", label: "Find problems" }, { href: "/teams", label: "Teams and CI" }, { href: "/examples", label: "Examples" }] },
   { title: "Relatrix", links: [{ href: "/features", label: "All features" }, { href: "/self-hosting", label: "Run it yourself" }, { href: "/security", label: "Security" }, { href: "/sign-in", label: "Sign in" }, { href: "/sign-up", label: "Create an account" }] },
-  { title: "Open source", links: [{ href: "/open-source", label: "How it is open" }, { href: REPO_URL, label: "GitHub" }, { href: SPONSOR_URL, label: "Sponsor" }] },
+  { title: "Take part", links: [{ href: REPO_URL, label: "GitHub" }, { href: CONTRIBUTING_URL, label: "Contribute" }, { href: `${REPO_URL}/issues`, label: "Report a problem" }] },
 ];
 
 export function SiteFooter(): React.ReactElement {
@@ -17,8 +17,7 @@ export function SiteFooter(): React.ReactElement {
           Relatrix
         </p>
       </Reveal>
-      <div className="mx-(--gutter) grid grid-cols-2 gap-x-8 gap-y-10 border-t border-border py-12 sm:grid-cols-4 lg:grid-cols-5">
-        <p className="text-sm text-muted-foreground max-lg:order-last max-lg:col-span-full">v0.1, preview build. Apache 2.0 license.</p>
+      <div className="mx-(--gutter) grid grid-cols-2 gap-x-8 gap-y-10 border-t border-border py-12 sm:grid-cols-4">
         {GROUPS.map((g) => (
           <nav key={g.title} aria-label={g.title}>
             <h2 className="text-sm text-muted-foreground">{g.title}</h2>
