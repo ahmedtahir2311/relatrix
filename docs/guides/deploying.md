@@ -38,7 +38,9 @@ Relatrix without an API, see [Only the demo](#only-the-demo).
 
 4. Apply the migrations, now and before each new version:
    `docker run --rm --env-file <env file> relatrix-api node dist/database/migrate`
-5. Start it behind HTTPS, with WebSocket upgrades allowed. Check that
+5. Back up the database every day, and keep `ENCRYPTION_KEY` somewhere else than the
+   backup. Try once to restore it.
+6. Start it behind HTTPS, with WebSocket upgrades allowed. Check that
    `https://<api address>/api/health` answers.
 
 ## 2. The web app on Netlify

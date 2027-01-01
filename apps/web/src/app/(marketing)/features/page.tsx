@@ -22,7 +22,7 @@ const GROUPS = [
     title: <>Fill <em>them</em></>,
     rows: [
       { href: "/test-data", title: "Linked test data", text: "Up to 100,000 rows a table in 18 languages and regions. Totals add up, dates run forward, and every link leads somewhere." },
-      { href: "/teams", title: "The same rows everywhere", text: "A recipe file for your repository, with a command, a test helper and a GitHub Action that use it." },
+      { href: "/teams", title: "The same rows everywhere", text: "A recipe file for your repository, with a command and a test helper that use it, also in CI." },
       { href: "/npm-package", title: "In your own code", text: "The relatrix package fills a database from Vitest, Jest, CI or a terminal. With examples to copy." },
     ],
   },

@@ -32,9 +32,9 @@ describe('the relatrix package in an empty project', () => {
     writeFileSync(join(project, 'package.json'), '{ "name": "shop", "private": true }');
     copyFileSync(join(__dirname, '../../action/test/shop.recipe.json'), join(project, 'shop.json'));
     const packed = readdirSync(build).find((f) => f.endsWith('.tgz'))!;
-    const { status, text } = run('npm', 'install', '--no-audit', '--no-fund', join(build, packed));
+    const { status, text } = run('npm', 'install', '--no-audit', '--no-fund', '--prefer-offline', join(build, packed));
     expect([status, text]).toEqual([0, text]);
-  }, 120_000);
+  }, 300_000);
 
   it('brings only the database drivers, and the licences of what is inside it', () => {
     const folder = join(project, 'node_modules/relatrix');

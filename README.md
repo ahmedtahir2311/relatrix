@@ -79,7 +79,7 @@ pnpm secrets:gen          # paste what it prints into apps/api/.env
 
 # 3. Create the tables, and a demo account if you like
 pnpm db:migrate
-pnpm db:seed              # sign in as demo@reelatrix.dev / demo1234
+pnpm db:seed              # sign in as demo@relatrix.dev / demo1234
 
 # 4. Start the web app and the API
 pnpm dev
@@ -101,10 +101,9 @@ pnpm build     # once
 pnpm relatrix seed shop.recipe.json --url postgresql://postgres:password@localhost:5432/shop_dev
 ```
 
-To use it in another project, in tests or in CI, there is the `relatrix` package.
-It is not on npm yet, but `pnpm package` makes a file you can install. See
-[using the package in your code](docs/guides/using-the-package.md). There is also a
-[GitHub Action](docs/guides/seeding-in-ci.md), which is not published either.
+To use it in another project, in tests or in CI, install the `relatrix` package:
+`npm install --save-dev relatrix`. See
+[using the package in your code](docs/guides/using-the-package.md).
 
 ## What is in this repository
 

@@ -3,14 +3,13 @@
 A recipe file gives the same rows on every computer. Make one with "Save as a
 recipe" in the Generate panel, and keep it with your code.
 
-> The action is not published yet, and works only inside this repository. The
-> package is not on npm yet, but you can make it and install the file. See
-> [Publishing](#publishing).
+> The action is not published yet, and works only inside this repository. In your own
+> workflow, use [the package](using-the-package.md#5-use-it-in-ci), which does the same.
 
 ## In a GitHub workflow
 
 ```yaml
-- uses: relatrix/seed-action@v1
+- uses: ahmedtahir2311/relatrix-action@v1
   with:
     recipe: shop.recipe.json
     url: ${{ env.DATABASE_URL }}
@@ -34,7 +33,7 @@ Use the `relatrix` package: [using the package in your code](using-the-package.m
 ## Publishing
 
 The action: put `packages/action/action.yml` and the built
-`packages/action/dist/index.js` in a public repository named `relatrix/seed-action`,
+`packages/action/dist/index.js` in a public repository named `ahmedtahir2311/relatrix-action`,
 and tag it `v1`. `pnpm --filter @relatrix/action... build` makes the file, which
 needs nothing beside it.
 
@@ -43,8 +42,7 @@ The package:
 1. Set the version in `packages/cli/package.json`. npm takes each version once.
 2. Run `pnpm package`. It makes `packages/cli/build`, which is all that goes to npm.
 3. Run `npm login`, then `npm publish` in `packages/cli/build`.
-4. After the first time, set `ON_NPM` in `apps/web/src/lib/site.ts` to `true`, and
-   take "not on npm yet" out of [the guide](using-the-package.md) and the READMEs.
+4. Add what changed to `CHANGELOG.md`, and make a GitHub release with the same version.
 
 The integration tests install that folder in an empty project and use it there.
 A new version of Faker, or a change to the generator, can change the rows a recipe

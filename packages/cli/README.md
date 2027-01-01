@@ -8,7 +8,7 @@ database from a recipe, without an account or the API.
 
 ## The npm package
 
-On npm this is `relatrix`. It is not published yet. `pnpm package` makes it in
+On npm this is [`relatrix`](https://www.npmjs.com/package/relatrix). `pnpm package` makes it in
 `packages/cli/build`, from `src`, `npm/README.md` and `scripts/package.mjs`. Don't
 edit that folder: it is made again each time.
 

@@ -15,22 +15,10 @@ holds the tables, the row counts and the rules for the data.
 
 ## 2. Install the package
 
-It needs Node 22 or newer. Once it is on npm:
+It needs Node 22 or newer.
 
 ```bash
 npm install --save-dev relatrix
-```
-
-It is not on npm yet. Until then, make it from the repository, which needs Node
-24 and pnpm, and install the file:
-
-```bash
-# In a copy of the Relatrix repository
-pnpm install
-pnpm package
-
-# In your project
-npm install --save-dev ../relatrix/packages/cli/build/relatrix-1.0.0.tgz
 ```
 
 ## 3. Fill a database

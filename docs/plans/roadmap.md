@@ -10,7 +10,7 @@ Status: `idea` (not designed yet) · `designing` · `building` · `done`
 1. Fix what is broken. Done December 2026: all 26 tests marked "BUG: …" pass.
 2. Finish what is unfinished: see [Unfinished](#unfinished).
 3. Build the first unique features, U1 to U15. Done December 2026, except
-   publishing U12 and U13.
+   publishing the action, U12.
 4. Then the [next ten](#next-ten), designed one at a time, in the order listed
    there.
 
@@ -34,7 +34,7 @@ Status: `idea` (not designed yet) · `designing` · `building` · `done`
 | U14 | **Import from code**                       | Drop a Prisma, Drizzle or SQL file in and see the diagram                                                                                              | `done` |
 | U15 | **More export formats**                    | Models for TypeORM, SQLAlchemy, Django and Laravel; diagrams as DBML and Mermaid                                                                       | `done` |
 
-Left: publishing the action (U12) and the npm package (U13).
+Left: publishing the action (U12). The npm package does the same in a workflow.
 
 ### Next ten
 
@@ -180,7 +180,7 @@ access key: [decision 0007](../decisions/0007-engine-package.md).
 - [x] A link that opens the same schema and data for a teammate
 - [x] Types and seed files for Prisma and Drizzle
 
-To do before others can install the command by name: publish it on npm. The Prisma files are
+On npm as `relatrix`. The Prisma files are
 for Prisma 6; version 7 moved the database address out of the schema.
 
 ### U11. Relatrix for AI assistants
@@ -203,16 +203,16 @@ Done December 2026, not published. [How to use it](../guides/seeding-in-ci.md).
 
 - [x] Fills a PostgreSQL or MySQL database from a recipe in the repository
 - [x] Can check the recipe's answers, and hides the address in the log
-- [ ] Publish it as `relatrix/seed-action`
+- [ ] Publish it as `ahmedtahir2311/relatrix-action`
 
 ### U13. Test helpers
 
-Done December 2026, not published. `await seed("shop.recipe.json", { url })`.
+Done December 2026, on npm as `relatrix`. `await seed("shop.recipe.json", { url })`.
 
 - [x] Works in Vitest, Jest and anything else that runs Node
 - [x] Gives back the rows, so a test can use them
 - [x] `pnpm package` makes one package, `relatrix`, tested in an empty project
-- [ ] Publish it on npm
+- [x] Publish it on npm
 
 ### U14. Import from Prisma, Drizzle and SQL files
 

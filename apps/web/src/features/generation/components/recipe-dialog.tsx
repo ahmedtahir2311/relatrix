@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useRecipeFiles, useShareRecipe } from "@/features/recipes";
-import { ON_NPM } from "@/lib/site";
 import { copyText } from "@/lib/copy-text";
 import { saveBlob } from "@/lib/save-blob";
 import { recipeSchema, type RecipeFilesRequest, type RecipeInput, type Schema, type StartGenerationRequest } from "@relatrix/contracts";
@@ -35,7 +34,7 @@ export function makeRecipe(schema: Schema, settings: StartGenerationRequest): Re
   };
 }
 
-const COMMAND = ON_NPM ? "npx relatrix seed relatrix.json" : "pnpm relatrix seed relatrix.json";
+const COMMAND = "npx relatrix seed relatrix.json";
 
 /** Three ways to give someone, or something, the same data. */
 export function RecipeDialog({ open, onOpenChange, schema, settings }: Props): React.ReactElement {
@@ -83,7 +82,6 @@ export function RecipeDialog({ open, onOpenChange, schema, settings }: Props): R
           </p>
           <pre className="overflow-x-auto rounded-md border border-border bg-panel-2 px-3 py-2 font-mono text-xs">{COMMAND}</pre>
           <p className="text-xs text-pretty text-muted-foreground">
-            {!ON_NPM && "The command is not on npm yet, so for now it runs from the Relatrix repository. "}
             <a href="/npm-package" target="_blank" className="underline underline-offset-2 hover:text-foreground">How to use it in tests and CI</a>
           </p>
           <Button size="sm" onClick={onDownload}><Download aria-hidden="true" />Download relatrix.json</Button>

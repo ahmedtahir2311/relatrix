@@ -8,13 +8,6 @@ export interface CodeExample {
 }
 
 export const INSTALL = "npm install --save-dev relatrix";
-/** Until it is on npm: made from the repository, and installed from the file. */
-export const INSTALL_FROM_SOURCE = `# In a copy of the Relatrix repository
-pnpm install
-pnpm package
-
-# In your project
-npm install --save-dev ../relatrix/packages/cli/build/relatrix-1.0.0.tgz`;
 
 export const SEED_COMMAND = "npx relatrix seed relatrix.json --url postgresql://postgres:password@localhost:5432/shop";
 

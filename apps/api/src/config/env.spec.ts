@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 // Keep the developer's own .env out of these cases
 jest.mock('dotenv', () => ({ config: jest.fn() }));
 
@@ -64,6 +67,18 @@ describe('env', () => {
     const { env, isDev, isProd } = load({ ...REQUIRED, ...EMAIL, ...FILES, PORT: '8080', NODE_ENV: 'production' });
     expect(env.PORT).toBe(8080);
     expect([isDev, isProd]).toEqual([false, true]);
+  });
+
+  it.each([['JWT_SECRET'], ['ENCRYPTION_KEY']])('refuses the example value of %s in production', (key) => {
+    const example = readFileSync(join(__dirname, '../../.env.example'), 'utf8').match(new RegExp(`^${key}=(.+)$`, 'm'))![1];
+    const vars = { ...REQUIRED, ...EMAIL, ...FILES, [key]: example };
+    expect(() => load({ ...vars, NODE_ENV: 'production' })).toThrow('exit 1');
+    expect(printed.mock.calls.join()).toContain('Still the example value');
+    expect(load(vars).env).toMatchObject({ [key]: example });
+  });
+
+  it('logs less in production', () => {
+    expect(load({ ...REQUIRED, ...EMAIL, ...FILES, NODE_ENV: 'production' }).env.LOG_LEVEL).toBe('info');
   });
 
   it.each(Object.keys(REQUIRED))('refuses to start without %s', (key) => {

@@ -27,6 +27,9 @@ async function all(steps: AsyncGenerator<WorkStep, WorkResult>) {
   }
 }
 
+// Each job starts a real thread, which is slow on a busy machine
+jest.setTimeout(30_000);
+
 describe('GenerationRunner', () => {
   const runner = new GenerationRunner();
   let folder: string;

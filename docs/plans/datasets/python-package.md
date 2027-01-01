@@ -19,7 +19,7 @@ The names are only an example.
 
 ## Today
 
-There is a command and a `seed()` function for Node, and neither is published on npm yet
+There is a command and a `seed()` function for Node, both on npm as `relatrix`
 ([U13](../roadmap.md#u13-test-helpers)). Python users have to export CSV files from the
 web app and repair the types themselves.
 

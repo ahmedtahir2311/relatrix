@@ -2,10 +2,10 @@
 
 Fills the database of a GitHub workflow from a Relatrix recipe.
 
-> Not published yet: `relatrix/seed-action` doesn't exist until it is.
+> Not published yet: `ahmedtahir2311/relatrix-action` doesn't exist until it is.
 
 ```yaml
-- uses: relatrix/seed-action@v1
+- uses: ahmedtahir2311/relatrix-action@v1
   with:
     recipe: shop.recipe.json
     url: ${{ env.DATABASE_URL }}

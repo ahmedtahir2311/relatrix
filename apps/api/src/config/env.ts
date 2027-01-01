@@ -58,7 +58,7 @@ const envSchema = z.object({
 
   LOG_LEVEL: z
     .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace'])
-    .default('debug'),
+    .default(process.env.NODE_ENV === 'production' ? 'info' : 'debug'),
 }).superRefine((vars, ctx) => {
   if (vars.SANDBOX_DATABASE_URL && URL.canParse(vars.DATABASE_URL) && new URL(vars.SANDBOX_DATABASE_URL).host === new URL(vars.DATABASE_URL).host) {
     ctx.addIssue({ code: 'custom', path: ['SANDBOX_DATABASE_URL'], message: "Must be another server than DATABASE_URL: users' SQL runs on it" });
@@ -67,6 +67,9 @@ const envSchema = z.object({
     ctx.addIssue({ code: 'custom', path: ['S3_SECRET_ACCESS_KEY'], message: 'Set S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY together' });
   }
   if (vars.NODE_ENV !== 'production') return;
+  // The values in .env.example are public: with them, anyone could sign in as anyone
+  if (vars.JWT_SECRET.startsWith('change-me')) ctx.addIssue({ code: 'custom', path: ['JWT_SECRET'], message: 'Still the example value. Make one with pnpm secrets:gen' });
+  if (/^0+$/.test(vars.ENCRYPTION_KEY)) ctx.addIssue({ code: 'custom', path: ['ENCRYPTION_KEY'], message: 'Still the example value. Make one with pnpm secrets:gen' });
   // The default folder is inside the container, and is gone with the next version
   if (!vars.S3_BUCKET && !process.env.FILES_DIR) {
     ctx.addIssue({ code: 'custom', path: ['FILES_DIR'], message: 'Set S3_BUCKET, or FILES_DIR to a folder that outlives the container' });

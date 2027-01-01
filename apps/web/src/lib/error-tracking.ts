@@ -19,6 +19,7 @@ export const COLLECT_NOTHING = {
   databaseQueryData: false,
   queues: false,
   stackFrameVariables: false,
+  hostName: false,
   frameContextLines: 5,
 } satisfies ExhaustiveDataCollection;
 

@@ -13,6 +13,9 @@ import { env } from '../config/env';
 import { CryptoService } from '../common/security/crypto.service';
 
 async function seed() {
+  if (env.NODE_ENV !== 'development') {
+    throw new Error(`It deletes every account and adds one with a public password, so it only runs where NODE_ENV is development, not ${env.NODE_ENV}.`);
+  }
   const pool = new Pool({ connectionString: env.DATABASE_URL });
   const db = drizzle(pool, { schema });
 
@@ -34,7 +37,7 @@ async function seed() {
   const passwordHash = await bcrypt.hash('demo1234', 12);
   const [user] = await db
     .insert(schema.users)
-    .values({ email: 'demo@reelatrix.dev', name: 'Demo User', passwordHash })
+    .values({ email: 'demo@relatrix.dev', name: 'Demo User', passwordHash })
     .returning();
   console.log(`  ✓ User created → ${user.email}`);
 
@@ -350,7 +353,7 @@ async function seed() {
   console.log('  ✓ DB connections created');
 
   console.log('\n✅  Seed complete!');
-  console.log('   Login → demo@reelatrix.dev / demo1234\n');
+  console.log('   Login → demo@relatrix.dev / demo1234\n');
 
   await pool.end();
 }

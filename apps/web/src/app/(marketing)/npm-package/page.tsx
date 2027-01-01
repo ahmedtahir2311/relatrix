@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { Closing, CodeTabs, EXAMPLES_IN_CODE, FactList, FeatureSection, GuideSteps, INSTALL, INSTALL_FROM_SOURCE, PageOpening, SEED_COMMAND, SiteLink } from "@/features/marketing";
-import { ON_NPM, REPO_URL } from "@/lib/site";
+import { Closing, CodeTabs, EXAMPLES_IN_CODE, FactList, FeatureSection, GuideSteps, INSTALL, PageOpening, SEED_COMMAND, SiteLink } from "@/features/marketing";
+import { REPO_URL } from "@/lib/site";
 
 const GUIDE = `${REPO_URL}/blob/main/docs/guides/using-the-package.md`;
 
@@ -17,8 +17,8 @@ const STEPS = [
   },
   {
     title: "Install the package",
-    text: ON_NPM ? "It needs Node 22 or newer. It asks for no account." : "It is finished, but not on npm yet. For now you make it from the repository and install the file. It needs Node 24 to make, and Node 22 or newer to use.",
-    code: ON_NPM ? INSTALL : INSTALL_FROM_SOURCE,
+    text: "It needs Node 22 or newer. It asks for no account.",
+    code: INSTALL,
   },
   {
     title: "Fill a database",
